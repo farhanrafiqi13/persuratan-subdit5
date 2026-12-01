@@ -9,9 +9,9 @@ const SHEET_BA_JASA = 'BA DOC Jasa Terkait 2026';
 const SHEET_MASTER_BANDARA = 'Master Bandara';
 
 // ID Folder Google Drive (Disesuaikan dengan folder Drive dinas Anda)
-const PARENT_FOLDER_ND_ID = '1-PARENT_FOLDER_ND_KASUBDIT';
-const PARENT_FOLDER_SURAT_ID = '1-PARENT_FOLDER_SURAT_DIREKTUR';
-const PARENT_FOLDER_BA_ID = '1-PARENT_FOLDER_DOKUMEN_BA';
+const PARENT_FOLDER_ND_ID = '1r8nIEbTO02s6z0Vho2Hdqjg0GOXe5cEV';
+const PARENT_FOLDER_SURAT_ID = '1r8nIEbTO02s6z0Vho2Hdqjg0GOXe5cEV';
+const PARENT_FOLDER_BA_ID = '16Lzah4zdj-Lsd5col1xEeR_SkUT_kAWk';
 
 const MASTER_BANDARA_BAKU = [
   ["SUB", "Bandar Udara Juanda - Surabaya"],
@@ -344,7 +344,11 @@ function saveBase64File(base64Data, parentFolderId, fileName) {
     }
 
     const file = folder.createFile(blob);
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    try {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (shareErr) {
+      Logger.log('Peringatan setSharing (lanjut dengan izin folder default): ' + shareErr.toString());
+    }
     return file.getUrl();
   } catch (err) {
     Logger.log('Gagal menyimpan file: ' + err.toString());
