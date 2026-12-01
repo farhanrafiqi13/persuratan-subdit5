@@ -434,6 +434,35 @@
 
       </section>
 
+      <!-- Segmented View Switcher: Daftar Berkas BA vs Rekapitulasi Bandara -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div role="tablist" aria-label="Mode Tampilan Berita Acara"
+             class="inline-flex p-1 bg-slate-200/75 border border-slate-200/90 rounded-xl shadow-xs w-full sm:w-auto">
+          <button type="button" role="tab" id="btnViewTableBA" aria-selected="true" onclick="switchBAViewMode('table')"
+                  class="touch-target min-h-[44px] flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-slate-900 text-white shadow-xs transition-all duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+            <i class="fa-solid fa-table-list text-xs"></i>
+            <span>Daftar Berkas BA</span>
+          </button>
+          <button type="button" role="tab" id="btnViewReportBA" aria-selected="false" onclick="switchBAViewMode('report')"
+                  class="touch-target min-h-[44px] flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-700 hover:text-slate-900 hover:bg-white/60 transition-all duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+            <i class="fa-solid fa-chart-pie text-xs"></i>
+            <span>Rekapitulasi Bandara (Report)</span>
+          </button>
+        </div>
+        <div id="reportSummaryBadgeBA" class="hidden text-xs font-medium text-slate-600 flex items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200/80 shadow-xs">
+            <i class="fa-solid fa-plane-departure text-blue-700 text-[11px]"></i>
+            <span id="reportAirportCountBA" class="font-mono font-bold text-slate-900">0</span>
+            <span>Bandara</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200/80 shadow-xs">
+            <i class="fa-solid fa-building text-slate-600 text-[11px]"></i>
+            <span id="reportPTCountBA" class="font-mono font-bold text-slate-900">0</span>
+            <span>Entitas PT</span>
+          </span>
+        </div>
+      </div>
+
       <!-- Section: Tabel BA Jasa Terkait Berdaya Tampung Tinggi -->
       <section id="secBA" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
         <!-- Table Header Toolbar -->
@@ -469,6 +498,20 @@
               <tr><td colspan="8" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data Berita Acara...</td></tr>
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <!-- Section: Laporan Rekapitulasi PT per Bandar Udara (Report & Drill-Down) -->
+      <section id="secReportBA" aria-label="Rekapitulasi PT per Bandar Udara" class="hidden space-y-3.5">
+        <div class="bg-white rounded-2xl border border-slate-200/80 px-4 sm:px-5 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+            <span class="font-semibold text-slate-800 tracking-tight">Rekapitulasi Badan Usaha (PT) per Bandar Udara</span>
+          </div>
+          <span class="text-slate-500 font-medium">Ketuk baris bandara untuk melihat rincian badan usaha &amp; riwayat BA</span>
+        </div>
+        <div id="reportAccordionListBA" class="space-y-3">
+          <!-- Diisi dinamis via renderBAReport() -->
         </div>
       </section>
 
@@ -823,8 +866,10 @@
     let currentTab = 'surat-keluar';
     let dataSurat = [];
     let dataBA = [];
+    let filteredBA = [];
     let currentSortOrder = 'desc';
     let currentSortOrderBA = 'desc';
+    let currentBAViewMode = 'table';
 
     const PIC_OPTIONS = [
       "Cece Tarya",
@@ -1685,9 +1730,261 @@
         return currentSortOrderBA === 'desc' ? noB - noA : noA - noB;
       });
 
+      filteredBA = filtered;
+
       const countEl = document.getElementById('countBA');
       if (countEl) countEl.textContent = `${filtered.length} Berkas (dari ${dataBA.length})`;
-      renderBA(filtered);
+
+      if (currentBAViewMode === 'report') {
+        renderBAReport(filteredBA);
+      } else {
+        renderBA(filteredBA);
+      }
+    }
+
+    /* === Agregasi & Rekapitulasi PT per Bandar Udara === */
+    function generateAirportReportData(sourceRows = filteredBA) {
+      const reportMap = new Map();
+
+      sourceRows.forEach(row => {
+        // row: [no, tanggal, nomorBA, namaPT, bandara, fileUrl, picList]
+        const rawBandara = String(row[4] || '').trim();
+        const bandara = rawBandara ? cleanNamaBandara(rawBandara) : "Tanpa Nama Bandara";
+        const namaPT = String(row[3] || "Tanpa Nama PT").trim();
+        const nomorBA = row[2];
+        const tanggal = row[1];
+        const fileUrl = row[5];
+        const picList = row[6];
+
+        if (!reportMap.has(bandara)) {
+          reportMap.set(bandara, {
+            namaBandara: bandara,
+            totalBerkas: 0,
+            ptMap: new Map() // Kunci: namaPT, Nilai: Array riwayat BA
+          });
+        }
+
+        const item = reportMap.get(bandara);
+        item.totalBerkas += 1;
+
+        if (!item.ptMap.has(namaPT)) {
+          item.ptMap.set(namaPT, []);
+        }
+        item.ptMap.get(namaPT).push({ nomorBA, tanggal, fileUrl, picList });
+      });
+
+      // Konversi ke array terurut berdasarkan jumlah PT terbanyak, lalu jumlah berkas
+      return Array.from(reportMap.values()).map(b => ({
+        namaBandara: b.namaBandara,
+        totalPT: b.ptMap.size,
+        totalBerkas: b.totalBerkas,
+        daftarPT: Array.from(b.ptMap.entries())
+          .map(([pt, listBA]) => ({
+            namaPT: pt,
+            jumlahBA: listBA.length,
+            riwayatBA: listBA
+          }))
+          .sort((a, b) => b.jumlahBA - a.jumlahBA || a.namaPT.localeCompare(b.namaPT))
+      })).sort((a, b) => b.totalPT - a.totalPT || b.totalBerkas - a.totalBerkas);
+    }
+
+    function switchBAViewMode(mode) {
+      currentBAViewMode = mode === 'report' ? 'report' : 'table';
+      const isReport = currentBAViewMode === 'report';
+
+      const secBA = document.getElementById('secBA');
+      const secReport = document.getElementById('secReportBA');
+      const summaryBadge = document.getElementById('reportSummaryBadgeBA');
+      const btnTable = document.getElementById('btnViewTableBA');
+      const btnReport = document.getElementById('btnViewReportBA');
+
+      if (secBA) secBA.classList.toggle('hidden', isReport);
+      if (secReport) secReport.classList.toggle('hidden', !isReport);
+      if (summaryBadge) summaryBadge.classList.toggle('hidden', !isReport);
+
+      const activeBtnClass = "touch-target min-h-[44px] flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-slate-900 text-white shadow-xs transition-all duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700";
+      const inactiveBtnClass = "touch-target min-h-[44px] flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-700 hover:text-slate-900 hover:bg-white/60 transition-all duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700";
+
+      if (btnTable) {
+        btnTable.className = isReport ? inactiveBtnClass : activeBtnClass;
+        btnTable.setAttribute('aria-selected', String(!isReport));
+      }
+      if (btnReport) {
+        btnReport.className = isReport ? activeBtnClass : inactiveBtnClass;
+        btnReport.setAttribute('aria-selected', String(isReport));
+      }
+
+      if (isReport) {
+        renderBAReport(filteredBA);
+      } else {
+        renderBA(filteredBA);
+      }
+    }
+
+    function toggleAirportAccordion(btnEl) {
+      const panelId = btnEl.getAttribute('aria-controls');
+      const panel = panelId ? document.getElementById(panelId) : null;
+      const chevron = btnEl.querySelector('.report-chevron');
+      if (!panel) return;
+
+      const isExpanded = btnEl.getAttribute('aria-expanded') === 'true';
+      const nextState = !isExpanded;
+
+      btnEl.setAttribute('aria-expanded', String(nextState));
+      panel.classList.toggle('hidden', !nextState);
+      if (chevron) {
+        chevron.classList.toggle('rotate-180', nextState);
+      }
+    }
+
+    function jumpToAirportInTable(btnEl) {
+      const airportName = btnEl.getAttribute('data-airport') || '';
+      const filterSel = document.getElementById('filterBandaraSelectBA');
+      const searchInp = document.getElementById('searchInputBA');
+
+      const matchedOpt = BANDARA_OPTIONS.find(b =>
+        b.nama.toLowerCase() === airportName.toLowerCase() ||
+        cleanNamaBandara(b.nama).toLowerCase() === airportName.toLowerCase()
+      );
+
+      if (matchedOpt && filterSel) {
+        filterSel.value = matchedOpt.kode;
+        if (searchInp) searchInp.value = '';
+      } else {
+        if (filterSel) filterSel.value = 'all';
+        if (searchInp) searchInp.value = airportName === 'Tanpa Nama Bandara' ? '' : airportName;
+      }
+
+      switchBAViewMode('table');
+      applyBAFiltersAndSort();
+
+      const secBA = document.getElementById('secBA');
+      if (secBA) {
+        secBA.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function renderBAReport(sourceRows = filteredBA) {
+      const container = document.getElementById('reportAccordionListBA');
+      if (!container) return;
+
+      const reportData = generateAirportReportData(sourceRows);
+
+      const airportCountEl = document.getElementById('reportAirportCountBA');
+      const ptCountEl = document.getElementById('reportPTCountBA');
+      if (airportCountEl) airportCountEl.textContent = reportData.length;
+      if (ptCountEl) {
+        const uniquePTGlobal = new Set(sourceRows.map(r => String(r[3] || '').trim()).filter(Boolean));
+        ptCountEl.textContent = uniquePTGlobal.size;
+      }
+
+      if (!reportData.length) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-slate-500 text-sm font-medium shadow-sm">
+            Tidak ada data rekapitulasi bandara yang sesuai dengan filter aktif.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = reportData.map((airport, idx) => {
+        const panelId = `report-panel-${idx}`;
+        const safeAirportName = escapeHtml(airport.namaBandara);
+
+        const ptRowsHtml = airport.daftarPT.map((pt, ptIdx) => {
+          const riwayatHtml = pt.riwayatBA.map(ba => {
+            const safeUrl = sanitizeUrl(ba.fileUrl);
+            const statusChip = safeUrl
+              ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition"><i class="fa-solid fa-file-pdf text-[10px]"></i> Dokumen</a>`
+              : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-rose-800 bg-rose-50 border border-rose-200">Belum Upload</span>`;
+
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-b-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="font-mono text-xs font-bold text-slate-900 whitespace-nowrap">${escapeHtml(ba.nomorBA || '-')}</span>
+                  <span class="text-slate-300">•</span>
+                  <span class="font-mono text-[11px] text-slate-600 whitespace-nowrap">${formatDate(ba.tanggal)}</span>
+                </div>
+                <div class="shrink-0">${statusChip}</div>
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <tr class="hover:bg-slate-50/70 transition-colors border-b border-slate-100 last:border-b-0">
+              <td class="px-4 py-3 text-center font-mono text-xs font-bold text-slate-600 align-top">${ptIdx + 1}</td>
+              <td class="px-4 py-3 text-xs sm:text-sm font-semibold text-slate-900 align-top min-w-[200px]">${escapeHtml(pt.namaPT)}</td>
+              <td class="px-4 py-3 text-center align-top whitespace-nowrap">
+                <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-xs font-bold text-slate-800">${pt.jumlahBA}</span>
+              </td>
+              <td class="px-4 py-3 align-top min-w-[280px]">${riwayatHtml}</td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 shadow-sm overflow-hidden transition-colors">
+            <button type="button"
+                    aria-expanded="false"
+                    aria-controls="${panelId}"
+                    onclick="toggleAirportAccordion(this)"
+                    class="w-full min-h-[48px] text-left px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700 group">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200/80 text-slate-700 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-plane-arrival text-xs"></i>
+                </span>
+                <span class="font-bold text-slate-900 text-sm sm:text-base leading-snug break-words">${safeAirportName}</span>
+              </div>
+
+              <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pl-11 sm:pl-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold">
+                    <span class="font-mono font-bold">${airport.totalPT}</span>
+                    <span>Badan Usaha (PT)</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/80 text-slate-700 text-xs font-medium">
+                    <span class="font-mono font-semibold">${airport.totalBerkas}</span>
+                    <span>Berita Acara</span>
+                  </span>
+                </div>
+                <span class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 group-hover:text-blue-600 transition-colors">
+                  <i class="fa-solid fa-chevron-down report-chevron transition-transform duration-200 text-xs"></i>
+                </span>
+              </div>
+            </button>
+
+            <div id="${panelId}" class="hidden border-t border-slate-200/80 bg-slate-50/40">
+              <div class="px-4 sm:px-5 py-3 bg-slate-50/80 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <span class="text-xs font-medium text-slate-600">
+                  Menampilkan <span class="font-mono font-bold text-slate-900">${airport.totalPT}</span> badan usaha terdaftar di bandara ini
+                </span>
+                <button type="button"
+                        data-airport="${safeAirportName}"
+                        onclick="jumpToAirportInTable(this)"
+                        class="touch-target min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 text-blue-700 hover:text-blue-800 border border-blue-200 text-xs font-semibold shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 active:scale-95">
+                  <i class="fa-solid fa-table-list text-[11px]"></i>
+                  <span>Tampilkan di Tabel Utama</span>
+                </button>
+              </div>
+              <div class="overflow-x-auto w-full bg-white">
+                <table class="w-full min-w-[640px] text-left text-sm border-collapse">
+                  <thead class="bg-slate-100 text-slate-700 text-[11px] uppercase font-bold border-b border-slate-200">
+                    <tr>
+                      <th scope="col" class="px-4 py-2.5 w-12 text-center whitespace-nowrap">No</th>
+                      <th scope="col" class="px-4 py-2.5 whitespace-nowrap">Nama Badan Usaha (PT)</th>
+                      <th scope="col" class="px-4 py-2.5 text-center whitespace-nowrap">Jumlah BA</th>
+                      <th scope="col" class="px-4 py-2.5 whitespace-nowrap">Rincian Berkas</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${ptRowsHtml}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
     }
 
     /* === Format Tampilan Tim PIC Vertikal pada Sel Tabel === */
