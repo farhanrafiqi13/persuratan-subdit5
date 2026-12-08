@@ -10,10 +10,10 @@
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon-192.png">
 
-  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -22,8 +22,8 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
           },
           boxShadow: {
             xs: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
@@ -38,6 +38,23 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
 
   <style>
+    :root {
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      letter-spacing: -0.011em;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-data-tabular {
+      font-family: var(--font-mono);
+      font-feature-settings: "tnum" 1, "zero" 1;
+      letter-spacing: -0.02em;
+    }
+
     .touch-target { min-height: 44px; min-width: 44px; }
     /* Modern Scrollbar Styling */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -50,6 +67,9 @@
     @page {
       size: A4 portrait;
       margin: 12mm 15mm;
+    }
+    #reportPrintArea {
+      font-family: var(--font-sans);
     }
     @media print {
       body * {
@@ -67,6 +87,7 @@
         padding: 10mm 15mm;
         background: white !important;
         color: black !important;
+        font-family: var(--font-sans) !important;
         box-shadow: none !important;
         border: none !important;
       }
@@ -158,7 +179,7 @@
               <i class="fa-solid fa-clock-rotate-left w-4 text-center text-sm shrink-0"></i>
               <span class="sidebar-label truncate">Berkas Pending</span>
             </span>
-            <span id="sidebarNavPendingCount" class="sidebar-label font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300">0</span>
+            <span id="sidebarNavPendingCount" class="sidebar-label font-mono font-data-tabular tabular-nums text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300">0</span>
           </button>
         </div>
 
@@ -188,7 +209,7 @@
         <span class="sidebar-label text-[11px] font-medium text-slate-300 truncate">Online</span>
       </div>
       <div class="sidebar-label flex items-center gap-1.5">
-        <span id="sidebarPendingBadge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300" title="Total Berkas Pending">0 Pending</span>
+        <span id="sidebarPendingBadge" class="font-mono font-data-tabular tabular-nums text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300" title="Total Berkas Pending">0 Pending</span>
         <button type="button" onclick="loadData()" title="Segarkan Data" aria-label="Segarkan Data"
                 class="touch-target w-9 h-9 min-h-[44px] min-w-[44px] rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition">
           <i class="fa-solid fa-arrows-rotate text-xs"></i>
@@ -316,8 +337,8 @@
             <section id="secSuratKeluar" class="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
               <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
                 <div class="flex items-center gap-2.5">
-                  <h2 class="font-bold text-slate-900 text-sm sm:text-base tracking-tight">Surat Keluar 2026</h2>
-                  <span id="countSurat" class="font-mono font-semibold text-[11px] text-slate-700 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md">0 Berkas</span>
+                  <h2 class="font-sans font-semibold text-slate-900 text-sm sm:text-base tracking-tight">Surat Keluar 2026</h2>
+                  <span id="countSurat" class="font-mono font-data-tabular tabular-nums font-semibold text-xs text-slate-800 bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 rounded-md">0 Berkas</span>
                 </div>
                 <button type="button" onclick="toggleFilterPanel('surat')"
                         class="touch-target min-h-[44px] px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-semibold transition flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
@@ -328,12 +349,12 @@
 
               <div class="sm:hidden px-3.5 py-1.5 bg-slate-50 border-b border-slate-200/80 text-[10px] text-slate-600 flex items-center justify-between">
                 <span><i class="fa-solid fa-arrows-left-right mr-1 text-slate-400"></i>Geser tabel untuk melihat rincian</span>
-                <span class="font-mono text-[10px] text-slate-500">← →</span>
+                <span class="font-mono font-data-tabular text-[10px] text-slate-500">← →</span>
               </div>
 
               <div class="overflow-x-auto w-full">
                 <table class="w-full min-w-[720px] text-left text-sm border-collapse">
-                  <thead class="bg-slate-50/90 text-slate-600 text-[11px] uppercase font-semibold tracking-wider border-b border-slate-200/80">
+                  <thead class="bg-slate-50/90 font-sans font-semibold text-slate-900 tracking-tight text-[11px] uppercase border-b border-slate-200/80">
               <tr>
                 <th scope="col" class="px-4 py-3 w-12 text-center whitespace-nowrap">No</th>
                 <th scope="col" class="px-4 py-3 whitespace-nowrap">Tanggal</th>
@@ -364,14 +385,14 @@
               <option value="100">100</option>
               <option value="all">Semua</option>
             </select>
-            <span id="suratPaginationInfo" class="font-mono text-xs text-slate-600">Menampilkan 0 data</span>
+            <span id="suratPaginationInfo" class="font-mono font-data-tabular tabular-nums text-xs font-semibold text-slate-700">Menampilkan 0 data</span>
           </div>
           <div class="flex items-center justify-between sm:justify-end gap-2">
             <button type="button" id="btnSuratPrev" onclick="changeSuratPage(-1)" disabled
                     class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
               Sebelumnya
             </button>
-            <span id="suratPageIndicator" class="font-mono text-xs font-semibold text-slate-700 px-2 whitespace-nowrap">Hal 1 / 1</span>
+            <span id="suratPageIndicator" class="font-mono font-data-tabular tabular-nums text-xs font-semibold text-slate-800 px-2 whitespace-nowrap">Hal 1 / 1</span>
             <button type="button" id="btnSuratNext" onclick="changeSuratPage(1)" disabled
                     class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
               Berikutnya
@@ -475,12 +496,12 @@
         <div id="reportSummaryBadgeBA" class="hidden text-xs font-medium text-slate-600 flex items-center gap-2">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200/80 shadow-xs">
             <i class="fa-solid fa-plane-departure text-blue-700 text-[11px]"></i>
-            <span id="reportAirportCountBA" class="font-mono font-bold text-slate-900">0</span>
+            <span id="reportAirportCountBA" class="font-mono font-data-tabular tabular-nums text-xs font-semibold text-slate-900">0</span>
             <span>Bandara</span>
           </span>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200/80 shadow-xs">
             <i class="fa-solid fa-building text-slate-600 text-[11px]"></i>
-            <span id="reportPTCountBA" class="font-mono font-bold text-slate-900">0</span>
+            <span id="reportPTCountBA" class="font-mono font-data-tabular tabular-nums text-xs font-semibold text-slate-900">0</span>
             <span>Entitas PT</span>
           </span>
         </div>
@@ -491,8 +512,8 @@
         <!-- Table Header Toolbar -->
         <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
           <div class="flex items-center gap-2.5">
-            <h2 class="font-bold text-slate-900 text-sm sm:text-base tracking-tight">BA DOC Jasa Terkait 2026</h2>
-            <span id="countBA" class="font-mono font-semibold text-[11px] text-slate-700 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md">0 Berkas</span>
+            <h2 class="font-sans font-semibold text-slate-900 text-sm sm:text-base tracking-tight">BA DOC Jasa Terkait 2026</h2>
+            <span id="countBA" class="font-mono font-data-tabular tabular-nums font-semibold text-xs text-slate-800 bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 rounded-md">0 Berkas</span>
           </div>
           <button type="button" onclick="toggleFilterPanel('ba')"
                   class="touch-target min-h-[44px] px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-semibold transition flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
@@ -504,12 +525,12 @@
         <!-- Mobile Scroll Indicator -->
         <div class="sm:hidden px-3.5 py-1.5 bg-slate-50 border-b border-slate-200/80 text-[10px] text-slate-600 flex items-center justify-between">
           <span><i class="fa-solid fa-arrows-left-right mr-1 text-slate-400"></i>Geser tabel untuk melihat rincian</span>
-          <span class="font-mono text-[10px] text-slate-500">← →</span>
+          <span class="font-mono font-data-tabular text-[10px] text-slate-500">← →</span>
         </div>
 
         <div class="overflow-x-auto w-full">
           <table class="w-full min-w-[720px] text-left text-sm border-collapse">
-            <thead class="bg-slate-50/90 text-slate-600 text-[11px] uppercase font-semibold tracking-wider border-b border-slate-200/80">
+            <thead class="bg-slate-50/90 font-sans font-semibold text-slate-900 tracking-tight text-[11px] uppercase border-b border-slate-200/80">
               <tr>
                 <th scope="col" class="px-4 py-3 w-12 text-center whitespace-nowrap">No</th>
                 <th scope="col" class="px-4 py-3 whitespace-nowrap">Tanggal</th>
@@ -539,14 +560,14 @@
               <option value="100">100</option>
               <option value="all">Semua</option>
             </select>
-            <span id="baPaginationInfo" class="font-mono text-xs text-slate-600">Menampilkan 0 data</span>
+            <span id="baPaginationInfo" class="font-mono font-data-tabular tabular-nums text-xs font-semibold text-slate-700">Menampilkan 0 data</span>
           </div>
           <div class="flex items-center justify-between sm:justify-end gap-2">
             <button type="button" id="btnBAPrev" onclick="changeBAPage(-1)" disabled
                     class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
               Sebelumnya
             </button>
-            <span id="baPageIndicator" class="font-mono text-xs font-semibold text-slate-700 px-2 whitespace-nowrap">Hal 1 / 1</span>
+            <span id="baPageIndicator" class="font-mono font-data-tabular tabular-nums text-xs font-semibold text-slate-800 px-2 whitespace-nowrap">Hal 1 / 1</span>
             <button type="button" id="btnBANext" onclick="changeBAPage(1)" disabled
                     class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
               Berikutnya
@@ -586,7 +607,7 @@
               <span class="font-semibold text-slate-800">Pilih Semua Bandara</span>
             </label>
             <span id="selectedAirportsBadgeBA" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold">
-              <span id="selectedAirportsCountBA" class="font-mono font-bold">0</span>
+              <span id="selectedAirportsCountBA" class="font-mono font-data-tabular tabular-nums font-semibold">0</span>
               <span>Bandara Terpilih</span>
             </span>
           </div>
@@ -627,7 +648,7 @@
     <!-- Blok Atas: Report / Ringkasan KPI -->
     <section aria-label="Report Ringkasan KPI" class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3.5">
       <div class="flex items-center justify-between">
-        <h2 class="font-bold text-slate-900 text-sm sm:text-base tracking-tight">Report</h2>
+        <h2 class="font-sans font-semibold text-slate-900 text-sm sm:text-base tracking-tight">Report</h2>
         <span id="rightRailContextLabel" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Surat Keluar</span>
       </div>
 
@@ -640,14 +661,14 @@
             </div>
             <div class="min-w-0">
               <div id="kpiHeroTitle" class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase truncate">KELENGKAPAN BERKAS</div>
-              <div id="kpiHeroValue" class="font-mono text-2xl font-bold tracking-tight text-white">0%</div>
+              <div id="kpiHeroValue" class="font-mono font-data-tabular tabular-nums text-2xl font-bold tracking-tight text-white">0%</div>
             </div>
           </div>
-          <span id="kpiHeroBadge" class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 whitespace-nowrap">0 / 0</span>
+          <span id="kpiHeroBadge" class="font-mono font-data-tabular tabular-nums text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 whitespace-nowrap">0 / 0</span>
         </div>
         <div class="pt-2 border-t border-slate-800/90 flex items-center justify-between text-[11px] text-slate-300">
-          <span>Surat: <strong id="metricLengkap" class="font-mono text-white">0</strong>/<strong id="metricTotalSurat" class="font-mono text-white">0</strong></span>
-          <span>BA: <strong id="metricLengkapBA" class="font-mono text-white">0</strong>/<strong id="metricTotalBA" class="font-mono text-white">0</strong></span>
+          <span>Surat: <strong id="metricLengkap" class="font-mono font-data-tabular tabular-nums text-white">0</strong>/<strong id="metricTotalSurat" class="font-mono font-data-tabular tabular-nums text-white">0</strong></span>
+          <span>BA: <strong id="metricLengkapBA" class="font-mono font-data-tabular tabular-nums text-white">0</strong>/<strong id="metricTotalBA" class="font-mono font-data-tabular tabular-nums text-white">0</strong></span>
         </div>
       </div>
 
@@ -659,16 +680,16 @@
               <i class="fa-solid fa-hourglass-half text-sm"></i>
             </div>
             <div class="min-w-0">
-              <div class="text-[10px] font-semibold tracking-wider text-slate-500 uppercase truncate">BERKAS PENDING / KOSONG</div>
-              <div id="kpiSecondaryValue" class="font-mono text-2xl font-bold tracking-tight text-slate-900">0</div>
+              <div class="text-[10px] font-semibold tracking-wider text-slate-600 uppercase truncate">BERKAS PENDING / KOSONG</div>
+              <div id="kpiSecondaryValue" class="font-mono font-data-tabular tabular-nums text-2xl font-bold tracking-tight text-slate-900">0</div>
             </div>
           </div>
-          <span id="kpiSecondaryBadge" class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 whitespace-nowrap">Perlu Aksi</span>
+          <span id="kpiSecondaryBadge" class="font-mono font-data-tabular tabular-nums text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 whitespace-nowrap">Perlu Aksi</span>
         </div>
-        <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-600">
-          <span>Pending Dir: <strong id="metricPending" class="font-mono text-slate-900">0</strong></span>
-          <span>Kosong ND: <strong id="metricDraft" class="font-mono text-slate-900">0</strong></span>
-          <span>Kosong BA: <strong id="metricBelumBA" class="font-mono text-slate-900">0</strong></span>
+        <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-700">
+          <span>Pending Dir: <strong id="metricPending" class="font-mono font-data-tabular tabular-nums text-slate-900">0</strong></span>
+          <span>Kosong ND: <strong id="metricDraft" class="font-mono font-data-tabular tabular-nums text-slate-900">0</strong></span>
+          <span>Kosong BA: <strong id="metricBelumBA" class="font-mono font-data-tabular tabular-nums text-slate-900">0</strong></span>
         </div>
       </div>
 
@@ -771,21 +792,21 @@
           <div class="p-4 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-2.5 text-xs">
             <div class="flex justify-between items-center border-b border-slate-200/80 pb-2">
               <span class="text-slate-600 font-semibold tracking-wider uppercase text-[10px]">Nomor Surat:</span>
-              <span id="readNomorSurat" class="font-mono font-bold text-slate-900 text-sm">-</span>
+              <span id="readNomorSurat" class="font-mono font-data-tabular tabular-nums font-semibold text-slate-900 text-sm">-</span>
             </div>
             <div class="grid grid-cols-2 gap-2 border-b border-slate-200/80 pb-2">
               <div>
                 <span class="text-slate-600 block text-[10px] uppercase tracking-wider font-semibold">Tanggal Surat:</span>
-                <span id="readTanggalSurat" class="font-medium text-slate-800 font-mono">-</span>
+                <span id="readTanggalSurat" class="font-mono font-data-tabular text-xs font-medium tabular-nums text-slate-800">-</span>
               </div>
               <div>
                 <span class="text-slate-600 block text-[10px] uppercase tracking-wider font-semibold">Konseptor:</span>
-                <span id="readKonseptor" class="font-medium text-slate-800">-</span>
+                <span id="readKonseptor" class="font-sans font-medium text-slate-800">-</span>
               </div>
             </div>
             <div>
               <span class="text-slate-600 block mb-1 text-[10px] uppercase tracking-wider font-semibold">Perihal:</span>
-              <p id="readPerihal" class="font-normal text-slate-800 leading-relaxed">-</p>
+              <p id="readPerihal" class="font-sans text-sm leading-relaxed text-slate-700">-</p>
             </div>
           </div>
 
@@ -898,16 +919,16 @@
           <div class="p-4 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-2.5 text-xs">
             <div class="flex justify-between items-center border-b border-slate-200/80 pb-2">
               <span class="text-slate-600 font-semibold tracking-wider uppercase text-[10px]">Nomor Berita Acara:</span>
-              <span id="readBANomorBA" class="font-mono font-bold text-slate-900 text-sm">-</span>
+              <span id="readBANomorBA" class="font-mono font-data-tabular tabular-nums font-semibold text-slate-900 text-sm">-</span>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <span class="text-slate-600 block text-[10px] uppercase tracking-wider font-semibold">Tanggal BA:</span>
-                <span id="readBATanggal" class="font-medium text-slate-800 font-mono">-</span>
+                <span id="readBATanggal" class="font-mono font-data-tabular text-xs font-medium tabular-nums text-slate-800">-</span>
               </div>
               <div>
                 <span class="text-slate-600 block text-[10px] uppercase tracking-wider font-semibold">No. Urut:</span>
-                <span id="readBANoUrut" class="font-mono font-bold text-slate-800">-</span>
+                <span id="readBANoUrut" class="font-mono font-data-tabular tabular-nums font-semibold text-slate-800">-</span>
               </div>
             </div>
           </div>
@@ -918,7 +939,7 @@
               <i class="fa-solid fa-stamp text-blue-400 text-xs"></i>
               <span class="text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Preview Nomor BA:</span>
             </div>
-            <span id="editPreviewNomorBA" class="font-mono font-bold text-xs sm:text-sm text-blue-300 tracking-wide">-</span>
+            <span id="editPreviewNomorBA" class="font-mono font-data-tabular tabular-nums font-semibold text-xs sm:text-sm text-blue-300">-</span>
           </div>
 
           <!-- Field Edit Data Teks -->
@@ -1552,11 +1573,11 @@
         return `
         <tr class="hover:bg-blue-50/40 transition-colors border-b border-slate-100">
           <td class="px-4 py-3 text-center">
-            <span class="inline-flex items-center justify-center min-w-[28px] rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${getIndexBadgeClass(idx)}">${escapeHtml(r[0])}</span>
+            <span class="inline-flex items-center justify-center min-w-[28px] rounded-md border px-2 py-0.5 font-mono font-data-tabular text-xs font-medium tabular-nums ${getIndexBadgeClass(idx)}">${escapeHtml(r[0])}</span>
           </td>
-          <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-slate-700 font-medium">${formatDate(r[1])}</td>
-          <td class="px-4 py-3 whitespace-nowrap font-mono text-xs font-bold text-slate-900 tracking-tight">${escapeHtml(r[2] || '-')}</td>
-          <td class="px-4 py-3 text-slate-800 text-xs sm:text-sm leading-relaxed">${escapeHtml(r[3] || '-')}</td>
+          <td class="px-4 py-3 whitespace-nowrap font-mono font-data-tabular text-xs font-medium tabular-nums text-slate-800">${formatDate(r[1])}</td>
+          <td class="px-4 py-3 whitespace-nowrap font-mono font-data-tabular text-xs font-semibold tabular-nums text-slate-900">${escapeHtml(r[2] || '-')}</td>
+          <td class="px-4 py-3 font-sans text-sm leading-relaxed text-slate-700">${escapeHtml(r[3] || '-')}</td>
           <td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-1 bg-slate-100/90 border border-slate-200/80 text-slate-700 rounded-lg text-xs font-medium">${escapeHtml(r[6] || '-')}</span></td>
           <td class="px-4 py-3 text-center whitespace-nowrap">${renderStatusBadge(status)}</td>
           <td class="px-4 py-3 text-center whitespace-nowrap">
@@ -2209,9 +2230,9 @@
             return `
               <div class="flex flex-wrap items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-b-0">
                 <div class="flex items-center gap-2 min-w-0">
-                  <span class="font-mono text-xs font-bold text-slate-900 whitespace-nowrap">${escapeHtml(ba.nomorBA || '-')}</span>
+                  <span class="font-mono font-data-tabular text-xs font-medium tabular-nums text-slate-800 whitespace-nowrap">${escapeHtml(ba.nomorBA || '-')}</span>
                   <span class="text-slate-300">•</span>
-                  <span class="font-mono text-[11px] text-slate-600 whitespace-nowrap">${formatDate(ba.tanggal)}</span>
+                  <span class="font-mono font-data-tabular text-xs font-medium tabular-nums text-slate-800 whitespace-nowrap">${formatDate(ba.tanggal)}</span>
                 </div>
                 <div class="shrink-0">${statusChip}</div>
               </div>
@@ -2258,11 +2279,11 @@
               <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pl-11 sm:pl-0">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold">
-                    <span class="font-mono font-bold">${airport.totalPT}</span>
+                    <span class="font-mono font-data-tabular tabular-nums font-semibold">${airport.totalPT}</span>
                     <span>Badan Usaha (PT)</span>
                   </span>
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/80 text-slate-700 text-xs font-medium">
-                    <span class="font-mono font-semibold">${airport.totalBerkas}</span>
+                    <span class="font-mono font-data-tabular tabular-nums font-semibold">${airport.totalBerkas}</span>
                     <span>Berita Acara</span>
                   </span>
                 </div>
@@ -2438,9 +2459,9 @@
 
         return `
           <tr>
-            <td class="border border-black px-2.5 py-2 w-12 text-center align-top font-mono text-[11px] text-black">${idx + 1}</td>
-            <td class="border border-black px-3 py-2 w-2/5 align-top font-semibold text-[11px] text-black">${escapeHtml(airport.namaBandara)}</td>
-            <td class="border border-black px-3 py-2 align-top text-[11px] leading-relaxed text-black">${ptListHtml}</td>
+            <td class="border border-black px-2.5 py-2 w-12 text-center align-top font-mono font-data-tabular tabular-nums text-[11px] font-medium text-black">${idx + 1}</td>
+            <td class="border border-black px-3 py-2 w-2/5 align-top font-sans font-semibold text-[11px] text-black">${escapeHtml(airport.namaBandara)}</td>
+            <td class="border border-black px-3 py-2 align-top font-sans text-[11px] leading-relaxed text-black">${ptListHtml}</td>
           </tr>
         `;
       }).join('');
@@ -2456,21 +2477,21 @@
 
         <!-- Judul & Metadata Laporan -->
         <div class="text-center mb-4">
-          <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wide text-black underline underline-offset-4">
+          <h2 class="font-sans text-xs sm:text-sm font-bold uppercase tracking-wide text-black underline underline-offset-4">
             REKAPITULASI BADAN USAHA JASA TERKAIT PER BANDAR UDARA
           </h2>
-          <p class="text-[11px] font-medium text-black mt-1">${escapeHtml(periodeText)}</p>
+          <p class="font-sans text-[11px] font-medium text-black mt-1">${escapeHtml(periodeText)}</p>
         </div>
 
         <div class="flex justify-between items-center text-[10px] text-black mb-2">
-          <span>Total Bandara: <strong class="font-mono">${reportData.length}</strong></span>
-          <span>Dicetak: <span class="font-mono">${escapeHtml(generatedAt)}</span> WIB</span>
+          <span>Total Bandara: <strong class="font-mono font-data-tabular tabular-nums">${reportData.length}</strong></span>
+          <span>Dicetak: <span class="font-mono font-data-tabular tabular-nums">${escapeHtml(generatedAt)}</span> WIB</span>
         </div>
 
         <!-- Tabel Data 3 Kolom Ringkas -->
         <table class="w-full border-collapse border border-black text-black">
           <thead>
-            <tr class="bg-slate-100 text-[11px] uppercase font-bold text-black">
+            <tr class="bg-slate-100 font-sans text-[11px] uppercase font-semibold text-black">
               <th class="border border-black px-2.5 py-2 w-12 text-center">No.</th>
               <th class="border border-black px-3 py-2 w-2/5 text-left">Nama Bandara</th>
               <th class="border border-black px-3 py-2 text-left">Nama Badan Usaha</th>
@@ -2534,13 +2555,13 @@
         return `
           <tr class="hover:bg-blue-50/40 transition-colors border-b border-slate-100">
             <td class="px-4 py-3 text-center">
-              <span class="inline-flex items-center justify-center min-w-[28px] rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${getIndexBadgeClass(idx)}">${escapeHtml(r[0])}</span>
+              <span class="inline-flex items-center justify-center min-w-[28px] rounded-md border px-2 py-0.5 font-mono font-data-tabular text-xs font-medium tabular-nums ${getIndexBadgeClass(idx)}">${escapeHtml(r[0])}</span>
             </td>
-            <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-slate-700 font-medium">${formatDate(r[1])}</td>
-            <td class="px-4 py-3 whitespace-nowrap font-mono text-xs font-bold text-slate-900 tracking-tight">${escapeHtml(r[2] || '-')}</td>
-            <td class="px-4 py-3 font-semibold text-slate-900 text-xs sm:text-sm">${escapeHtml(r[3] || '-')}</td>
-            <td class="px-4 py-3 text-xs text-slate-700 font-medium whitespace-normal min-w-[200px] leading-relaxed align-top">${cleanNamaBandaraDisplay(r[4])}</td>
-            <td class="px-4 py-3 text-xs text-slate-700 font-medium leading-relaxed align-top">${formatPicCell(r[6])}</td>
+            <td class="px-4 py-3 whitespace-nowrap font-mono font-data-tabular text-xs font-medium tabular-nums text-slate-800">${formatDate(r[1])}</td>
+            <td class="px-4 py-3 whitespace-nowrap font-mono font-data-tabular text-xs font-semibold tabular-nums text-slate-900">${escapeHtml(r[2] || '-')}</td>
+            <td class="px-4 py-3 font-sans font-semibold text-slate-900 text-sm leading-relaxed">${escapeHtml(r[3] || '-')}</td>
+            <td class="px-4 py-3 font-sans text-sm text-slate-700 whitespace-normal min-w-[200px] leading-relaxed align-top">${cleanNamaBandaraDisplay(r[4])}</td>
+            <td class="px-4 py-3 font-sans text-xs sm:text-sm text-slate-700 leading-relaxed align-top">${formatPicCell(r[6])}</td>
             <td class="px-4 py-3 text-center whitespace-nowrap">${docHtml}</td>
             <td class="px-4 py-3 text-center whitespace-nowrap">
               <button onclick="openEditBAModal('${escapeHtml(r[0])}')" title="Kelola / Revisi Data BA" 
@@ -2685,9 +2706,9 @@
 
         return `
           <tr>
-            <td class="border border-black px-2.5 py-2 w-12 text-center align-top font-mono text-[11px] text-black">${idx + 1}</td>
-            <td class="border border-black px-3 py-2 w-2/5 align-top font-semibold text-[11px] text-black">${escapeHtml(airport.namaBandara)}</td>
-            <td class="border border-black px-3 py-2 align-top text-[11px] leading-relaxed text-black">${ptListHtml}</td>
+            <td class="border border-black px-2.5 py-2 w-12 text-center align-top font-mono font-data-tabular tabular-nums text-[11px] font-medium text-black">${idx + 1}</td>
+            <td class="border border-black px-3 py-2 w-2/5 align-top font-sans font-semibold text-[11px] text-black">${escapeHtml(airport.namaBandara)}</td>
+            <td class="border border-black px-3 py-2 align-top font-sans text-[11px] leading-relaxed text-black">${ptListHtml}</td>
           </tr>
         `;
       }).join('');
@@ -2703,21 +2724,21 @@
 
         <!-- Judul & Metadata Laporan -->
         <div class="text-center mb-4">
-          <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wide text-black underline underline-offset-4">
+          <h2 class="font-sans text-xs sm:text-sm font-bold uppercase tracking-wide text-black underline underline-offset-4">
             REKAPITULASI BADAN USAHA JASA TERKAIT PER BANDAR UDARA
           </h2>
-          <p class="text-[11px] font-medium text-black mt-1">${escapeHtml(periodeText)}</p>
+          <p class="font-sans text-[11px] font-medium text-black mt-1">${escapeHtml(periodeText)}</p>
         </div>
 
         <div class="flex justify-between items-center text-[10px] text-black mb-2">
-          <span>Total Bandara: <strong class="font-mono">${reportData.length}</strong></span>
-          <span>Dicetak: <span class="font-mono">${escapeHtml(generatedAt)}</span> WIB</span>
+          <span>Total Bandara: <strong class="font-mono font-data-tabular tabular-nums">${reportData.length}</strong></span>
+          <span>Dicetak: <span class="font-mono font-data-tabular tabular-nums">${escapeHtml(generatedAt)}</span> WIB</span>
         </div>
 
         <!-- Tabel Data 3 Kolom Ringkas -->
         <table class="w-full border-collapse border border-black text-black">
           <thead>
-            <tr class="bg-slate-100 text-[11px] uppercase font-bold text-black">
+            <tr class="bg-slate-100 font-sans text-[11px] uppercase font-semibold text-black">
               <th class="border border-black px-2.5 py-2 w-12 text-center">No.</th>
               <th class="border border-black px-3 py-2 w-2/5 text-left">Nama Bandara</th>
               <th class="border border-black px-3 py-2 text-left">Nama Badan Usaha</th>
@@ -3011,13 +3032,13 @@
           <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition">
             <div class="flex items-center gap-3.5 min-w-0">
               <div class="w-11 text-center shrink-0 border-r border-slate-200 pr-3">
-                <div class="font-mono text-base font-bold text-blue-700 leading-none">${dayStr}</div>
-                <div class="text-[10px] font-semibold text-slate-500 uppercase mt-1">${escapeHtml(monStr)}</div>
+                <div class="font-mono font-data-tabular tabular-nums text-base font-semibold text-blue-700 leading-none">${dayStr}</div>
+                <div class="text-[10px] font-semibold text-slate-600 uppercase mt-1">${escapeHtml(monStr)}</div>
               </div>
               <div class="min-w-0">
-                <div class="text-xs sm:text-sm font-semibold text-slate-900 truncate">${escapeHtml(item.title)}</div>
-                <div class="text-[11px] text-slate-600 mt-0.5 flex flex-wrap items-center gap-1.5">
-                  <span class="font-mono font-semibold text-slate-700">${escapeHtml(item.nomor)}</span>
+                <div class="font-sans text-sm font-semibold text-slate-900 leading-relaxed truncate">${escapeHtml(item.title)}</div>
+                <div class="text-xs text-slate-700 mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <span class="font-mono font-data-tabular tabular-nums font-medium text-slate-800">${escapeHtml(item.nomor)}</span>
                   <span class="text-slate-300">•</span>
                   <span class="text-amber-800 font-medium">${escapeHtml(item.statusLabel)}</span>
                 </div>
@@ -3281,7 +3302,7 @@
               <i class="fa-solid fa-stamp text-blue-400 text-xs"></i>
               <span class="text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Preview Nomor BA:</span>
             </div>
-            <span id="previewNomorBA" class="font-mono font-bold text-xs sm:text-sm text-blue-300 tracking-wide">001/BA.SS/DOK-SUB/I/2026</span>
+            <span id="previewNomorBA" class="font-mono font-data-tabular tabular-nums font-semibold text-xs sm:text-sm text-blue-300">001/BA.SS/DOK-SUB/I/2026</span>
           </div>
 
           <!-- Kontainer Input Manual Master Bandara Baru (Modal Tambah) -->

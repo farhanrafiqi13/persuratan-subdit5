@@ -24,13 +24,13 @@ Extracted from visual reference (`media_1796711510061_1d1b3ddc.jpg`) and adapted
 
 ---
 
-## 2. Typography
+## 2. Typography (Anti-Slop v4.1.0 Standard)
 
-- **Body & UI Sans:** `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`
-- **Tabular / Code / Dates / Numbers:** `'JetBrains Mono', ui-monospace, monospace`
-- **Panel Titles:** `text-base sm:text-lg font-bold text-slate-900 tracking-tight`
-- **Micro Labels & Table Headers:** `text-[11px] font-semibold tracking-wider text-slate-500 uppercase`
-- **KPI Metric Values:** `font-mono text-2xl sm:text-3xl font-bold tracking-tight`
+- **Body & UI Sans (`--font-sans`):** `'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif` (`letter-spacing: -0.011em`)
+- **Tabular / Code / Dates / Numbers (`--font-mono` & `.font-data-tabular`):** `'JetBrains Mono', ui-monospace, SFMono-Regular, monospace` (`font-feature-settings: "tnum" 1, "zero" 1; letter-spacing: -0.02em; tabular-nums`)
+- **Panel Titles & Table `<th>`:** `font-sans font-semibold text-slate-900 tracking-tight`
+- **Micro Labels:** `text-[11px] font-semibold tracking-wider text-slate-600 uppercase`
+- **KPI Metric Values & Counters:** `font-mono font-data-tabular font-semibold tabular-nums`
 
 ---
 

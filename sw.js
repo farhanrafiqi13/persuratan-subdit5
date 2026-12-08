@@ -1,4 +1,4 @@
-const CACHE_NAME = 'persuratan-subdit5-v11';
+const CACHE_NAME = 'persuratan-subdit5-v12';
 const STATIC_ASSETS = [
   './index.html',
   './manifest.json',
@@ -8,7 +8,7 @@ const STATIC_ASSETS = [
   './assets/kop-surat.jpeg',
   'https://cdn.tailwindcss.com',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
-  'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap'
+  'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap'
 ];
 
 /* Install: Precache aset statis dan langsung skip waiting */
