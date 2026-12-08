@@ -47,6 +47,10 @@
     /* Dropzone animation */
     .dropzone-active { border-color: #2563eb !important; background-color: #eff6ff !important; }
     /* Official Print / PDF Media Rules */
+    @page {
+      size: A4 portrait;
+      margin: 12mm 15mm;
+    }
     @media print {
       body * {
         visibility: hidden;
@@ -82,234 +86,254 @@
     }
   </style>
 </head>
-<body class="bg-[#f8fafc] text-slate-900 antialiased min-h-screen flex flex-col font-sans selection:bg-slate-900 selection:text-white">
+<body class="bg-[#f8fafc] text-slate-900 antialiased min-h-screen flex font-sans selection:bg-slate-900 selection:text-white">
 
   <!-- Toast Notification Container -->
-  <div id="toastBox" class="fixed top-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4 sm:px-0" aria-live="polite"></div>
+  <div id="toastBox" class="fixed top-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4 sm:px-0 no-print" aria-live="polite"></div>
 
-  <!-- Header Navigasi Eksekutif (Glassmorphism Dark Enterprise) -->
-  <header class="bg-slate-950/95 backdrop-blur-md border-b border-slate-800/80 sticky top-0 z-40 transition-all">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-3">
-      
-      <!-- Brand & Identitas Kedinasan -->
-      <div class="flex items-center space-x-3.5">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700/80 flex items-center justify-center text-blue-400 shadow-inner shrink-0">
-          <i class="fa-solid fa-plane-departure text-base"></i>
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" onclick="toggleMobileSidebar(false)"
+       class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 hidden lg:hidden no-print" aria-hidden="true"></div>
+
+  <!-- ==================== ZONA 1: Left Collapsible Sidebar ==================== -->
+  <aside id="appSidebar" aria-label="Navigasi Utama"
+         class="no-print fixed inset-y-0 left-0 z-50 w-[240px] bg-slate-900 text-slate-300 border-r border-slate-800 flex flex-col justify-between transition-all duration-200 transform -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen shrink-0">
+
+    <!-- Desktop Edge Collapse Toggle -->
+    <button type="button" id="sidebarCollapseBtn" onclick="toggleSidebarCollapse()" title="Ciutkan / Lebarkan Sidebar"
+            aria-label="Ciutkan atau lebarkan navigasi samping" aria-expanded="true"
+            class="hidden lg:flex absolute -right-3.5 top-5 w-7 h-7 rounded-full bg-white border border-slate-300 text-slate-700 hover:text-blue-700 hover:border-blue-400 shadow-sm items-center justify-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 z-10">
+      <i id="sidebarCollapseIcon" class="fa-solid fa-chevron-left text-[10px]"></i>
+    </button>
+
+    <div class="flex flex-col flex-1 min-h-0">
+      <!-- Header Brand -->
+      <div class="h-16 px-4 flex items-center justify-between border-b border-slate-800/80 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center shadow-inner shrink-0">
+            <i class="fa-solid fa-plane-departure text-sm"></i>
+          </div>
+          <div class="sidebar-label min-w-0 leading-tight">
+            <span class="block text-xs font-bold text-white tracking-tight truncate">Subdit 5 • Hubud</span>
+            <span class="block text-[10px] font-medium text-slate-400 truncate">Kemenhub RI • 2026</span>
+          </div>
         </div>
-        <div class="leading-tight">
-          <span class="block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">KEMENTERIAN PERHUBUNGAN • DITJEN HUBUD</span>
-          <h1 class="font-bold text-sm sm:text-base text-white tracking-tight">Subdit Sistem Penyelenggaraan & Pengusahaan Bandar Udara</h1>
-          <p class="text-[11px] text-slate-400 font-medium">Sistem Persuratan & Berita Acara Jasa Terkait • 2026</p>
+        <button type="button" onclick="toggleMobileSidebar(false)" aria-label="Tutup Menu Navigasi"
+                class="lg:hidden touch-target flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+
+      <!-- Grup Navigasi -->
+      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+        <div class="space-y-1">
+          <div class="sidebar-label px-3 pb-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Menu Utama</div>
+          <button type="button" id="navBtnDashboard" onclick="navigateSidebar('dashboard')"
+                  class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-3 bg-slate-800 text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <i class="fa-solid fa-gauge-high w-4 text-center text-sm shrink-0"></i>
+            <span class="sidebar-label truncate">Dashboard</span>
+          </button>
+          <button type="button" id="navBtnSurat" onclick="navigateSidebar('surat-keluar')"
+                  class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-3 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <i class="fa-solid fa-paper-plane w-4 text-center text-sm shrink-0"></i>
+            <span class="sidebar-label truncate">Surat Keluar 2026</span>
+          </button>
+          <button type="button" id="navBtnBA" onclick="navigateSidebar('ba-jaster')"
+                  class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-3 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <i class="fa-solid fa-file-circle-check w-4 text-center text-sm shrink-0"></i>
+            <span class="sidebar-label truncate">BA Jasa Terkait</span>
+          </button>
+        </div>
+
+        <div class="pt-4 border-t border-slate-800/80 space-y-1">
+          <div class="sidebar-label px-3 pb-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Laporan &amp; Data</div>
+          <button type="button" id="navBtnReport" onclick="navigateSidebar('report')"
+                  class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-3 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <i class="fa-solid fa-chart-pie w-4 text-center text-sm shrink-0"></i>
+            <span class="sidebar-label truncate">Rekapitulasi Bandara</span>
+          </button>
+          <button type="button" id="navBtnPending" onclick="navigateSidebar('pending')"
+                  class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <span class="flex items-center gap-3 min-w-0">
+              <i class="fa-solid fa-clock-rotate-left w-4 text-center text-sm shrink-0"></i>
+              <span class="sidebar-label truncate">Berkas Pending</span>
+            </span>
+            <span id="sidebarNavPendingCount" class="sidebar-label font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300">0</span>
+          </button>
+        </div>
+
+        <div class="pt-4 border-t border-slate-800/80 space-y-1">
+          <div class="sidebar-label px-3 pb-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Utilitas</div>
+          <button type="button" onclick="loadData(); toggleMobileSidebar(false);"
+                  class="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-3 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <i id="sidebarRefreshIcon" class="fa-solid fa-rotate-right w-4 text-center text-sm shrink-0"></i>
+            <span class="sidebar-label truncate">Sinkronisasi Data</span>
+          </button>
+          <button type="button" id="btnInstallPWA" onclick="triggerPWAInstall()"
+                  class="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-3 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <i class="fa-solid fa-download w-4 text-center text-sm shrink-0"></i>
+            <span class="sidebar-label truncate">Install Aplikasi (PWA)</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <!-- Footer Sidebar -->
+    <div class="p-3 border-t border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="relative flex h-2.5 w-2.5 shrink-0">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+        </span>
+        <span class="sidebar-label text-[11px] font-medium text-slate-300 truncate">Online</span>
+      </div>
+      <div class="sidebar-label flex items-center gap-1.5">
+        <span id="sidebarPendingBadge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300" title="Total Berkas Pending">0 Pending</span>
+        <button type="button" onclick="loadData()" title="Segarkan Data" aria-label="Segarkan Data"
+                class="touch-target w-9 h-9 min-h-[44px] min-w-[44px] rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition">
+          <i class="fa-solid fa-arrows-rotate text-xs"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== Main Content Shell ==================== -->
+  <div class="flex-1 min-w-0 flex flex-col min-h-screen">
+
+    <!-- ==================== ZONA 2: Top Action Bar ==================== -->
+    <header class="no-print h-16 bg-white border-b border-slate-200 sticky top-0 z-30 px-4 sm:px-6 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 flex-1 min-w-0">
+        <button type="button" onclick="toggleMobileSidebar(true)" aria-label="Buka Menu Navigasi"
+                class="lg:hidden touch-target min-h-[44px] min-w-[44px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-bars text-sm"></i>
+        </button>
+
+        <select id="topContextFilter" onchange="applyQuickContextFilter(this.value)" aria-label="Filter Periode Cepat"
+                class="hidden sm:block touch-target min-h-[44px] rounded-xl border border-slate-200/90 bg-slate-50 hover:bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 shrink-0 transition">
+          <option value="all">Semua Data 2026</option>
+          <option value="current-month">Bulan Berjalan</option>
+        </select>
+
+        <div class="relative flex-1 max-w-md min-w-0">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+          <input type="text" id="topGlobalSearch" oninput="handleGlobalSearchInput(this.value)"
+                 placeholder="Cari nomor, perihal, PT, bandara..."
+                 class="touch-target min-h-[44px] w-full pl-9 pr-14 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 transition">
+          <span class="hidden md:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-semibold text-slate-500 border border-slate-200 bg-white px-1.5 py-0.5 rounded">Ctrl K</span>
         </div>
       </div>
 
-      <!-- Segmented Controller & Indikator Koneksi -->
-      <div class="flex items-center gap-3">
-        <!-- Live System Indicator -->
-        <div class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 text-xs">
-          <span class="relative flex h-2 w-2">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-          </span>
-          <span class="text-slate-300 font-medium text-[11px] tracking-wide">Online</span>
-        </div>
-
-        <!-- Tab Switcher (Segmented iOS/macOS Style) -->
-        <nav class="flex bg-slate-900/90 p-1 rounded-xl border border-slate-800/90 shadow-inner" role="tablist">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="hidden xl:flex bg-slate-100 p-1 rounded-xl border border-slate-200/80" role="tablist">
           <button onclick="switchTab('surat-keluar')" id="tabBtnSurat" role="tab" aria-selected="true"
-                  class="touch-target px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 text-white shadow-sm transition-all duration-200 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-            <i class="fa-solid fa-paper-plane text-xs"></i>
+                  class="touch-target min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white shadow-xs transition flex items-center gap-1.5">
+            <i class="fa-solid fa-paper-plane text-[11px]"></i>
             <span>Surat Keluar</span>
           </button>
           <button onclick="switchTab('ba-jaster')" id="tabBtnBA" role="tab" aria-selected="false"
-                  class="touch-target px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-400 hover:text-white transition-all duration-200 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-            <i class="fa-solid fa-file-circle-check text-xs"></i>
+                  class="touch-target min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-circle-check text-[11px]"></i>
             <span>BA Jasa Terkait</span>
           </button>
-        </nav>
+        </div>
+
+        <button type="button" id="topPrimaryCTA" onclick="openModal()"
+                class="touch-target min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-700 active:scale-95 whitespace-nowrap">
+          <i class="fa-solid fa-plus text-xs"></i>
+          <span id="topPrimaryCTALabel" class="hidden sm:inline">CATAT SURAT KELUAR</span>
+          <span class="sm:hidden">Baru</span>
+        </button>
       </div>
+    </header>
 
-    </div>
-  </header>
+    <!-- ==================== ZONA 3: Main Asymmetric 2-Column Workspace ==================== -->
+    <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+      <div id="workspaceGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-  <!-- Konten Utama -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 w-full space-y-6">
+        <!-- Kolom Kiri Utama (lg:col-span-8) -->
+        <div id="workspaceLeftCol" class="lg:col-span-8 space-y-6 min-w-0">
 
-    <!-- ==================== Section: Surat Keluar Container ==================== -->
-    <div id="containerSuratKeluar" class="space-y-6">
+          <!-- ==================== Section: Surat Keluar Container ==================== -->
+          <div id="containerSuratKeluar" class="space-y-4">
 
-      <!-- Executive KPI Tiles: Ringkasan Metrik Surat Keluar (WCAG AA Compliant) -->
-      <section aria-label="Ringkasan Metrik Surat Keluar" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-        <!-- Tile 1: Total Surat -->
-        <div class="bg-white/90 backdrop-blur-sm rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:border-slate-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-[11px] font-semibold tracking-wider text-slate-600 uppercase">Total Surat</span>
-            <div class="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-700">
-              <i class="fa-solid fa-envelopes-bulk text-xs"></i>
-            </div>
-          </div>
-          <div>
-            <div class="flex items-baseline gap-2">
-              <span id="metricTotalSurat" class="font-mono text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">0</span>
-              <span class="text-xs font-semibold text-slate-600">berkas</span>
-            </div>
-            <p class="text-[11px] text-slate-600 mt-1 font-medium">Seluruh surat teregistrasi 2026</p>
-          </div>
-        </div>
+            <!-- Panel Kontrol Fungsional: Filter, Urutan & Rentang Waktu (Collapsible) -->
+            <section id="filterPanelSurat" aria-label="Kontrol Filter dan Urutan" class="hidden bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-4">
+              <div class="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+                <div class="relative flex-1">
+                  <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-sm pointer-events-none"></i>
+                  <input type="text" id="searchInput" oninput="debouncedApplyFiltersAndSort()"
+                         placeholder="Cari perihal, nomor surat, atau konseptor..."
+                         class="touch-target w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 transition-all shadow-xs">
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="toggleSortOrder()" id="btnSortToggle" title="Ubah Urutan Data"
+                          class="touch-target min-h-[44px] px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-slate-700 text-xs sm:text-sm font-semibold shadow-xs transition-all flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-95">
+                    <i id="sortIcon" class="fa-solid fa-arrow-down-wide-short text-xs text-slate-500"></i>
+                    <span id="sortLabelText">Terbaru ↓</span>
+                  </button>
+                  <button onclick="loadData()" title="Segarkan Data"
+                          class="touch-target min-h-[44px] px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-slate-700 text-sm shadow-xs transition-all flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-95">
+                    <i id="refreshIcon" class="fa-solid fa-rotate-right"></i>
+                  </button>
+                </div>
+              </div>
 
-        <!-- Tile 2: Selesai / Lengkap -->
-        <div class="bg-white/90 backdrop-blur-sm rounded-2xl border border-emerald-200/80 p-4 sm:p-5 shadow-sm hover:border-emerald-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between bg-emerald-50/10">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-[11px] font-semibold tracking-wider text-emerald-800 uppercase">Dokumen Lengkap</span>
-            <div class="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-700">
-              <i class="fa-solid fa-circle-check text-xs"></i>
-            </div>
-          </div>
-          <div>
-            <div class="flex items-baseline gap-2">
-              <span id="metricLengkap" class="font-mono text-2xl sm:text-3xl font-bold tracking-tight text-emerald-800">0</span>
-              <span class="text-xs font-semibold text-emerald-800">berkas</span>
-            </div>
-            <p class="text-[11px] text-emerald-800 mt-1 font-medium">Nota Dinas & Surat Direktur siap</p>
-          </div>
-        </div>
+              <div class="pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="lg:col-span-2">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <label class="text-[11px] font-semibold tracking-wider text-slate-600 uppercase">Rentang Tanggal Surat</label>
+                    <button onclick="resetDateRange()" type="button" class="text-[10px] font-semibold text-blue-700 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 rounded px-1 transition">Reset Tanggal</button>
+                  </div>
+                  <div class="flex flex-col sm:flex-row sm:items-center bg-white border border-slate-300 rounded-xl px-3 py-1.5 shadow-xs focus-within:ring-2 focus-within:ring-slate-900 transition-all gap-1 sm:gap-0">
+                    <input type="date" id="filterDateStart" onchange="applyFiltersAndSort()" aria-label="Tanggal Mulai"
+                           class="touch-target w-full text-xs bg-transparent border-0 focus:outline-none text-slate-700 font-mono">
+                    <span class="hidden sm:inline text-slate-400 font-bold px-2">—</span>
+                    <input type="date" id="filterDateEnd" onchange="applyFiltersAndSort()" aria-label="Tanggal Selesai"
+                           class="touch-target w-full text-xs bg-transparent border-0 focus:outline-none text-slate-700 font-mono">
+                  </div>
+                </div>
+                <div>
+                  <label for="filterStatusSelect" class="block text-[11px] font-semibold tracking-wider text-slate-600 uppercase mb-1.5">Status Berkas</label>
+                  <select id="filterStatusSelect" onchange="applyFiltersAndSort()"
+                          class="touch-target min-h-[44px] w-full text-xs font-medium border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 shadow-xs transition">
+                    <option value="all">Semua Status</option>
+                    <option value="lengkap">Lengkap (Selesai)</option>
+                    <option value="pending">Belum Upload Surat Direktur</option>
+                    <option value="draft">Belum Ada Berkas</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="filterKonseptorSelect" class="block text-[11px] font-semibold tracking-wider text-slate-600 uppercase mb-1.5">Konseptor (PIC)</label>
+                  <select id="filterKonseptorSelect" onchange="applyFiltersAndSort()"
+                          class="touch-target min-h-[44px] w-full text-xs font-medium border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 shadow-xs transition">
+                    <option value="all">Semua Konseptor</option>
+                  </select>
+                </div>
+              </div>
+            </section>
 
-        <!-- Tile 3: Pending Surat Direktur -->
-        <div class="bg-white/90 backdrop-blur-sm rounded-2xl border border-amber-200/80 p-4 sm:p-5 shadow-sm hover:border-amber-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between bg-amber-50/10">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-[11px] font-semibold tracking-wider text-amber-800 uppercase">Pending Surat</span>
-            <div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-amber-700">
-              <i class="fa-solid fa-clock text-xs"></i>
-            </div>
-          </div>
-          <div>
-            <div class="flex items-baseline gap-2">
-              <span id="metricPending" class="font-mono text-2xl sm:text-3xl font-bold tracking-tight text-amber-800">0</span>
-              <span class="text-xs font-semibold text-amber-800">berkas</span>
-            </div>
-            <p class="text-[11px] text-amber-800 mt-1 font-medium">Menunggu tanda tangan Direktur</p>
-          </div>
-        </div>
+            <!-- Panel Utama Tabel Surat Keluar -->
+            <section id="secSuratKeluar" class="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
+              <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                <div class="flex items-center gap-2.5">
+                  <h2 class="font-bold text-slate-900 text-sm sm:text-base tracking-tight">Surat Keluar 2026</h2>
+                  <span id="countSurat" class="font-mono font-semibold text-[11px] text-slate-700 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md">0 Berkas</span>
+                </div>
+                <button type="button" onclick="toggleFilterPanel('surat')"
+                        class="touch-target min-h-[44px] px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-semibold transition flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+                  <i class="fa-solid fa-sliders text-[11px]"></i>
+                  <span>LIHAT SEMUA / FILTER</span>
+                </button>
+              </div>
 
-        <!-- Tile 4: Belum Ada Berkas -->
-        <div class="bg-white/90 backdrop-blur-sm rounded-2xl border border-rose-200/80 p-4 sm:p-5 shadow-sm hover:border-rose-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between bg-rose-50/10">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-[11px] font-semibold tracking-wider text-rose-800 uppercase">Belum Ada Berkas</span>
-            <div class="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200/80 flex items-center justify-center text-rose-700">
-              <i class="fa-solid fa-file-circle-xmark text-xs"></i>
-            </div>
-          </div>
-          <div>
-            <div class="flex items-baseline gap-2">
-              <span id="metricDraft" class="font-mono text-2xl sm:text-3xl font-bold tracking-tight text-rose-800">0</span>
-              <span class="text-xs font-semibold text-rose-800">berkas</span>
-            </div>
-            <p class="text-[11px] text-rose-800 mt-1 font-medium">Dokumen ND & Surat masih kosong</p>
-          </div>
-        </div>
-      </section>
+              <div class="sm:hidden px-3.5 py-1.5 bg-slate-50 border-b border-slate-200/80 text-[10px] text-slate-600 flex items-center justify-between">
+                <span><i class="fa-solid fa-arrows-left-right mr-1 text-slate-400"></i>Geser tabel untuk melihat rincian</span>
+                <span class="font-mono text-[10px] text-slate-500">← →</span>
+              </div>
 
-      <!-- Panel Kontrol Fungsional: Filter, Urutan & Rentang Waktu -->
-      <section aria-label="Kontrol Filter dan Urutan" class="bg-white/90 backdrop-blur-sm rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-4">
-        
-        <!-- Baris Atas: Pencarian Teks & Tombol Aksi -->
-        <div class="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-          <div class="relative flex-1">
-            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-sm pointer-events-none"></i>
-            <input type="text" id="searchInput" oninput="debouncedApplyFiltersAndSort()" 
-                   placeholder="Cari perihal, nomor surat, atau konseptor..." 
-                   class="touch-target w-full pl-10 pr-20 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 transition-all shadow-xs">
-            <span class="hidden sm:inline-flex absolute right-3 top-3 text-[10px] font-mono font-semibold text-slate-600 border border-slate-200 bg-slate-100 px-1.5 py-0.5 rounded">Ctrl K</span>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <!-- Toggle Sorting -->
-            <button onclick="toggleSortOrder()" id="btnSortToggle" title="Ubah Urutan Data"
-                    class="touch-target px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-slate-700 text-xs sm:text-sm font-semibold shadow-xs transition-all flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-95">
-              <i id="sortIcon" class="fa-solid fa-arrow-down-wide-short text-xs text-slate-500"></i>
-              <span id="sortLabelText">Terbaru ↓</span>
-            </button>
-
-            <!-- Segarkan Data -->
-            <button onclick="loadData()" title="Segarkan Data" 
-                    class="touch-target px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-slate-700 text-sm shadow-xs transition-all flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-95">
-              <i id="refreshIcon" class="fa-solid fa-rotate-right"></i>
-            </button>
-
-            <!-- Catat Surat Baru -->
-            <button onclick="openModal()" 
-                    class="touch-target flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-700 active:scale-95">
-              <i class="fa-solid fa-plus text-xs"></i>
-              <span>Catat Surat Keluar</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Baris Bawah: Rentang Tanggal, Filter Status, Filter Konseptor -->
-        <div class="pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          
-          <!-- Unified Date Range Cluster (Responsive Adaptif) -->
-          <div class="lg:col-span-2">
-            <div class="flex items-center justify-between mb-1.5">
-              <label class="text-[11px] font-semibold tracking-wider text-slate-600 uppercase">Rentang Tanggal Surat</label>
-              <button onclick="resetDateRange()" type="button" class="text-[10px] font-semibold text-blue-700 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 rounded px-1 transition">Reset Tanggal</button>
-            </div>
-            <div class="flex flex-col sm:flex-row sm:items-center bg-white border border-slate-300 rounded-xl px-3 py-1.5 shadow-xs focus-within:ring-2 focus-within:ring-slate-900 focus-within:border-slate-900 transition-all gap-1 sm:gap-0">
-              <input type="date" id="filterDateStart" onchange="applyFiltersAndSort()"
-                     aria-label="Tanggal Mulai"
-                     class="touch-target w-full text-xs bg-transparent border-0 focus:outline-none text-slate-700 font-mono">
-              <span class="hidden sm:inline text-slate-400 font-bold px-2">—</span>
-              <input type="date" id="filterDateEnd" onchange="applyFiltersAndSort()"
-                     aria-label="Tanggal Selesai"
-                     class="touch-target w-full text-xs bg-transparent border-0 focus:outline-none text-slate-700 font-mono">
-            </div>
-          </div>
-
-          <!-- Filter Status Kelengkapan -->
-          <div>
-            <label for="filterStatusSelect" class="block text-[11px] font-semibold tracking-wider text-slate-600 uppercase mb-1.5">Status Berkas</label>
-            <select id="filterStatusSelect" onchange="applyFiltersAndSort()"
-                    class="touch-target min-h-[44px] w-full text-xs font-medium border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 shadow-xs transition">
-              <option value="all">Semua Status</option>
-              <option value="lengkap">Lengkap (Selesai)</option>
-              <option value="pending">Belum Upload Surat Direktur</option>
-              <option value="draft">Belum Ada Berkas</option>
-            </select>
-          </div>
-
-          <!-- Filter Konseptor (PIC) -->
-          <div>
-            <label for="filterKonseptorSelect" class="block text-[11px] font-semibold tracking-wider text-slate-600 uppercase mb-1.5">Konseptor (PIC)</label>
-            <select id="filterKonseptorSelect" onchange="applyFiltersAndSort()"
-                    class="touch-target min-h-[44px] w-full text-xs font-medium border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 shadow-xs transition">
-              <option value="all">Semua Konseptor</option>
-            </select>
-          </div>
-
-        </div>
-
-      </section>
-
-      <!-- Section: Tabel Surat Keluar Berdaya Tampung Tinggi -->
-      <section id="secSuratKeluar" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-        <!-- Table Header Toolbar -->
-        <div class="px-4 sm:px-5 py-3.5 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between text-xs">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-            <span class="font-semibold text-slate-800 tracking-tight">Daftar Registrasi Surat Keluar (2026)</span>
-          </div>
-          <span id="countSurat" class="font-mono font-semibold text-slate-700 bg-slate-200/60 px-2 py-0.5 rounded-md">0 Berkas</span>
-        </div>
-
-        <!-- Mobile Scroll Indicator -->
-        <div class="sm:hidden px-3.5 py-1.5 bg-slate-50 border-b border-slate-200/80 text-[10px] text-slate-600 flex items-center justify-between">
-          <span><i class="fa-solid fa-arrows-left-right mr-1 text-slate-400"></i>Geser tabel untuk melihat rincian</span>
-          <span class="font-mono text-[10px] text-slate-500">← →</span>
-        </div>
-
-        <div class="overflow-x-auto w-full">
-          <table class="w-full min-w-[720px] text-left text-sm border-collapse">
-            <thead class="bg-slate-100 text-slate-700 text-xs uppercase font-bold border-b border-slate-200">
+              <div class="overflow-x-auto w-full">
+                <table class="w-full min-w-[720px] text-left text-sm border-collapse">
+                  <thead class="bg-slate-50/90 text-slate-600 text-[11px] uppercase font-semibold tracking-wider border-b border-slate-200/80">
               <tr>
                 <th scope="col" class="px-4 py-3 w-12 text-center whitespace-nowrap">No</th>
                 <th scope="col" class="px-4 py-3 whitespace-nowrap">Tanggal</th>
@@ -327,69 +351,42 @@
             </tbody>
           </table>
         </div>
+        <!-- Pagination Footer: Surat Keluar -->
+        <div class="px-4 sm:px-5 py-3 bg-slate-50/80 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label for="suratPageSizeSelect" class="text-slate-700 font-semibold">Tampilkan</label>
+            <select id="suratPageSizeSelect" onchange="changeSuratPageSize(this.value)"
+                    class="touch-target min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-mono text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+              <option value="all">Semua</option>
+            </select>
+            <span id="suratPaginationInfo" class="font-mono text-xs text-slate-600">Menampilkan 0 data</span>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-2">
+            <button type="button" id="btnSuratPrev" onclick="changeSuratPage(-1)" disabled
+                    class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+              Sebelumnya
+            </button>
+            <span id="suratPageIndicator" class="font-mono text-xs font-semibold text-slate-700 px-2 whitespace-nowrap">Hal 1 / 1</span>
+            <button type="button" id="btnSuratNext" onclick="changeSuratPage(1)" disabled
+                    class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+              Berikutnya
+            </button>
+          </div>
+        </div>
       </section>
 
     </div>
 
     <!-- ==================== Section: BA Jasa Terkait Container ==================== -->
-    <div id="containerBA" class="hidden space-y-6">
+    <div id="containerBA" class="hidden space-y-4">
 
-      <!-- Executive KPI Tiles: Ringkasan Metrik Berita Acara (WCAG AA Compliant) -->
-      <section aria-label="Ringkasan Metrik Berita Acara" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
-        <!-- Tile 1: Total BA -->
-        <div class="bg-white/90 backdrop-blur-sm rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm hover:border-slate-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-[11px] font-semibold tracking-wider text-slate-600 uppercase">Total Berita Acara</span>
-            <div class="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-700">
-              <i class="fa-solid fa-file-invoice text-xs"></i>
-            </div>
-          </div>
-          <div>
-            <div class="flex items-baseline gap-2">
-              <span id="metricTotalBA" class="font-mono text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">0</span>
-              <span class="text-xs font-semibold text-slate-600">berkas</span>
-            </div>
-            <p class="text-[11px] text-slate-600 mt-1 font-medium">Seluruh BA jasa terkait terdata 2026</p>
-          </div>
-        </div>
-
-        <!-- Tile 2: Dokumen Lengkap -->
-        <div class="bg-white/90 backdrop-blur-sm rounded-2xl border border-emerald-200/80 p-4 sm:p-5 shadow-sm hover:border-emerald-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between bg-emerald-50/10">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-[11px] font-semibold tracking-wider text-emerald-800 uppercase">Dokumen Lengkap</span>
-            <div class="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-700">
-              <i class="fa-solid fa-circle-check text-xs"></i>
-            </div>
-          </div>
-          <div>
-            <div class="flex items-baseline gap-2">
-              <span id="metricLengkapBA" class="font-mono text-2xl sm:text-3xl font-bold tracking-tight text-emerald-800">0</span>
-              <span class="text-xs font-semibold text-emerald-800">berkas</span>
-            </div>
-            <p class="text-[11px] text-emerald-800 mt-1 font-medium">Berkas scan Google Drive tersedia</p>
-          </div>
-        </div>
-
-        <!-- Tile 3: Belum Upload Berkas -->
-        <div class="bg-white/90 backdrop-blur-sm rounded-2xl border border-rose-200/80 p-4 sm:p-5 shadow-sm hover:border-rose-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between bg-rose-50/10">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-[11px] font-semibold tracking-wider text-rose-800 uppercase">Belum Ada Berkas</span>
-            <div class="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200/80 flex items-center justify-center text-rose-700">
-              <i class="fa-solid fa-file-circle-xmark text-xs"></i>
-            </div>
-          </div>
-          <div>
-            <div class="flex items-baseline gap-2">
-              <span id="metricBelumBA" class="font-mono text-2xl sm:text-3xl font-bold tracking-tight text-rose-800">0</span>
-              <span class="text-xs font-semibold text-rose-800">berkas</span>
-            </div>
-            <p class="text-[11px] text-rose-800 mt-1 font-medium">Dokumen BA fisik belum diunggah</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Panel Kontrol Fungsional BA: Filter, Urutan & Rentang Waktu -->
-      <section aria-label="Kontrol Filter dan Urutan BA" class="bg-white/90 backdrop-blur-sm rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-4">
+      <!-- Panel Kontrol Fungsional BA: Filter, Urutan & Rentang Waktu (Collapsible) -->
+      <section id="filterPanelBA" aria-label="Kontrol Filter dan Urutan BA" class="hidden bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-4">
         
         <!-- Baris Atas: Pencarian Teks & Tombol Aksi -->
         <div class="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
@@ -397,29 +394,21 @@
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-sm pointer-events-none"></i>
             <input type="text" id="searchInputBA" oninput="debouncedApplyBAFiltersAndSort()" 
                    placeholder="Cari nomor BA, badan usaha, bandara, atau PIC..." 
-                   class="touch-target w-full pl-10 pr-20 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 transition-all shadow-xs">
-            <span class="hidden sm:inline-flex absolute right-3 top-3 text-[10px] font-mono font-semibold text-slate-600 border border-slate-200 bg-slate-100 px-1.5 py-0.5 rounded">Ctrl K</span>
+                   class="touch-target w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 transition-all shadow-xs">
           </div>
 
           <div class="flex items-center gap-2">
             <!-- Toggle Sorting BA -->
             <button onclick="toggleSortOrderBA()" id="btnSortToggleBA" title="Ubah Urutan Data"
-                    class="touch-target px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-slate-700 text-xs sm:text-sm font-semibold shadow-xs transition-all flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-95">
+                    class="touch-target min-h-[44px] px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-slate-700 text-xs sm:text-sm font-semibold shadow-xs transition-all flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-95">
               <i id="sortIconBA" class="fa-solid fa-arrow-down-wide-short text-xs text-slate-500"></i>
               <span id="sortLabelTextBA">Terbaru ↓</span>
             </button>
 
             <!-- Segarkan Data -->
             <button onclick="loadData()" title="Segarkan Data" 
-                    class="touch-target px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-slate-700 text-sm shadow-xs transition-all flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-95">
+                    class="touch-target min-h-[44px] px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-slate-700 text-sm shadow-xs transition-all flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-95">
               <i class="fa-solid fa-rotate-right"></i>
-            </button>
-
-            <!-- Catat BA Baru -->
-            <button onclick="openModal()" 
-                    class="touch-target flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-700 active:scale-95">
-              <i class="fa-solid fa-plus text-xs"></i>
-              <span>Catat BA Jasa Terkait</span>
             </button>
           </div>
         </div>
@@ -498,14 +487,18 @@
       </div>
 
       <!-- Section: Tabel BA Jasa Terkait Berdaya Tampung Tinggi -->
-      <section id="secBA" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <section id="secBA" class="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
         <!-- Table Header Toolbar -->
-        <div class="px-4 sm:px-5 py-3.5 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between text-xs">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-            <span class="font-semibold text-slate-800 tracking-tight">Daftar Berita Acara Jasa Terkait (2026)</span>
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div class="flex items-center gap-2.5">
+            <h2 class="font-bold text-slate-900 text-sm sm:text-base tracking-tight">BA DOC Jasa Terkait 2026</h2>
+            <span id="countBA" class="font-mono font-semibold text-[11px] text-slate-700 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md">0 Berkas</span>
           </div>
-          <span id="countBA" class="font-mono font-semibold text-slate-700 bg-slate-200/60 px-2 py-0.5 rounded-md">0 Berkas</span>
+          <button type="button" onclick="toggleFilterPanel('ba')"
+                  class="touch-target min-h-[44px] px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-semibold transition flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+            <i class="fa-solid fa-sliders text-[11px]"></i>
+            <span>LIHAT SEMUA / FILTER</span>
+          </button>
         </div>
 
         <!-- Mobile Scroll Indicator -->
@@ -516,7 +509,7 @@
 
         <div class="overflow-x-auto w-full">
           <table class="w-full min-w-[720px] text-left text-sm border-collapse">
-            <thead class="bg-slate-100 text-slate-700 text-xs uppercase font-bold border-b border-slate-200">
+            <thead class="bg-slate-50/90 text-slate-600 text-[11px] uppercase font-semibold tracking-wider border-b border-slate-200/80">
               <tr>
                 <th scope="col" class="px-4 py-3 w-12 text-center whitespace-nowrap">No</th>
                 <th scope="col" class="px-4 py-3 whitespace-nowrap">Tanggal</th>
@@ -532,6 +525,33 @@
               <tr><td colspan="8" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data Berita Acara...</td></tr>
             </tbody>
           </table>
+        </div>
+        <!-- Pagination Footer: BA Jasa Terkait -->
+        <div class="px-4 sm:px-5 py-3 bg-slate-50/80 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label for="baPageSizeSelect" class="text-slate-700 font-semibold">Tampilkan</label>
+            <select id="baPageSizeSelect" onchange="changeBAPageSize(this.value)"
+                    class="touch-target min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-mono text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+              <option value="all">Semua</option>
+            </select>
+            <span id="baPaginationInfo" class="font-mono text-xs text-slate-600">Menampilkan 0 data</span>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-2">
+            <button type="button" id="btnBAPrev" onclick="changeBAPage(-1)" disabled
+                    class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+              Sebelumnya
+            </button>
+            <span id="baPageIndicator" class="font-mono text-xs font-semibold text-slate-700 px-2 whitespace-nowrap">Hal 1 / 1</span>
+            <button type="button" id="btnBANext" onclick="changeBAPage(1)" disabled
+                    class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+              Berikutnya
+            </button>
+          </div>
         </div>
       </section>
 
@@ -582,20 +602,117 @@
 
     </div>
 
-  </main>
+    <!-- Panel Bawah: Antrean Berkas Pending (Adaptasi Blok To-Do Lists) -->
+    <section id="panelPendingQueue" aria-label="Antrean Berkas Pending" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <h2 class="font-bold text-slate-900 text-sm sm:text-base tracking-tight">Antrean Berkas Pending</h2>
+        </div>
+        <button type="button" onclick="navigateSidebar('pending')"
+                class="text-xs font-semibold text-blue-700 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 rounded px-2 py-1">
+          Filter Semua Pending
+        </button>
+      </div>
+      <div id="pendingQueueList" class="p-4 sm:p-5 space-y-3">
+        <div class="text-xs text-slate-500 text-center py-4">Memuat antrean berkas pending...</div>
+      </div>
+    </section>
 
-  <!-- Footer Resmi Kedinasan (Sinkronisasi Nomenklatur Ditjen Hubud) -->
-  <footer class="mt-auto border-t border-slate-200 bg-white py-6">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
-      <div class="flex items-center gap-2">
-        <i class="fa-solid fa-shield-halved text-slate-400"></i>
-        <span>Direktorat Bandar Udara • Ditjen Hubud • Kementerian Perhubungan RI</span>
+  </div>
+
+  <!-- Kolom Kanan (lg:col-span-4 — Right Rail Report & Lampiran) -->
+  <aside id="workspaceRightRail" class="lg:col-span-4 space-y-6 min-w-0">
+
+    <!-- Blok Atas: Report / Ringkasan KPI -->
+    <section aria-label="Report Ringkasan KPI" class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-slate-900 text-sm sm:text-base tracking-tight">Report</h2>
+        <span id="rightRailContextLabel" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Surat Keluar</span>
       </div>
-      <div class="font-mono text-[11px] text-slate-500">
-        Portal Persuratan & BA Subdit 5 v2.0 Enterprise • Subdit Sistem Penyelenggaraan dan Pengusahaan Bandar Udara
+
+      <!-- Dark Highlight KPI Card -->
+      <div class="bg-slate-900 text-white rounded-xl p-4 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-blue-400 shrink-0">
+              <i class="fa-solid fa-chart-line text-sm"></i>
+            </div>
+            <div class="min-w-0">
+              <div id="kpiHeroTitle" class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase truncate">KELENGKAPAN BERKAS</div>
+              <div id="kpiHeroValue" class="font-mono text-2xl font-bold tracking-tight text-white">0%</div>
+            </div>
+          </div>
+          <span id="kpiHeroBadge" class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 whitespace-nowrap">0 / 0</span>
+        </div>
+        <div class="pt-2 border-t border-slate-800/90 flex items-center justify-between text-[11px] text-slate-300">
+          <span>Surat: <strong id="metricLengkap" class="font-mono text-white">0</strong>/<strong id="metricTotalSurat" class="font-mono text-white">0</strong></span>
+          <span>BA: <strong id="metricLengkapBA" class="font-mono text-white">0</strong>/<strong id="metricTotalBA" class="font-mono text-white">0</strong></span>
+        </div>
       </div>
+
+      <!-- Light Secondary KPI Card -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-rose-600 shrink-0">
+              <i class="fa-solid fa-hourglass-half text-sm"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-semibold tracking-wider text-slate-500 uppercase truncate">BERKAS PENDING / KOSONG</div>
+              <div id="kpiSecondaryValue" class="font-mono text-2xl font-bold tracking-tight text-slate-900">0</div>
+            </div>
+          </div>
+          <span id="kpiSecondaryBadge" class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 whitespace-nowrap">Perlu Aksi</span>
+        </div>
+        <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-600">
+          <span>Pending Dir: <strong id="metricPending" class="font-mono text-slate-900">0</strong></span>
+          <span>Kosong ND: <strong id="metricDraft" class="font-mono text-slate-900">0</strong></span>
+          <span>Kosong BA: <strong id="metricBelumBA" class="font-mono text-slate-900">0</strong></span>
+        </div>
+      </div>
+
+      <!-- Full-Width Export CTA -->
+      <button type="button" onclick="exportReportFromRightRail()"
+              class="touch-target min-h-[44px] w-full px-4 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-xl transition flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-[0.99]">
+        <i class="fa-solid fa-file-pdf text-rose-700 text-xs"></i>
+        <span>EXPORT AS PDF / CETAK REPORT</span>
+      </button>
+    </section>
+
+    <!-- Blok Bawah: Dokumen Terbaru (Adaptasi Blok Screenshots) -->
+    <section id="panelRecentDocs" aria-label="Dokumen Terbaru" class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-slate-900 text-sm sm:text-base tracking-tight">Dokumen Terbaru</h2>
+        <span class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Google Drive</span>
+      </div>
+      <div id="recentDocsList" class="space-y-2.5">
+        <div class="text-xs text-slate-500 text-center py-4">Memuat dokumen terbaru...</div>
+      </div>
+      <button type="button" onclick="viewAllFilesInTable()"
+              class="touch-target min-h-[44px] w-full px-4 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-xl transition flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+        <span>LIHAT SEMUA BERKAS</span>
+      </button>
+    </section>
+
+  </aside>
+
+</div>
+</main>
+
+<!-- Footer Resmi Kedinasan (Sinkronisasi Nomenklatur Ditjen Hubud) -->
+<footer class="no-print mt-auto border-t border-slate-200 bg-white py-4 px-4 sm:px-6">
+  <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
+    <div class="flex items-center gap-2">
+      <i class="fa-solid fa-shield-halved text-slate-400"></i>
+      <span>Direktorat Bandar Udara • Ditjen Hubud • Kementerian Perhubungan RI</span>
     </div>
-  </footer>
+    <div class="font-mono text-[11px] text-slate-500">
+      Portal Persuratan &amp; BA Subdit 5 • 2026
+    </div>
+  </div>
+</footer>
+</div>
 
   <!-- ==================== Modal Dialog: Input Data Baru ==================== -->
   <div id="formModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true">
@@ -957,12 +1074,17 @@
 
     let currentTab = 'surat-keluar';
     let dataSurat = [];
+    let filteredSurat = [];
     let dataBA = [];
     let filteredBA = [];
     let currentSortOrder = 'desc';
     let currentSortOrderBA = 'desc';
     let currentBAViewMode = 'table';
     let selectedAirportsBA = new Set();
+    let suratPage = 1;
+    let suratPageSize = 10;
+    let baPage = 1;
+    let baPageSize = 10;
 
     const PIC_OPTIONS = [
       "Cece Tarya",
@@ -1198,8 +1320,7 @@
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        const targetId = currentTab === 'surat-keluar' ? 'searchInput' : 'searchInputBA';
-        const input = document.getElementById(targetId);
+        const input = document.getElementById('topGlobalSearch') || document.getElementById(currentTab === 'surat-keluar' ? 'searchInput' : 'searchInputBA');
         if (input) {
           input.focus();
           input.select();
@@ -1310,8 +1431,79 @@
         return currentSortOrder === 'desc' ? noB - noA : noA - noB;
       });
 
+      filteredSurat = filtered;
+      suratPage = 1;
+
       document.getElementById('countSurat').textContent = `${filtered.length} Berkas (dari ${dataSurat.length})`;
-      renderSurat(filtered);
+      renderSurat(filteredSurat);
+    }
+
+    /* === Utilitas Pagination Murni (Tanpa Mutasi Array Master) === */
+    function paginateRows(rows, page, pageSize) {
+      const total = rows.length;
+      if (total === 0) {
+        return { pagedRows: [], currentPage: 1, totalPages: 1, startIdx: 0, endIdx: 0, total: 0 };
+      }
+      if (pageSize === 'all') {
+        return { pagedRows: rows, currentPage: 1, totalPages: 1, startIdx: 1, endIdx: total, total };
+      }
+      const size = Math.max(1, parseInt(pageSize, 10) || 10);
+      const totalPages = Math.max(1, Math.ceil(total / size));
+      const safePage = Math.min(Math.max(1, page), totalPages);
+      const startZero = (safePage - 1) * size;
+      const endZero = Math.min(startZero + size, total);
+      return {
+        pagedRows: rows.slice(startZero, endZero),
+        currentPage: safePage,
+        totalPages,
+        startIdx: startZero + 1,
+        endIdx: endZero,
+        total
+      };
+    }
+
+    function updatePaginationUI(prefix, pageInfo, pageSize) {
+      const infoEl = document.getElementById(`${prefix}PaginationInfo`);
+      const indEl = document.getElementById(`${prefix}PageIndicator`);
+      const prevBtn = document.getElementById(`btn${prefix === 'surat' ? 'Surat' : 'BA'}Prev`);
+      const nextBtn = document.getElementById(`btn${prefix === 'surat' ? 'Surat' : 'BA'}Next`);
+
+      if (infoEl) {
+        infoEl.textContent = pageInfo.total === 0
+          ? 'Menampilkan 0 data'
+          : `Menampilkan ${pageInfo.startIdx}–${pageInfo.endIdx} dari ${pageInfo.total} data`;
+      }
+      if (indEl) {
+        indEl.textContent = `Hal ${pageInfo.currentPage} / ${pageInfo.totalPages}`;
+      }
+      if (prevBtn) {
+        prevBtn.disabled = pageInfo.currentPage <= 1 || pageInfo.total === 0;
+      }
+      if (nextBtn) {
+        nextBtn.disabled = pageSize === 'all' || pageInfo.currentPage >= pageInfo.totalPages || pageInfo.total === 0;
+      }
+    }
+
+    function changeSuratPage(delta) {
+      suratPage = Math.max(1, suratPage + delta);
+      renderSurat(filteredSurat);
+    }
+
+    function changeSuratPageSize(val) {
+      suratPageSize = val === 'all' ? 'all' : (parseInt(val, 10) || 10);
+      suratPage = 1;
+      renderSurat(filteredSurat);
+    }
+
+    function changeBAPage(delta) {
+      baPage = Math.max(1, baPage + delta);
+      renderBA(filteredBA);
+    }
+
+    function changeBAPageSize(val) {
+      baPageSize = val === 'all' ? 'all' : (parseInt(val, 10) || 10);
+      baPage = 1;
+      renderBA(filteredBA);
     }
 
     /* === Status Badge Berseragam & Berkontras WCAG AA (R-01, R-07) === */
@@ -1331,21 +1523,37 @@
       </span>`;
     }
 
+    /* === Helper Badge Indeks Baris Lembut (Referensi 3-Zone UI) === */
+    function getIndexBadgeClass(idx) {
+      const variants = [
+        'bg-slate-100 text-slate-700 border-slate-200/80',
+        'bg-blue-50 text-blue-800 border-blue-200/80',
+        'bg-emerald-50 text-emerald-800 border-emerald-200/80'
+      ];
+      return variants[idx % variants.length];
+    }
+
     /* === Render Tabel Surat Keluar dengan Sanitasi XSS (R-11) === */
     function renderSurat(rows) {
       const tbody = document.getElementById('tbodySuratKeluar');
-      if (!rows.length) {
+      const pageInfo = paginateRows(rows, suratPage, suratPageSize);
+      suratPage = pageInfo.currentPage;
+      updatePaginationUI('surat', pageInfo, suratPageSize);
+
+      if (!pageInfo.pagedRows.length) {
         tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-12 text-center text-slate-500 font-medium">Tidak ada data persuratan ditemukan sesuai kriteria pencarian</td></tr>`;
         return;
       }
-      tbody.innerHTML = rows.map(r => {
+      tbody.innerHTML = pageInfo.pagedRows.map((r, idx) => {
         const status = getSuratStatus(r);
         const safeUrlND = sanitizeUrl(r[7]);
         const safeUrlSurat = sanitizeUrl(r[8]);
 
         return `
         <tr class="hover:bg-blue-50/40 transition-colors border-b border-slate-100">
-          <td class="px-4 py-3 text-center font-mono text-xs text-slate-600 font-bold">${escapeHtml(r[0])}</td>
+          <td class="px-4 py-3 text-center">
+            <span class="inline-flex items-center justify-center min-w-[28px] rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${getIndexBadgeClass(idx)}">${escapeHtml(r[0])}</span>
+          </td>
           <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-slate-700 font-medium">${formatDate(r[1])}</td>
           <td class="px-4 py-3 whitespace-nowrap font-mono text-xs font-bold text-slate-900 tracking-tight">${escapeHtml(r[2] || '-')}</td>
           <td class="px-4 py-3 text-slate-800 text-xs sm:text-sm leading-relaxed">${escapeHtml(r[3] || '-')}</td>
@@ -1824,6 +2032,7 @@
       });
 
       filteredBA = filtered;
+      baPage = 1;
 
       const countEl = document.getElementById('countBA');
       if (countEl) countEl.textContent = `${filtered.length} Berkas (dari ${dataBA.length})`;
@@ -2163,28 +2372,20 @@
       }
 
       const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-      const headers = ['No', 'Nama Bandar Udara', 'Total PT di Bandara', 'Total BA di Bandara', 'Nama Badan Usaha (PT)', 'Jumlah BA PT', 'Nomor Berita Acara', 'Tanggal BA', 'Status Dokumen', 'Link Dokumen'];
+      const headers = ['No', 'Nama Bandara', 'Nama Badan Usaha'];
       const rows = [headers.map(escapeCsv).join(',')];
 
-      let rowNo = 1;
-      reportData.forEach(airport => {
-        airport.daftarPT.forEach(pt => {
-          pt.riwayatBA.forEach(ba => {
-            const safeUrl = sanitizeUrl(ba.fileUrl);
-            rows.push([
-              rowNo++,
-              airport.namaBandara,
-              airport.totalPT,
-              airport.totalBerkas,
-              pt.namaPT,
-              pt.jumlahBA,
-              ba.nomorBA || '-',
-              formatDate(ba.tanggal),
-              safeUrl ? 'Lengkap' : 'Belum Upload',
-              safeUrl || '-'
-            ].map(escapeCsv).join(','));
-          });
-        });
+      reportData.forEach((airport, idx) => {
+        const sortedPTs = [...airport.daftarPT]
+          .sort((a, b) => a.namaPT.localeCompare(b.namaPT, 'id'))
+          .map((pt, ptIdx) => `${ptIdx + 1}. ${pt.namaPT}`)
+          .join('\n');
+
+        rows.push([
+          idx + 1,
+          airport.namaBandara,
+          sortedPTs
+        ].map(escapeCsv).join(','));
       });
 
       const bom = '\uFEFF';
@@ -2229,64 +2430,18 @@
         day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
       });
 
-      const kemenhubLogoSvg = `
-        <svg viewBox="0 0 100 100" width="76" height="76" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Kementerian Perhubungan">
-          <circle cx="50" cy="50" r="46" fill="#00145a" stroke="#facc15" stroke-width="2"/>
-          <path d="M50,94 A44,44 0 0,0 94,50 L87,50 L87,44 L93,43 A44,44 0 0,0 88,30 L82,33 L79,28 L84,24 A44,44 0 0,0 74,14 L70,20 L65,17 L68,11 A44,44 0 0,0 50,6 L50,50 Z" fill="#facc15" opacity="0.92"/>
-          <circle cx="50" cy="50" r="35" fill="#00145a" stroke="#facc15" stroke-width="1.5"/>
-          <ellipse cx="50" cy="50" rx="18" ry="35" fill="none" stroke="#facc15" stroke-width="1.3"/>
-          <line x1="15" y1="50" x2="85" y2="50" stroke="#facc15" stroke-width="1.3"/>
-          <path d="M20,33 Q50,41 80,33" fill="none" stroke="#facc15" stroke-width="1.3"/>
-          <path d="M20,67 Q50,59 80,67" fill="none" stroke="#facc15" stroke-width="1.3"/>
-          <path d="M10,44 C26,44 40,51 54,54 C46,61 48,73 53,82 C41,77 32,69 24,58 C18,52 13,48 10,44 Z" fill="#facc15"/>
-          <path d="M46,56 C55,54 62,58 64,63 C58,63 53,66 51,72 C48,66 47,61 46,56 Z" fill="#00145a" stroke="#facc15" stroke-width="1.4"/>
-          <circle cx="55" cy="59" r="1.5" fill="#facc15"/>
-        </svg>
-      `;
-
-      const sectionsHtml = reportData.map((airport, aIdx) => {
-        let rowCounter = 1;
-        const tableRows = [];
-
-        airport.daftarPT.forEach(pt => {
-          pt.riwayatBA.forEach(ba => {
-            const hasDoc = Boolean(sanitizeUrl(ba.fileUrl));
-            const picFormatted = escapeHtml(String(ba.picList || '-')).replace(/\n/g, '<br>');
-            tableRows.push(`
-              <tr>
-                <td class="border border-slate-800 px-2 py-1.5 text-center font-mono text-[11px] align-top">${rowCounter++}</td>
-                <td class="border border-slate-800 px-2.5 py-1.5 font-semibold text-[11px] align-top">${escapeHtml(pt.namaPT)}</td>
-                <td class="border border-slate-800 px-2.5 py-1.5 font-mono text-[11px] font-bold whitespace-nowrap align-top">${escapeHtml(ba.nomorBA || '-')}</td>
-                <td class="border border-slate-800 px-2 py-1.5 font-mono text-[11px] whitespace-nowrap align-top">${formatDate(ba.tanggal)}</td>
-                <td class="border border-slate-800 px-2.5 py-1.5 text-[10.5px] leading-snug align-top">${picFormatted}</td>
-                <td class="border border-slate-800 px-2 py-1.5 text-center text-[11px] font-bold whitespace-nowrap align-top">${hasDoc ? 'Lengkap' : 'Pending'}</td>
-              </tr>
-            `);
-          });
-        });
+      const bodyRows = reportData.map((airport, idx) => {
+        const sortedPTs = [...airport.daftarPT].sort((a, b) => a.namaPT.localeCompare(b.namaPT, 'id'));
+        const ptListHtml = sortedPTs
+          .map((pt, ptIdx) => `<div class="leading-relaxed">${ptIdx + 1}. ${escapeHtml(pt.namaPT)}</div>`)
+          .join('');
 
         return `
-          <div class="mb-5">
-            <div class="bg-slate-200 border border-slate-800 border-b-0 px-3 py-1.5 flex items-center justify-between text-xs font-bold text-black">
-              <span>${aIdx + 1}. ${escapeHtml(airport.namaBandara)}</span>
-              <span class="font-mono text-[11px]">Total: ${airport.totalPT} PT / ${airport.totalBerkas} BA</span>
-            </div>
-            <table class="w-full border-collapse border border-slate-800 text-black">
-              <thead>
-                <tr class="bg-slate-100 text-[10.5px] uppercase font-bold">
-                  <th class="border border-slate-800 px-2 py-1.5 w-9 text-center">No</th>
-                  <th class="border border-slate-800 px-2.5 py-1.5 text-left">Nama Badan Usaha (PT)</th>
-                  <th class="border border-slate-800 px-2.5 py-1.5 text-left">Nomor Berita Acara</th>
-                  <th class="border border-slate-800 px-2 py-1.5 text-left">Tanggal BA</th>
-                  <th class="border border-slate-800 px-2.5 py-1.5 text-left">Tim PIC Pemeriksa</th>
-                  <th class="border border-slate-800 px-2 py-1.5 text-center w-20">Status Berkas</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${tableRows.join('')}
-              </tbody>
-            </table>
-          </div>
+          <tr>
+            <td class="border border-black px-2.5 py-2 w-12 text-center align-top font-mono text-[11px] text-black">${idx + 1}</td>
+            <td class="border border-black px-3 py-2 w-2/5 align-top font-semibold text-[11px] text-black">${escapeHtml(airport.namaBandara)}</td>
+            <td class="border border-black px-3 py-2 align-top text-[11px] leading-relaxed text-black">${ptListHtml}</td>
+          </tr>
         `;
       }).join('');
 
@@ -2294,47 +2449,48 @@
       if (!printArea) return;
 
       printArea.innerHTML = `
-        <!-- Kop Surat Dinas Resmi Kemenhub / Ditjen Hubud -->
-        <div class="flex items-center gap-4 pb-2.5">
-          <div class="shrink-0">${kemenhubLogoSvg}</div>
-          <div class="flex-1 text-center">
-            <div class="text-sm sm:text-base font-bold tracking-wide uppercase text-black leading-tight">KEMENTERIAN PERHUBUNGAN</div>
-            <div class="text-base sm:text-lg font-bold tracking-wide uppercase text-black leading-tight mt-0.5">DIREKTORAT JENDERAL PERHUBUNGAN UDARA</div>
-            <div class="grid grid-cols-3 gap-2 mt-2 text-left text-[9.5px] sm:text-[10px] leading-snug text-black">
-              <div>
-                Jl. Merdeka Barat No. 8<br>
-                Jakarta 10110<br>
-                Kotak Pos No. 1389<br>
-                Jakarta 10013
-              </div>
-              <div class="border-l border-black pl-2.5">
-                Telepon : 3507623 - 3506661<br>
-                <span class="pl-11">3507577</span>
-              </div>
-              <div class="border-l border-black pl-2.5">
-                Fax. &nbsp;&nbsp;: 3505571<br>
-                e-Mail : direktorat.bandarudara@dephub.go.id
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- Garis Ganda Khas Naskah Dinas -->
-        <div class="border-t-[2px] border-black"></div>
-        <div class="border-t-[0.75px] border-black mt-[1.5px] mb-2"></div>
-        <div class="text-right text-[9.5px] text-black mb-4">
-          Dicetak: <span class="font-mono">${escapeHtml(generatedAt)}</span> WIB &bull; Operator: Subdit 5
+        <!-- Kop Surat Asli Kementerian Perhubungan -->
+        <div class="w-full mb-4">
+          <img src="./assets/kop-surat.jpeg" alt="Kop Surat Kementerian Perhubungan - Direktorat Jenderal Perhubungan Udara" class="w-full h-auto block object-contain">
         </div>
 
         <!-- Judul & Metadata Laporan -->
-        <div class="text-center mb-5">
+        <div class="text-center mb-4">
           <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wide text-black underline underline-offset-4">
-            REKAPITULASI DOKUMEN PENGUSAHAAN JASA TERKAIT BANDAR UDARA
+            REKAPITULASI BADAN USAHA JASA TERKAIT PER BANDAR UDARA
           </h2>
           <p class="text-[11px] font-medium text-black mt-1">${escapeHtml(periodeText)}</p>
         </div>
 
-        <!-- Tabel Data Per Bandara Terpilih -->
-        ${sectionsHtml}
+        <div class="flex justify-between items-center text-[10px] text-black mb-2">
+          <span>Total Bandara: <strong class="font-mono">${reportData.length}</strong></span>
+          <span>Dicetak: <span class="font-mono">${escapeHtml(generatedAt)}</span> WIB</span>
+        </div>
+
+        <!-- Tabel Data 3 Kolom Ringkas -->
+        <table class="w-full border-collapse border border-black text-black">
+          <thead>
+            <tr class="bg-slate-100 text-[11px] uppercase font-bold text-black">
+              <th class="border border-black px-2.5 py-2 w-12 text-center">No.</th>
+              <th class="border border-black px-3 py-2 w-2/5 text-left">Nama Bandara</th>
+              <th class="border border-black px-3 py-2 text-left">Nama Badan Usaha</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bodyRows}
+          </tbody>
+        </table>
+
+        <!-- Blok Pengesahan Tanda Tangan -->
+        <div class="mt-8 flex justify-end text-[11px] text-black">
+          <div class="w-64 text-center">
+            <div>Jakarta, ${escapeHtml(formatIdDate(new Date().toISOString().split('T')[0]))}</div>
+            <div class="font-semibold mt-0.5">Subdirektorat Sistem Penyelenggaraan dan Pengusahaan Bandar Udara</div>
+            <div class="h-16"></div>
+            <div class="border-b border-black w-48 mx-auto"></div>
+            <div class="text-[10px] mt-1">NIP. ........................................</div>
+          </div>
+        </div>
       `;
 
       const modal = document.getElementById('reportPrintModal');
@@ -2361,11 +2517,15 @@
     /* === Render Tabel BA dengan Sanitasi XSS (R-07, R-11) === */
     function renderBA(rows) {
       const tbody = document.getElementById('tbodyBA');
-      if (!rows.length) {
+      const pageInfo = paginateRows(rows, baPage, baPageSize);
+      baPage = pageInfo.currentPage;
+      updatePaginationUI('ba', pageInfo, baPageSize);
+
+      if (!pageInfo.pagedRows.length) {
         tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-12 text-center text-slate-500 font-medium">Tidak ada data Berita Acara ditemukan sesuai kriteria pencarian</td></tr>`;
         return;
       }
-      tbody.innerHTML = rows.map(r => {
+      tbody.innerHTML = pageInfo.pagedRows.map((r, idx) => {
         const safeUrlBA = sanitizeUrl(r[5]);
         const docHtml = safeUrlBA 
           ? `<a href="${safeUrlBA}" target="_blank" rel="noopener noreferrer" class="touch-target inline-flex items-center gap-1.5 text-rose-700 hover:text-rose-900 text-xs font-semibold bg-rose-50/80 hover:bg-rose-100/80 border border-rose-200/80 px-2.5 py-1 rounded-lg transition-all shadow-xs"><i class="fa-solid fa-file-pdf"></i> Dokumen</a>`
@@ -2373,7 +2533,9 @@
 
         return `
           <tr class="hover:bg-blue-50/40 transition-colors border-b border-slate-100">
-            <td class="px-4 py-3 text-center font-mono text-xs text-slate-600 font-bold">${escapeHtml(r[0])}</td>
+            <td class="px-4 py-3 text-center">
+              <span class="inline-flex items-center justify-center min-w-[28px] rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${getIndexBadgeClass(idx)}">${escapeHtml(r[0])}</span>
+            </td>
             <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-slate-700 font-medium">${formatDate(r[1])}</td>
             <td class="px-4 py-3 whitespace-nowrap font-mono text-xs font-bold text-slate-900 tracking-tight">${escapeHtml(r[2] || '-')}</td>
             <td class="px-4 py-3 font-semibold text-slate-900 text-xs sm:text-sm">${escapeHtml(r[3] || '-')}</td>
@@ -2390,7 +2552,6 @@
           </tr>
         `;
       }).join('');
-      updateAirportSelectionUI(reportData);
     }
 
     function toggleAirportSelection(checkboxEl) {
@@ -2458,28 +2619,20 @@
       }
 
       const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-      const headers = ['No', 'Nama Bandar Udara', 'Total PT di Bandara', 'Total BA di Bandara', 'Nama Badan Usaha (PT)', 'Jumlah BA PT', 'Nomor Berita Acara', 'Tanggal BA', 'Status Dokumen', 'Link Dokumen'];
+      const headers = ['No', 'Nama Bandara', 'Nama Badan Usaha'];
       const rows = [headers.map(escapeCsv).join(',')];
 
-      let rowNo = 1;
-      reportData.forEach(airport => {
-        airport.daftarPT.forEach(pt => {
-          pt.riwayatBA.forEach(ba => {
-            const safeUrl = sanitizeUrl(ba.fileUrl);
-            rows.push([
-              rowNo++,
-              airport.namaBandara,
-              airport.totalPT,
-              airport.totalBerkas,
-              pt.namaPT,
-              pt.jumlahBA,
-              ba.nomorBA || '-',
-              formatDate(ba.tanggal),
-              safeUrl ? 'Lengkap' : 'Belum Upload',
-              safeUrl || '-'
-            ].map(escapeCsv).join(','));
-          });
-        });
+      reportData.forEach((airport, idx) => {
+        const sortedPTs = [...airport.daftarPT]
+          .sort((a, b) => a.namaPT.localeCompare(b.namaPT, 'id'))
+          .map((pt, ptIdx) => `${ptIdx + 1}. ${pt.namaPT}`)
+          .join('\n');
+
+        rows.push([
+          idx + 1,
+          airport.namaBandara,
+          sortedPTs
+        ].map(escapeCsv).join(','));
       });
 
       const bom = '\uFEFF';
@@ -2524,64 +2677,18 @@
         day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
       });
 
-      const kemenhubLogoSvg = `
-        <svg viewBox="0 0 100 100" width="76" height="76" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Kementerian Perhubungan">
-          <circle cx="50" cy="50" r="46" fill="#00145a" stroke="#facc15" stroke-width="2"/>
-          <path d="M50,94 A44,44 0 0,0 94,50 L87,50 L87,44 L93,43 A44,44 0 0,0 88,30 L82,33 L79,28 L84,24 A44,44 0 0,0 74,14 L70,20 L65,17 L68,11 A44,44 0 0,0 50,6 L50,50 Z" fill="#facc15" opacity="0.92"/>
-          <circle cx="50" cy="50" r="35" fill="#00145a" stroke="#facc15" stroke-width="1.5"/>
-          <ellipse cx="50" cy="50" rx="18" ry="35" fill="none" stroke="#facc15" stroke-width="1.3"/>
-          <line x1="15" y1="50" x2="85" y2="50" stroke="#facc15" stroke-width="1.3"/>
-          <path d="M20,33 Q50,41 80,33" fill="none" stroke="#facc15" stroke-width="1.3"/>
-          <path d="M20,67 Q50,59 80,67" fill="none" stroke="#facc15" stroke-width="1.3"/>
-          <path d="M10,44 C26,44 40,51 54,54 C46,61 48,73 53,82 C41,77 32,69 24,58 C18,52 13,48 10,44 Z" fill="#facc15"/>
-          <path d="M46,56 C55,54 62,58 64,63 C58,63 53,66 51,72 C48,66 47,61 46,56 Z" fill="#00145a" stroke="#facc15" stroke-width="1.4"/>
-          <circle cx="55" cy="59" r="1.5" fill="#facc15"/>
-        </svg>
-      `;
-
-      const sectionsHtml = reportData.map((airport, aIdx) => {
-        let rowCounter = 1;
-        const tableRows = [];
-
-        airport.daftarPT.forEach(pt => {
-          pt.riwayatBA.forEach(ba => {
-            const hasDoc = Boolean(sanitizeUrl(ba.fileUrl));
-            const picFormatted = escapeHtml(String(ba.picList || '-')).replace(/\n/g, '<br>');
-            tableRows.push(`
-              <tr>
-                <td class="border border-slate-800 px-2 py-1.5 text-center font-mono text-[11px] align-top">${rowCounter++}</td>
-                <td class="border border-slate-800 px-2.5 py-1.5 font-semibold text-[11px] align-top">${escapeHtml(pt.namaPT)}</td>
-                <td class="border border-slate-800 px-2.5 py-1.5 font-mono text-[11px] font-bold whitespace-nowrap align-top">${escapeHtml(ba.nomorBA || '-')}</td>
-                <td class="border border-slate-800 px-2 py-1.5 font-mono text-[11px] whitespace-nowrap align-top">${formatDate(ba.tanggal)}</td>
-                <td class="border border-slate-800 px-2.5 py-1.5 text-[10.5px] leading-snug align-top">${picFormatted}</td>
-                <td class="border border-slate-800 px-2 py-1.5 text-center text-[11px] font-bold whitespace-nowrap align-top">${hasDoc ? 'Lengkap' : 'Pending'}</td>
-              </tr>
-            `);
-          });
-        });
+      const bodyRows = reportData.map((airport, idx) => {
+        const sortedPTs = [...airport.daftarPT].sort((a, b) => a.namaPT.localeCompare(b.namaPT, 'id'));
+        const ptListHtml = sortedPTs
+          .map((pt, ptIdx) => `<div class="leading-relaxed">${ptIdx + 1}. ${escapeHtml(pt.namaPT)}</div>`)
+          .join('');
 
         return `
-          <div class="mb-5">
-            <div class="bg-slate-200 border border-slate-800 border-b-0 px-3 py-1.5 flex items-center justify-between text-xs font-bold text-black">
-              <span>${aIdx + 1}. ${escapeHtml(airport.namaBandara)}</span>
-              <span class="font-mono text-[11px]">Total: ${airport.totalPT} PT / ${airport.totalBerkas} BA</span>
-            </div>
-            <table class="w-full border-collapse border border-slate-800 text-black">
-              <thead>
-                <tr class="bg-slate-100 text-[10.5px] uppercase font-bold">
-                  <th class="border border-slate-800 px-2 py-1.5 w-9 text-center">No</th>
-                  <th class="border border-slate-800 px-2.5 py-1.5 text-left">Nama Badan Usaha (PT)</th>
-                  <th class="border border-slate-800 px-2.5 py-1.5 text-left">Nomor Berita Acara</th>
-                  <th class="border border-slate-800 px-2 py-1.5 text-left">Tanggal BA</th>
-                  <th class="border border-slate-800 px-2.5 py-1.5 text-left">Tim PIC Pemeriksa</th>
-                  <th class="border border-slate-800 px-2 py-1.5 text-center w-20">Status Berkas</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${tableRows.join('')}
-              </tbody>
-            </table>
-          </div>
+          <tr>
+            <td class="border border-black px-2.5 py-2 w-12 text-center align-top font-mono text-[11px] text-black">${idx + 1}</td>
+            <td class="border border-black px-3 py-2 w-2/5 align-top font-semibold text-[11px] text-black">${escapeHtml(airport.namaBandara)}</td>
+            <td class="border border-black px-3 py-2 align-top text-[11px] leading-relaxed text-black">${ptListHtml}</td>
+          </tr>
         `;
       }).join('');
 
@@ -2589,51 +2696,415 @@
       if (!printArea) return;
 
       printArea.innerHTML = `
-        <!-- Kop Surat Dinas Resmi Kemenhub / Ditjen Hubud -->
-        <div class="flex items-center gap-4 pb-2.5">
-          <div class="shrink-0">${kemenhubLogoSvg}</div>
-          <div class="flex-1 text-center">
-            <div class="text-sm sm:text-base font-bold tracking-wide uppercase text-black leading-tight">KEMENTERIAN PERHUBUNGAN</div>
-            <div class="text-base sm:text-lg font-bold tracking-wide uppercase text-black leading-tight mt-0.5">DIREKTORAT JENDERAL PERHUBUNGAN UDARA</div>
-            <div class="grid grid-cols-3 gap-2 mt-2 text-left text-[9.5px] sm:text-[10px] leading-snug text-black">
-              <div>
-                Jl. Merdeka Barat No. 8<br>
-                Jakarta 10110<br>
-                Kotak Pos No. 1389<br>
-                Jakarta 10013
-              </div>
-              <div class="border-l border-black pl-2.5">
-                Telepon : 3507623 - 3506661<br>
-                <span class="pl-11">3507577</span>
-              </div>
-              <div class="border-l border-black pl-2.5">
-                Fax. &nbsp;&nbsp;: 3505571<br>
-                e-Mail : direktorat.bandarudara@dephub.go.id
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- Garis Ganda Khas Naskah Dinas -->
-        <div class="border-t-[2px] border-black"></div>
-        <div class="border-t-[0.75px] border-black mt-[1.5px] mb-2"></div>
-        <div class="text-right text-[9.5px] text-black mb-4">
-          Dicetak: <span class="font-mono">${escapeHtml(generatedAt)}</span> WIB &bull; Operator: Subdit 5
+        <!-- Kop Surat Asli Kementerian Perhubungan -->
+        <div class="w-full mb-4">
+          <img src="./assets/kop-surat.jpeg" alt="Kop Surat Kementerian Perhubungan - Direktorat Jenderal Perhubungan Udara" class="w-full h-auto block object-contain">
         </div>
 
         <!-- Judul & Metadata Laporan -->
-        <div class="text-center mb-5">
+        <div class="text-center mb-4">
           <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wide text-black underline underline-offset-4">
-            REKAPITULASI DOKUMEN PENGUSAHAAN JASA TERKAIT BANDAR UDARA
+            REKAPITULASI BADAN USAHA JASA TERKAIT PER BANDAR UDARA
           </h2>
           <p class="text-[11px] font-medium text-black mt-1">${escapeHtml(periodeText)}</p>
         </div>
 
-        <!-- Tabel Data Per Bandara Terpilih -->
-        ${sectionsHtml}
+        <div class="flex justify-between items-center text-[10px] text-black mb-2">
+          <span>Total Bandara: <strong class="font-mono">${reportData.length}</strong></span>
+          <span>Dicetak: <span class="font-mono">${escapeHtml(generatedAt)}</span> WIB</span>
+        </div>
+
+        <!-- Tabel Data 3 Kolom Ringkas -->
+        <table class="w-full border-collapse border border-black text-black">
+          <thead>
+            <tr class="bg-slate-100 text-[11px] uppercase font-bold text-black">
+              <th class="border border-black px-2.5 py-2 w-12 text-center">No.</th>
+              <th class="border border-black px-3 py-2 w-2/5 text-left">Nama Bandara</th>
+              <th class="border border-black px-3 py-2 text-left">Nama Badan Usaha</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bodyRows}
+          </tbody>
+        </table>
+
+        <!-- Blok Pengesahan Tanda Tangan -->
+        <div class="mt-8 flex justify-end text-[11px] text-black">
+          <div class="w-64 text-center">
+            <div>Jakarta, ${escapeHtml(formatIdDate(new Date().toISOString().split('T')[0]))}</div>
+            <div class="font-semibold mt-0.5">Subdirektorat Sistem Penyelenggaraan dan Pengusahaan Bandar Udara</div>
+            <div class="h-16"></div>
+            <div class="border-b border-black w-48 mx-auto"></div>
+            <div class="text-[10px] mt-1">NIP. ........................................</div>
+          </div>
+        </div>
       `;
 
       const modal = document.getElementById('reportPrintModal');
       if (modal) modal.classList.remove('hidden');
+    }
+
+    let isSidebarCollapsed = false;
+    let deferredInstallPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    async function triggerPWAInstall() {
+      toggleMobileSidebar(false);
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') {
+          showToast("Aplikasi sedang diinstal ke perangkat Anda.");
+        }
+        deferredInstallPrompt = null;
+      } else {
+        showToast("Gunakan menu browser (Add to Home Screen / Install App) untuk memasang PWA.", "success");
+      }
+    }
+
+    function toggleSidebarCollapse() {
+      isSidebarCollapsed = !isSidebarCollapsed;
+      const sidebar = document.getElementById('appSidebar');
+      const icon = document.getElementById('sidebarCollapseIcon');
+      const btn = document.getElementById('sidebarCollapseBtn');
+      if (!sidebar) return;
+
+      sidebar.classList.toggle('lg:w-[240px]', !isSidebarCollapsed);
+      sidebar.classList.toggle('lg:w-[72px]', isSidebarCollapsed);
+      sidebar.querySelectorAll('.sidebar-label').forEach(el => {
+        el.classList.toggle('lg:hidden', isSidebarCollapsed);
+      });
+      if (icon) {
+        icon.className = isSidebarCollapsed ? 'fa-solid fa-chevron-right text-[10px]' : 'fa-solid fa-chevron-left text-[10px]';
+      }
+      if (btn) {
+        btn.setAttribute('aria-expanded', String(!isSidebarCollapsed));
+      }
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('appSidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (!sidebar || !backdrop) return;
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function updateSidebarActiveNav(activeKey) {
+      const navIds = {
+        'dashboard': 'navBtnDashboard',
+        'surat-keluar': 'navBtnSurat',
+        'ba-jaster': 'navBtnBA',
+        'report': 'navBtnReport',
+        'pending': 'navBtnPending'
+      };
+      Object.entries(navIds).forEach(([key, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const isActive = key === activeKey;
+        el.classList.toggle('bg-slate-800', isActive);
+        el.classList.toggle('text-white', isActive);
+        el.classList.toggle('text-slate-300', !isActive);
+      });
+    }
+
+    function navigateSidebar(target) {
+      toggleMobileSidebar(false);
+      if (target === 'dashboard') {
+        updateSidebarActiveNav('dashboard');
+        const rightRail = document.getElementById('workspaceRightRail');
+        const pendingPanel = document.getElementById('panelPendingQueue');
+        if (rightRail) rightRail.classList.remove('hidden');
+        if (pendingPanel) pendingPanel.classList.remove('hidden');
+        if (currentTab === 'ba-jaster') switchBAViewMode('table');
+        return;
+      }
+      if (target === 'surat-keluar') {
+        switchTab('surat-keluar');
+        updateSidebarActiveNav('surat-keluar');
+        return;
+      }
+      if (target === 'ba-jaster') {
+        switchTab('ba-jaster');
+        switchBAViewMode('table');
+        updateSidebarActiveNav('ba-jaster');
+        return;
+      }
+      if (target === 'report') {
+        switchTab('ba-jaster');
+        switchBAViewMode('report');
+        updateSidebarActiveNav('report');
+        return;
+      }
+      if (target === 'pending') {
+        updateSidebarActiveNav('pending');
+        if (currentTab === 'surat-keluar') {
+          const panel = document.getElementById('filterPanelSurat');
+          const sel = document.getElementById('filterStatusSelect');
+          if (panel) panel.classList.remove('hidden');
+          if (sel) sel.value = 'pending';
+          applyFiltersAndSort();
+        } else {
+          switchBAViewMode('table');
+          const panel = document.getElementById('filterPanelBA');
+          const sel = document.getElementById('filterStatusSelectBA');
+          if (panel) panel.classList.remove('hidden');
+          if (sel) sel.value = 'draft';
+          applyBAFiltersAndSort();
+        }
+      }
+    }
+
+    function toggleFilterPanel(which) {
+      const panelId = which === 'surat' ? 'filterPanelSurat' : 'filterPanelBA';
+      const panel = document.getElementById(panelId);
+      if (panel) panel.classList.toggle('hidden');
+    }
+
+    function applyQuickContextFilter(mode) {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const firstDay = `${y}-${m}-01`;
+      const lastDayDate = new Date(y, now.getMonth() + 1, 0);
+      const lastDay = `${y}-${m}-${String(lastDayDate.getDate()).padStart(2, '0')}`;
+
+      if (mode === 'current-month') {
+        const s1 = document.getElementById('filterDateStart');
+        const e1 = document.getElementById('filterDateEnd');
+        const s2 = document.getElementById('filterDateStartBA');
+        const e2 = document.getElementById('filterDateEndBA');
+        if (s1) s1.value = firstDay;
+        if (e1) e1.value = lastDay;
+        if (s2) s2.value = firstDay;
+        if (e2) e2.value = lastDay;
+      } else {
+        const s1 = document.getElementById('filterDateStart');
+        const e1 = document.getElementById('filterDateEnd');
+        const s2 = document.getElementById('filterDateStartBA');
+        const e2 = document.getElementById('filterDateEndBA');
+        if (s1) s1.value = '';
+        if (e1) e1.value = '';
+        if (s2) s2.value = '';
+        if (e2) e2.value = '';
+      }
+      applyFiltersAndSort();
+      applyBAFiltersAndSort();
+    }
+
+    function handleGlobalSearchInput(val) {
+      if (currentTab === 'surat-keluar') {
+        const inp = document.getElementById('searchInput');
+        if (inp) inp.value = val;
+        debouncedApplyFiltersAndSort();
+      } else {
+        const inp = document.getElementById('searchInputBA');
+        if (inp) inp.value = val;
+        debouncedApplyBAFiltersAndSort();
+      }
+    }
+
+    function updateRightRailKPI() {
+      const isSurat = currentTab === 'surat-keluar';
+      const ctxEl = document.getElementById('rightRailContextLabel');
+      const heroTitleEl = document.getElementById('kpiHeroTitle');
+      const heroValEl = document.getElementById('kpiHeroValue');
+      const heroBadgeEl = document.getElementById('kpiHeroBadge');
+      const secValEl = document.getElementById('kpiSecondaryValue');
+      const secBadgeEl = document.getElementById('kpiSecondaryBadge');
+
+      const totalSurat = dataSurat.length;
+      let lengkapSurat = 0, pendingSurat = 0, draftSurat = 0;
+      dataSurat.forEach(r => {
+        const s = getSuratStatus(r);
+        if (s === 'lengkap') lengkapSurat++;
+        else if (s === 'pending') pendingSurat++;
+        else draftSurat++;
+      });
+
+      const totalBA = dataBA.filter(r => r[2] || r[3] || r[4]).length;
+      let lengkapBA = 0, belumBA = 0;
+      dataBA.forEach(r => {
+        if (!(r[2] || r[3] || r[4])) return;
+        if (getBAStatus(r) === 'lengkap') lengkapBA++;
+        else belumBA++;
+      });
+
+      const totalAllPending = pendingSurat + draftSurat + belumBA;
+      const sideBadge = document.getElementById('sidebarPendingBadge');
+      const navBadge = document.getElementById('sidebarNavPendingCount');
+      if (sideBadge) sideBadge.textContent = `${totalAllPending} Pending`;
+      if (navBadge) navBadge.textContent = totalAllPending;
+
+      if (ctxEl) ctxEl.textContent = isSurat ? 'Surat Keluar' : 'BA Jasa Terkait';
+
+      const activeTotal = isSurat ? totalSurat : totalBA;
+      const activeLengkap = isSurat ? lengkapSurat : lengkapBA;
+      const activePending = isSurat ? (pendingSurat + draftSurat) : belumBA;
+      const pct = activeTotal > 0 ? Math.round((activeLengkap / activeTotal) * 100) : 0;
+
+      if (heroTitleEl) heroTitleEl.textContent = isSurat ? 'KELENGKAPAN SURAT' : 'KELENGKAPAN BERKAS BA';
+      if (heroValEl) heroValEl.textContent = `${pct}%`;
+      if (heroBadgeEl) heroBadgeEl.textContent = `${activeLengkap} / ${activeTotal}`;
+      if (secValEl) secValEl.textContent = activePending.toLocaleString('id-ID');
+      if (secBadgeEl) secBadgeEl.textContent = activePending > 0 ? 'Perlu Upload' : 'Tuntas';
+    }
+
+    function renderPendingQueue() {
+      const container = document.getElementById('pendingQueueList');
+      if (!container) return;
+
+      const items = [];
+      if (currentTab === 'surat-keluar') {
+        [...dataSurat].reverse().forEach(r => {
+          const st = getSuratStatus(r);
+          if (st !== 'lengkap' && items.length < 5) {
+            items.push({
+              type: 'surat',
+              noUrut: r[0],
+              date: r[1],
+              title: r[3] || '-',
+              nomor: r[2] || '-',
+              statusLabel: st === 'pending' ? 'Menunggu Surat Direktur' : 'ND & Surat Belum Upload'
+            });
+          }
+        });
+      } else {
+        [...dataBA].reverse().forEach(r => {
+          if (!(r[2] || r[3] || r[4])) return;
+          if (getBAStatus(r) !== 'lengkap' && items.length < 5) {
+            items.push({
+              type: 'ba',
+              noUrut: r[0],
+              date: r[1],
+              title: r[3] || '-',
+              nomor: r[2] || '-',
+              statusLabel: 'Dokumen BA Belum Diunggah'
+            });
+          }
+        });
+      }
+
+      if (!items.length) {
+        container.innerHTML = `<div class="text-xs text-emerald-800 bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 text-center font-medium">Seluruh berkas pada kategori ini sudah lengkap.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(item => {
+        const d = item.date ? new Date(item.date) : null;
+        const dayStr = d && !isNaN(d.getTime()) ? String(d.getDate()).padStart(2, '0') : '--';
+        const monStr = d && !isNaN(d.getTime()) ? d.toLocaleDateString('id-ID', { month: 'short' }) : '-';
+        const actionCall = item.type === 'surat'
+          ? `openEditModal('${escapeHtml(item.noUrut)}')`
+          : `openEditBAModal('${escapeHtml(item.noUrut)}')`;
+
+        return `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 text-center shrink-0 border-r border-slate-200 pr-3">
+                <div class="font-mono text-base font-bold text-blue-700 leading-none">${dayStr}</div>
+                <div class="text-[10px] font-semibold text-slate-500 uppercase mt-1">${escapeHtml(monStr)}</div>
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-semibold text-slate-900 truncate">${escapeHtml(item.title)}</div>
+                <div class="text-[11px] text-slate-600 mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <span class="font-mono font-semibold text-slate-700">${escapeHtml(item.nomor)}</span>
+                  <span class="text-slate-300">•</span>
+                  <span class="text-amber-800 font-medium">${escapeHtml(item.statusLabel)}</span>
+                </div>
+              </div>
+            </div>
+            <button type="button" onclick="${actionCall}"
+                    class="touch-target min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 hover:border-blue-200 text-xs font-semibold shrink-0 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+              Kelola
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRecentDocuments() {
+      const container = document.getElementById('recentDocsList');
+      if (!container) return;
+
+      const docs = [];
+      if (currentTab === 'surat-keluar') {
+        [...dataSurat].reverse().forEach(r => {
+          const safeSurat = sanitizeUrl(r[8]);
+          const safeND = sanitizeUrl(r[7]);
+          if (safeSurat && docs.length < 5) {
+            docs.push({ label: `${r[2] || 'Surat'} (Final)`, url: safeSurat });
+          } else if (safeND && docs.length < 5) {
+            docs.push({ label: `${r[2] || 'Nota Dinas'} (ND)`, url: safeND });
+          }
+        });
+      } else {
+        [...dataBA].reverse().forEach(r => {
+          const safeBA = sanitizeUrl(r[5]);
+          if (safeBA && docs.length < 5) {
+            docs.push({ label: `${r[2] || 'BA'} • ${r[3] || ''}`, url: safeBA });
+          }
+        });
+      }
+
+      if (!docs.length) {
+        container.innerHTML = `<div class="text-xs text-slate-500 text-center py-4">Belum ada berkas PDF yang terunggah.</div>`;
+        return;
+      }
+
+      container.innerHTML = docs.map(doc => `
+        <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white transition">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-rose-50 border border-rose-200/80 text-rose-700 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-file-pdf text-xs"></i>
+            </div>
+            <span class="text-xs font-medium text-slate-800 truncate">${escapeHtml(doc.label)}</span>
+          </div>
+          <a href="${doc.url}" target="_blank" rel="noopener noreferrer"
+             class="touch-target min-h-[44px] inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-blue-700 text-white text-[11px] font-semibold shrink-0 transition">
+            Buka
+          </a>
+        </div>
+      `).join('');
+    }
+
+    function exportReportFromRightRail() {
+      if (currentTab !== 'ba-jaster') {
+        switchTab('ba-jaster');
+      }
+      switchBAViewMode('report');
+      updateSidebarActiveNav('report');
+      printAirportReport();
+    }
+
+    function viewAllFilesInTable() {
+      if (currentTab === 'surat-keluar') {
+        const selStatus = document.getElementById('filterStatusSelect');
+        const sizeSel = document.getElementById('suratPageSizeSelect');
+        if (selStatus) selStatus.value = 'all';
+        if (sizeSel) sizeSel.value = 'all';
+        suratPageSize = 'all';
+        applyFiltersAndSort();
+        document.getElementById('secSuratKeluar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        switchBAViewMode('table');
+        const selStatus = document.getElementById('filterStatusSelectBA');
+        const sizeSel = document.getElementById('baPageSizeSelect');
+        if (selStatus) selStatus.value = 'all';
+        if (sizeSel) sizeSel.value = 'all';
+        baPageSize = 'all';
+        applyBAFiltersAndSort();
+        document.getElementById('secBA')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
 
     function switchTab(tab) {
@@ -2643,18 +3114,43 @@
       document.getElementById('containerSuratKeluar').classList.toggle('hidden', !isSurat);
       document.getElementById('containerBA').classList.toggle('hidden', isSurat);
 
-      document.getElementById('tabBtnSurat').className = isSurat
-        ? "touch-target px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 text-white shadow-sm transition-all duration-200 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        : "touch-target px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-400 hover:text-white transition-all duration-200 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white";
+      const ctaLabel = document.getElementById('topPrimaryCTALabel');
+      if (ctaLabel) {
+        ctaLabel.textContent = isSurat ? 'CATAT SURAT KELUAR' : 'CATAT BA JASA TERKAIT';
+      }
 
-      document.getElementById('tabBtnBA').className = !isSurat
-        ? "touch-target px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 text-white shadow-sm transition-all duration-200 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        : "touch-target px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-400 hover:text-white transition-all duration-200 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white";
+      const globalSearch = document.getElementById('topGlobalSearch');
+      if (globalSearch) {
+        globalSearch.value = isSurat
+          ? (document.getElementById('searchInput')?.value || '')
+          : (document.getElementById('searchInputBA')?.value || '');
+      }
+
+      const tabSurat = document.getElementById('tabBtnSurat');
+      const tabBA = document.getElementById('tabBtnBA');
+      if (tabSurat) {
+        tabSurat.className = isSurat
+          ? "touch-target min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white shadow-xs transition flex items-center gap-1.5"
+          : "touch-target min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5";
+        tabSurat.setAttribute('aria-selected', String(isSurat));
+      }
+      if (tabBA) {
+        tabBA.className = !isSurat
+          ? "touch-target min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white shadow-xs transition flex items-center gap-1.5"
+          : "touch-target min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5";
+        tabBA.setAttribute('aria-selected', String(!isSurat));
+      }
+
+      updateRightRailKPI();
+      renderPendingQueue();
+      renderRecentDocuments();
     }
 
     async function loadData() {
       const icon = document.getElementById('refreshIcon');
+      const sideIcon = document.getElementById('sidebarRefreshIcon');
       if (icon) icon.classList.add('fa-spin');
+      if (sideIcon) sideIcon.classList.add('fa-spin');
 
       try {
         const [resSurat, resBA] = await Promise.all([
@@ -2667,6 +3163,9 @@
 
         calculateMetrics();
         calculateBAMetrics();
+        updateRightRailKPI();
+        renderPendingQueue();
+        renderRecentDocuments();
         updatePtDatalist();
         applyFiltersAndSort();
         applyBAFiltersAndSort();
@@ -2674,6 +3173,7 @@
         showToast("Gagal menyinkronkan data: " + err.message, "error");
       } finally {
         if (icon) icon.classList.remove('fa-spin');
+        if (sideIcon) sideIcon.classList.remove('fa-spin');
       }
     }
 
