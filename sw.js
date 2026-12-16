@@ -1,10 +1,8 @@
-const CACHE_NAME = 'persuratan-subdit5-v16';
+const CACHE_NAME = 'persuratan-subdit5-v20';
 const STATIC_ASSETS = [
   './index.html',
   './manifest.json',
-  './icon.svg',
-  './icon-192.png',
-  './icon-512.png',
+  './assets/icon-192.jpg',
   './assets/kop-surat.jpeg',
   './assets/js/airport-map-logic.js',
   './assets/js/airport-map.js',

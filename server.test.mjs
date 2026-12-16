@@ -37,6 +37,7 @@ test('Express server serves index.html, PWA assets, and blocks internal files', 
     assert.equal(manifest.status, 200);
     const manifestJson = await manifest.json();
     assert.equal(manifestJson.short_name, 'Persuratan');
+    assert.ok(manifestJson.icons.every((ic) => ic.src === './assets/icon-192.jpg' && ic.type === 'image/jpeg'));
 
     const sw = await fetch(`${baseUrl}/sw.js`);
     assert.equal(sw.status, 200);
@@ -44,6 +45,10 @@ test('Express server serves index.html, PWA assets, and blocks internal files', 
 
     const img = await fetch(`${baseUrl}/assets/kop-surat.jpeg`);
     assert.equal(img.status, 200);
+
+    const logo = await fetch(`${baseUrl}/assets/icon-192.jpg`);
+    assert.equal(logo.status, 200);
+    assert.match(logo.headers.get('content-type') || '', /image\/jpeg/);
 
     const blockedServer = await fetch(`${baseUrl}/server.js`);
     assert.equal(blockedServer.status, 404);

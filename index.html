@@ -7,8 +7,9 @@
   <meta name="description" content="Sistem Informasi Persuratan dan Berita Acara Jasa Terkait Subdirektorat Sistem Penyelenggaraan dan Pengusahaan Bandar Udara 2026">
   <meta name="theme-color" content="#020617">
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" type="image/jpeg" href="./assets/icon-192.jpg">
+  <link rel="shortcut icon" type="image/jpeg" href="./assets/icon-192.jpg">
+  <link rel="apple-touch-icon" sizes="192x192" href="./assets/icon-192.jpg">
 
   <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -65,6 +66,15 @@
     ::-webkit-scrollbar-track { background: #f1f5f9; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    /* Top Horizontal Scrollbar Track (Kontras Tinggi WCAG AA) */
+    .top-scroll-track {
+      overflow-x: scroll !important;
+      overflow-y: hidden !important;
+    }
+    .top-scroll-track::-webkit-scrollbar { height: 8px; -webkit-appearance: none; }
+    .top-scroll-track::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 9999px; }
+    .top-scroll-track::-webkit-scrollbar-thumb { background: #475569; border-radius: 9999px; }
+    .top-scroll-track::-webkit-scrollbar-thumb:hover { background: #1e293b; }
     /* Dropzone animation */
     .dropzone-active { border-color: #2563eb !important; background-color: #eff6ff !important; }
     /* Leaflet Map Neutral Institutional Theme & 44px Touch Targets */
@@ -171,10 +181,10 @@
 
     <div class="flex flex-col flex-1 min-h-0">
       <!-- Header Brand -->
-      <div class="h-16 px-4 flex items-center justify-between border-b border-slate-800/80 shrink-0">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center shadow-inner shrink-0">
-            <i class="fa-solid fa-plane-departure text-sm"></i>
+      <div id="sidebarBrandHeader" class="h-16 px-4 flex items-center justify-between border-b border-slate-800/80 shrink-0 transition-all">
+        <div id="sidebarBrandInner" class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 shrink-0 rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/80 flex items-center justify-center overflow-hidden">
+            <img src="./assets/icon-192.jpg" alt="Logo Subdit 5 - Sistem Penyelenggaraan dan Pengusahaan Bandar Udara" class="w-full h-full object-contain">
           </div>
           <div class="sidebar-label min-w-0 leading-tight">
             <span class="block text-xs font-bold text-white tracking-tight truncate">Subdit 5 • Hubud</span>
@@ -318,8 +328,8 @@
     <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
       <div id="workspaceGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-        <!-- Kolom Kiri Utama (lg:col-span-8) -->
-        <div id="workspaceLeftCol" class="lg:col-span-8 space-y-6 min-w-0">
+        <!-- Kolom Utama Full-Width (lg:col-span-12) -->
+        <div id="workspaceLeftCol" class="lg:col-span-12 space-y-6 min-w-0 w-full">
 
           <!-- ==================== Section: Surat Keluar Container ==================== -->
           <div id="containerSuratKeluar" class="space-y-4">
@@ -394,31 +404,41 @@
                 </button>
               </div>
 
-              <div class="sm:hidden px-3.5 py-1.5 bg-slate-50 border-b border-slate-200/80 text-[10px] text-slate-600 flex items-center justify-between">
-                <span><i class="fa-solid fa-arrows-left-right mr-1 text-slate-400"></i>Geser tabel untuk melihat rincian</span>
-                <span class="font-mono font-data-tabular text-[10px] text-slate-500">← →</span>
+              <!-- Top Horizontal Scrollbar (Otomatis muncul hanya jika tabel overflow) -->
+              <div class="table-top-scroll-bar hidden items-center gap-2 px-3 py-1.5 bg-slate-50 border-b border-slate-200/80">
+                <button type="button" class="scroll-left-btn min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 shrink-0" aria-label="Geser tabel ke kiri">
+                  <span aria-hidden="true">&#8592;</span>
+                </button>
+                <div class="relative flex-1 h-5 flex items-center">
+                  <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden pointer-events-none" aria-hidden="true">
+                    <div class="top-scroll-visual-thumb h-full rounded-full bg-slate-600"></div>
+                  </div>
+                  <div class="top-scroll-track absolute inset-0 opacity-0 sm:opacity-100">
+                    <div class="top-scroll-spacer h-px shrink-0"></div>
+                  </div>
+                </div>
+                <button type="button" class="scroll-right-btn min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 shrink-0" aria-label="Geser tabel ke kanan">
+                  <span aria-hidden="true">&#8594;</span>
+                </button>
               </div>
 
-              <div class="overflow-x-auto w-full">
-                <table class="w-full min-w-[720px] text-left text-sm border-collapse">
-                  <thead class="bg-slate-50/90 font-sans font-semibold text-slate-900 tracking-tight text-[11px] uppercase border-b border-slate-200/80">
-              <tr>
-                <th scope="col" class="px-4 py-3 w-12 text-center whitespace-nowrap">No</th>
-                <th scope="col" class="px-4 py-3 whitespace-nowrap">Tanggal</th>
-                <th scope="col" class="px-4 py-3 whitespace-nowrap">Nomor Surat</th>
-                <th scope="col" class="px-4 py-3 min-w-[260px] whitespace-nowrap">Perihal</th>
-                <th scope="col" class="px-4 py-3 whitespace-nowrap">Konseptor</th>
-                <th scope="col" class="px-4 py-3 text-center whitespace-nowrap">Status Dokumen</th>
-                <th scope="col" class="px-4 py-3 text-center whitespace-nowrap">ND Kasubdit</th>
-                <th scope="col" class="px-4 py-3 text-center whitespace-nowrap">Surat Direktur</th>
-                <th scope="col" class="px-4 py-3 text-center whitespace-nowrap">Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="tbodySuratKeluar" class="divide-y divide-slate-100 text-slate-800">
-              <tr><td colspan="9" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data persuratan...</td></tr>
-            </tbody>
-          </table>
-        </div>
+              <div class="table-scroll-wrapper overflow-x-auto w-full">
+                <table class="w-full min-w-[740px] lg:min-w-0 text-left text-sm border-collapse">
+                  <thead class="bg-slate-50/90 font-sans font-semibold text-slate-900 text-[11px] uppercase tracking-wider border-b border-slate-200/80">
+                    <tr>
+                      <th scope="col" class="px-2.5 py-2.5 w-12 text-center whitespace-nowrap">No</th>
+                      <th scope="col" class="px-2.5 py-2.5 w-44 whitespace-nowrap">Nomor &amp; Tanggal</th>
+                      <th scope="col" class="px-2.5 py-2.5 min-w-[200px]">Perihal</th>
+                      <th scope="col" class="px-2.5 py-2.5 w-32 whitespace-nowrap">Konseptor</th>
+                      <th scope="col" class="px-2.5 py-2.5 w-36 text-center whitespace-nowrap">Dokumen</th>
+                      <th scope="col" class="px-2.5 py-2.5 w-20 text-center whitespace-nowrap">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodySuratKeluar" class="divide-y divide-slate-100 text-slate-800">
+                    <tr><td colspan="6" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data persuratan...</td></tr>
+                  </tbody>
+                </table>
+              </div>
         <!-- Pagination Footer: Surat Keluar -->
         <div class="px-4 sm:px-5 py-3 bg-slate-50/80 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div class="flex flex-wrap items-center gap-2.5">
@@ -576,28 +596,39 @@
           </button>
         </div>
 
-        <!-- Mobile Scroll Indicator -->
-        <div class="sm:hidden px-3.5 py-1.5 bg-slate-50 border-b border-slate-200/80 text-[10px] text-slate-600 flex items-center justify-between">
-          <span><i class="fa-solid fa-arrows-left-right mr-1 text-slate-400"></i>Geser tabel untuk melihat rincian</span>
-          <span class="font-mono font-data-tabular text-[10px] text-slate-500">← →</span>
+        <!-- Top Horizontal Scrollbar (Otomatis muncul hanya jika tabel overflow) -->
+        <div class="table-top-scroll-bar hidden items-center gap-2 px-3 py-1.5 bg-slate-50 border-b border-slate-200/80">
+          <button type="button" class="scroll-left-btn min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 shrink-0" aria-label="Geser tabel ke kiri">
+            <span aria-hidden="true">&#8592;</span>
+          </button>
+          <div class="relative flex-1 h-5 flex items-center">
+            <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden pointer-events-none" aria-hidden="true">
+              <div class="top-scroll-visual-thumb h-full rounded-full bg-slate-600"></div>
+            </div>
+            <div class="top-scroll-track absolute inset-0 opacity-0 sm:opacity-100">
+              <div class="top-scroll-spacer h-px shrink-0"></div>
+            </div>
+          </div>
+          <button type="button" class="scroll-right-btn min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 shrink-0" aria-label="Geser tabel ke kanan">
+            <span aria-hidden="true">&#8594;</span>
+          </button>
         </div>
 
-        <div class="overflow-x-auto w-full">
-          <table class="w-full min-w-[720px] text-left text-sm border-collapse">
-            <thead class="bg-slate-50/90 font-sans font-semibold text-slate-900 tracking-tight text-[11px] uppercase border-b border-slate-200/80">
+        <div class="table-scroll-wrapper overflow-x-auto w-full">
+          <table class="w-full min-w-[820px] lg:min-w-0 text-left text-sm border-collapse">
+            <thead class="bg-slate-50/90 font-sans font-semibold text-slate-900 text-[11px] uppercase tracking-wider border-b border-slate-200/80">
               <tr>
-                <th scope="col" class="px-4 py-3 w-12 text-center whitespace-nowrap">No</th>
-                <th scope="col" class="px-4 py-3 whitespace-nowrap">Tanggal</th>
-                <th scope="col" class="px-4 py-3 whitespace-nowrap">Nomor Berita Acara</th>
-                <th scope="col" class="px-4 py-3 min-w-[200px] whitespace-nowrap">Badan Usaha (PT)</th>
-                <th scope="col" class="px-4 py-3 min-w-[180px] whitespace-nowrap">Bandara</th>
-                <th scope="col" class="px-4 py-3 min-w-[160px] whitespace-nowrap">Tim PIC</th>
-                <th scope="col" class="px-4 py-3 text-center whitespace-nowrap">Dokumen BA</th>
-                <th scope="col" class="px-4 py-3 text-center whitespace-nowrap">Aksi</th>
+                <th scope="col" class="px-2.5 py-2.5 w-12 text-center whitespace-nowrap">No</th>
+                <th scope="col" class="px-2.5 py-2.5 w-48 whitespace-nowrap">Nomor BA &amp; Tanggal</th>
+                <th scope="col" class="px-2.5 py-2.5 min-w-[160px]">Badan Usaha (PT)</th>
+                <th scope="col" class="px-2.5 py-2.5 min-w-[160px]">Bandara</th>
+                <th scope="col" class="px-2.5 py-2.5 min-w-[140px]">Tim PIC</th>
+                <th scope="col" class="px-2.5 py-2.5 w-28 text-center whitespace-nowrap">Dokumen BA</th>
+                <th scope="col" class="px-2.5 py-2.5 w-20 text-center whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody id="tbodyBA" class="divide-y divide-slate-100 text-slate-800">
-              <tr><td colspan="8" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data Berita Acara...</td></tr>
+              <tr><td colspan="7" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data Berita Acara...</td></tr>
             </tbody>
           </table>
         </div>
@@ -799,8 +830,8 @@
 
   </div>
 
-  <!-- Kolom Kanan (lg:col-span-4 — Right Rail Report & Lampiran) -->
-  <aside id="workspaceRightRail" class="lg:col-span-4 space-y-6 min-w-0">
+  <!-- Panel Ringkasan KPI & Dokumen Terbaru (Full-Width 2 Kolom di Bawah Tabel agar Tabel Bebas Scroll) -->
+  <aside id="workspaceRightRail" class="lg:col-span-12 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start min-w-0">
 
     <!-- Blok Atas: Report / Ringkasan KPI -->
     <section aria-label="Report Ringkasan KPI" class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3.5">
@@ -1860,7 +1891,7 @@
       return variants[idx % variants.length];
     }
 
-    /* === Render Tabel Surat Keluar dengan Sanitasi XSS (R-11) === */
+    /* === Render Tabel Surat Keluar Compact Fit-to-Width dengan Sanitasi XSS (R-11) === */
     function renderSurat(rows) {
       const tbody = document.getElementById('tbodySuratKeluar');
       const pageInfo = paginateRows(rows, suratPage, suratPageSize);
@@ -1868,39 +1899,66 @@
       updatePaginationUI('surat', pageInfo, suratPageSize);
 
       if (!pageInfo.pagedRows.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-12 text-center text-slate-500 font-medium">Tidak ada data persuratan ditemukan sesuai kriteria pencarian</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-12 text-center text-slate-500 font-medium">Tidak ada data persuratan ditemukan sesuai kriteria pencarian</td></tr>`;
+        requestAnimationFrame(() => syncTopTableScroll('secSuratKeluar'));
         return;
       }
       tbody.innerHTML = pageInfo.pagedRows.map((r, idx) => {
-        const status = getSuratStatus(r);
         const safeUrlND = sanitizeUrl(r[7]);
         const safeUrlSurat = sanitizeUrl(r[8]);
+        const perihalText = String(r[3] || '-');
+        const konseptorText = String(r[6] || '-');
+        const rowId = escapeHtml(r[0]);
+
+        const ndChip = safeUrlND
+          ? `<a href="${safeUrlND}" target="_blank" rel="noopener noreferrer" title="Buka PDF ND Kasubdit"
+                class="inline-flex items-center justify-center gap-1 min-h-[30px] px-2 py-1 rounded-md text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 whitespace-nowrap">
+               <i class="fa-solid fa-file-pdf text-[10px]"></i><span>ND</span>
+             </a>`
+          : `<span title="ND Kasubdit belum diunggah" class="inline-flex items-center justify-center min-h-[30px] px-2 py-1 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-800 border border-rose-200 whitespace-nowrap">ND -</span>`;
+
+        const suratChip = safeUrlSurat
+          ? `<a href="${safeUrlSurat}" target="_blank" rel="noopener noreferrer" title="Buka PDF Surat Direktur"
+                class="inline-flex items-center justify-center gap-1 min-h-[30px] px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 whitespace-nowrap">
+               <i class="fa-solid fa-file-signature text-[10px]"></i><span>Surat</span>
+             </a>`
+          : `<span title="Surat Direktur belum diunggah" class="inline-flex items-center justify-center min-h-[30px] px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-300 whitespace-nowrap">Pending</span>`;
 
         return `
         <tr class="hover:bg-blue-50/40 transition-colors border-b border-slate-100">
-          <td class="px-4 py-3 text-center">
-            <span class="inline-flex items-center justify-center min-w-[28px] rounded-md border px-2 py-0.5 font-mono font-data-tabular text-xs font-medium tabular-nums ${getIndexBadgeClass(idx)}">${escapeHtml(r[0])}</span>
+          <td class="px-2.5 py-2.5 text-center align-middle w-12">
+            <span class="inline-flex items-center justify-center min-w-[26px] rounded-full border px-1.5 py-0.5 font-mono font-data-tabular text-[11px] font-semibold tabular-nums ${getIndexBadgeClass(idx)}">${rowId}</span>
           </td>
-          <td class="px-4 py-3 whitespace-nowrap font-mono font-data-tabular text-xs font-medium tabular-nums text-slate-800">${formatDate(r[1])}</td>
-          <td class="px-4 py-3 whitespace-nowrap font-mono font-data-tabular text-xs font-semibold tabular-nums text-slate-900">${escapeHtml(r[2] || '-')}</td>
-          <td class="px-4 py-3 font-sans text-sm leading-relaxed text-slate-700">${escapeHtml(r[3] || '-')}</td>
-          <td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-1 bg-slate-100/90 border border-slate-200/80 text-slate-700 rounded-lg text-xs font-medium">${escapeHtml(r[6] || '-')}</span></td>
-          <td class="px-4 py-3 text-center whitespace-nowrap">${renderStatusBadge(status)}</td>
-          <td class="px-4 py-3 text-center whitespace-nowrap">
-            ${safeUrlND ? `<a href="${safeUrlND}" target="_blank" rel="noopener noreferrer" class="touch-target inline-flex items-center gap-1.5 text-blue-700 hover:text-blue-900 text-xs font-semibold bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200/80 px-2.5 py-1 rounded-lg transition-all shadow-xs"><i class="fa-solid fa-file-pdf"></i> ND</a>` : '<span class="text-slate-400 text-xs font-mono font-medium">-</span>'}
+          <td class="px-2.5 py-2.5 align-middle w-44">
+            <div class="font-mono font-data-tabular text-xs font-semibold tabular-nums text-slate-900 whitespace-nowrap">${escapeHtml(r[2] || '-')}</div>
+            <div class="font-mono font-data-tabular text-[11px] tabular-nums text-slate-500 whitespace-nowrap mt-0.5">${formatDate(r[1])}</div>
           </td>
-          <td class="px-4 py-3 text-center whitespace-nowrap">
-            ${safeUrlSurat ? `<a href="${safeUrlSurat}" target="_blank" rel="noopener noreferrer" class="touch-target inline-flex items-center gap-1.5 text-emerald-800 hover:text-emerald-950 text-xs font-semibold bg-emerald-50/80 hover:bg-emerald-100/80 border border-emerald-200/80 px-2.5 py-1 rounded-lg transition-all shadow-xs"><i class="fa-solid fa-file-signature"></i> Surat</a>` : '<span class="text-slate-400 text-xs font-mono font-medium">-</span>'}
+          <td class="px-2.5 py-2.5 align-middle min-w-[200px]">
+            <button type="button" onclick="openEditModal('${rowId}')" title="${escapeHtml(perihalText)}"
+                    class="w-full text-left font-sans text-[13px] leading-snug text-slate-700 hover:text-blue-800 line-clamp-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 rounded">
+              ${escapeHtml(perihalText)}
+            </button>
           </td>
-          <td class="px-4 py-3 text-center whitespace-nowrap">
-            <button onclick="openEditModal('${escapeHtml(r[0])}')" title="Kelola / Upload Susulan" 
-                    class="touch-target inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 hover:text-blue-700 text-slate-700 border border-slate-200/90 transition shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 active:scale-95">
+          <td class="px-2.5 py-2.5 align-middle w-32">
+            <span title="${escapeHtml(konseptorText)}" class="inline-block truncate max-w-[120px] px-2 py-0.5 bg-slate-100/90 border border-slate-200/80 text-slate-700 rounded-md text-[11px] font-medium align-middle">${escapeHtml(konseptorText)}</span>
+          </td>
+          <td class="px-2.5 py-2.5 align-middle w-36">
+            <div class="flex items-center justify-center gap-1.5">
+              ${ndChip}
+              ${suratChip}
+            </div>
+          </td>
+          <td class="px-2.5 py-2.5 text-center align-middle w-20">
+            <button type="button" onclick="openEditModal('${rowId}')" title="Kelola / Lihat Rincian Surat"
+                    class="touch-target min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 hover:text-blue-700 text-slate-700 border border-slate-200/90 transition shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 active:scale-95">
               <i class="fa-solid fa-pen-to-square text-[11px] text-slate-500"></i>
               <span>Kelola</span>
             </button>
           </td>
         </tr>
       `}).join('');
+
+      requestAnimationFrame(() => syncTopTableScroll('secSuratKeluar'));
     }
 
     /* === Logika Tab BA DOC Jasa Terkait === */
@@ -2857,10 +2915,10 @@
         lines = matched.length > 1 ? matched : [str];
       }
 
-      return lines.map(line => `<div class="py-0.5 leading-snug whitespace-nowrap">${escapeHtml(line)}</div>`).join('');
+      return escapeHtml(lines.join('\n'));
     }
 
-    /* === Render Tabel BA dengan Sanitasi XSS (R-07, R-11) === */
+    /* === Render Tabel BA Compact Fit-to-Width dengan Sanitasi XSS (R-07, R-11) === */
     function renderBA(rows) {
       const tbody = document.getElementById('tbodyBA');
       const pageInfo = paginateRows(rows, baPage, baPageSize);
@@ -2868,29 +2926,36 @@
       updatePaginationUI('ba', pageInfo, baPageSize);
 
       if (!pageInfo.pagedRows.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-12 text-center text-slate-500 font-medium">Tidak ada data Berita Acara ditemukan sesuai kriteria pencarian</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-12 text-center text-slate-500 font-medium">Tidak ada data Berita Acara ditemukan sesuai kriteria pencarian</td></tr>`;
+        requestAnimationFrame(() => syncTopTableScroll('secBA'));
         return;
       }
       tbody.innerHTML = pageInfo.pagedRows.map((r, idx) => {
         const safeUrlBA = sanitizeUrl(r[5]);
-        const docHtml = safeUrlBA 
-          ? `<a href="${safeUrlBA}" target="_blank" rel="noopener noreferrer" class="touch-target inline-flex items-center gap-1.5 text-rose-700 hover:text-rose-900 text-xs font-semibold bg-rose-50/80 hover:bg-rose-100/80 border border-rose-200/80 px-2.5 py-1 rounded-lg transition-all shadow-xs"><i class="fa-solid fa-file-pdf"></i> Dokumen</a>`
-          : `<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-rose-800 bg-rose-50/80 border border-rose-200/80"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>Belum Ada Berkas</span>`;
+        const rowId = escapeHtml(r[0]);
+        const docHtml = safeUrlBA
+          ? `<a href="${safeUrlBA}" target="_blank" rel="noopener noreferrer" title="Buka PDF Berita Acara"
+                class="inline-flex items-center justify-center gap-1 min-h-[34px] px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 whitespace-nowrap">
+               <i class="fa-solid fa-file-pdf text-[10px]"></i><span>PDF BA</span>
+             </a>`
+          : `<span class="inline-flex items-center justify-center gap-1 min-h-[30px] rounded-md px-2 py-0.5 text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-300 whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-amber-700"></span>Pending</span>`;
 
         return `
           <tr class="hover:bg-blue-50/40 transition-colors border-b border-slate-100">
-            <td class="px-4 py-3 text-center">
-              <span class="inline-flex items-center justify-center min-w-[28px] rounded-md border px-2 py-0.5 font-mono font-data-tabular text-xs font-medium tabular-nums ${getIndexBadgeClass(idx)}">${escapeHtml(r[0])}</span>
+            <td class="px-2.5 py-2.5 text-center align-top w-12">
+              <span class="inline-flex items-center justify-center min-w-[26px] rounded-full border px-1.5 py-0.5 font-mono font-data-tabular text-[11px] font-semibold tabular-nums ${getIndexBadgeClass(idx)}">${rowId}</span>
             </td>
-            <td class="px-4 py-3 whitespace-nowrap font-mono font-data-tabular text-xs font-medium tabular-nums text-slate-800">${formatDate(r[1])}</td>
-            <td class="px-4 py-3 whitespace-nowrap font-mono font-data-tabular text-xs font-semibold tabular-nums text-slate-900">${escapeHtml(r[2] || '-')}</td>
-            <td class="px-4 py-3 font-sans font-semibold text-slate-900 text-sm leading-relaxed">${escapeHtml(r[3] || '-')}</td>
-            <td class="px-4 py-3 font-sans text-sm text-slate-700 whitespace-normal min-w-[200px] leading-relaxed align-top">${cleanNamaBandaraDisplay(r[4])}</td>
-            <td class="px-4 py-3 font-sans text-xs sm:text-sm text-slate-700 leading-relaxed align-top">${formatPicCell(r[6])}</td>
-            <td class="px-4 py-3 text-center whitespace-nowrap">${docHtml}</td>
-            <td class="px-4 py-3 text-center whitespace-nowrap">
-              <button onclick="openEditBAModal('${escapeHtml(r[0])}')" title="Kelola / Revisi Data BA" 
-                      class="touch-target inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 hover:text-blue-700 text-slate-700 border border-slate-200/90 transition shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 active:scale-95">
+            <td class="px-2.5 py-2.5 align-top w-48">
+              <div class="font-mono font-data-tabular text-xs font-semibold tabular-nums text-slate-900 whitespace-nowrap">${escapeHtml(r[2] || '-')}</div>
+              <div class="font-mono font-data-tabular text-[11px] tabular-nums text-slate-500 whitespace-nowrap mt-0.5">${formatDate(r[1])}</div>
+            </td>
+            <td class="px-2.5 py-2.5 align-top min-w-[160px] font-sans text-[13px] font-medium leading-snug text-slate-900 whitespace-normal">${escapeHtml(r[3] || '-')}</td>
+            <td class="px-2.5 py-2.5 align-top min-w-[160px] font-sans text-xs text-slate-700 leading-snug whitespace-normal">${cleanNamaBandaraDisplay(r[4])}</td>
+            <td class="px-2.5 py-2.5 align-top min-w-[140px] font-sans text-[11px] leading-relaxed whitespace-pre-line text-slate-600">${formatPicCell(r[6])}</td>
+            <td class="px-2.5 py-2.5 text-center align-middle w-28">${docHtml}</td>
+            <td class="px-2.5 py-2.5 text-center align-middle w-20">
+              <button type="button" onclick="openEditBAModal('${rowId}')" title="Kelola / Revisi Data BA"
+                      class="touch-target min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 hover:text-blue-700 text-slate-700 border border-slate-200/90 transition shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 active:scale-95">
                 <i class="fa-solid fa-pen-to-square text-[11px] text-slate-500"></i>
                 <span>Kelola</span>
               </button>
@@ -2898,6 +2963,8 @@
           </tr>
         `;
       }).join('');
+
+      requestAnimationFrame(() => syncTopTableScroll('secBA'));
     }
 
     function toggleAirportSelection(checkboxEl) {
@@ -3117,10 +3184,19 @@
       const sidebar = document.getElementById('appSidebar');
       const icon = document.getElementById('sidebarCollapseIcon');
       const btn = document.getElementById('sidebarCollapseBtn');
+      const brandHeader = document.getElementById('sidebarBrandHeader');
+      const brandInner = document.getElementById('sidebarBrandInner');
       if (!sidebar) return;
 
       sidebar.classList.toggle('lg:w-[240px]', !isSidebarCollapsed);
       sidebar.classList.toggle('lg:w-[72px]', isSidebarCollapsed);
+      if (brandHeader) {
+        brandHeader.classList.toggle('lg:justify-center', isSidebarCollapsed);
+        brandHeader.classList.toggle('lg:px-0', isSidebarCollapsed);
+      }
+      if (brandInner) {
+        brandInner.classList.toggle('lg:gap-0', isSidebarCollapsed);
+      }
       sidebar.querySelectorAll('.sidebar-label').forEach(el => {
         el.classList.toggle('lg:hidden', isSidebarCollapsed);
       });
@@ -3131,6 +3207,7 @@
         btn.setAttribute('aria-expanded', String(!isSidebarCollapsed));
       }
       window.AirportMapController?.invalidateAirportMapSize();
+      setTimeout(() => syncAllTopTableScrolls(), 220);
     }
 
     function toggleMobileSidebar(open) {
@@ -3172,8 +3249,8 @@
       const pendingPanel = document.getElementById('panelPendingQueue');
       if (mapCont) mapCont.classList.add('hidden');
       if (leftCol) {
-        leftCol.classList.remove('lg:col-span-12');
-        leftCol.classList.add('lg:col-span-8');
+        leftCol.classList.remove('lg:col-span-8');
+        leftCol.classList.add('lg:col-span-12');
       }
       if (rightRail) rightRail.classList.remove('hidden');
       if (pendingPanel) pendingPanel.classList.remove('hidden');
@@ -3541,6 +3618,7 @@
       updateRightRailKPI();
       renderPendingQueue();
       renderRecentDocuments();
+      requestAnimationFrame(() => syncAllTopTableScrolls());
     }
 
     async function loadData() {
@@ -4462,12 +4540,123 @@
       });
     }
 
+    /* === Sinkronisasi Top Horizontal Scrollbar Dua Arah (#secSuratKeluar & #secBA) === */
+    const topScrollRegistry = new Map();
+
+    function updateTopScrollVisualThumb(entry) {
+      if (!entry || !entry.visualThumb || !entry.wrapper) return;
+      const scrollW = entry.wrapper.scrollWidth;
+      const clientW = entry.wrapper.clientWidth;
+      if (scrollW <= clientW) {
+        entry.visualThumb.style.width = '100%';
+        entry.visualThumb.style.marginLeft = '0%';
+        return;
+      }
+      const thumbPct = Math.max(15, (clientW / scrollW) * 100);
+      const maxScroll = scrollW - clientW;
+      const leftPct = maxScroll > 0 ? (entry.wrapper.scrollLeft / maxScroll) * (100 - thumbPct) : 0;
+      entry.visualThumb.style.width = `${thumbPct.toFixed(2)}%`;
+      entry.visualThumb.style.marginLeft = `${leftPct.toFixed(2)}%`;
+    }
+
+    function syncTopTableScroll(sectionId) {
+      const entry = topScrollRegistry.get(sectionId);
+      if (!entry) return;
+      const { bar, track, spacer, wrapper } = entry;
+      if (!bar || !track || !spacer || !wrapper) return;
+
+      const isVisible = wrapper.offsetParent !== null;
+      if (!isVisible) return;
+
+      const scrollW = wrapper.scrollWidth;
+      const clientW = wrapper.clientWidth;
+      const hasOverflow = scrollW > clientW + 2;
+
+      if (!hasOverflow) {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+        spacer.style.width = '0px';
+      } else {
+        bar.classList.remove('hidden');
+        bar.classList.add('flex');
+        spacer.style.width = `${scrollW}px`;
+        track.scrollLeft = wrapper.scrollLeft;
+        updateTopScrollVisualThumb(entry);
+      }
+    }
+
+    function syncAllTopTableScrolls() {
+      syncTopTableScroll('secSuratKeluar');
+      syncTopTableScroll('secBA');
+    }
+
+    function initTopTableScroll(sectionId) {
+      const section = document.getElementById(sectionId);
+      if (!section || topScrollRegistry.has(sectionId)) return;
+
+      const bar = section.querySelector('.table-top-scroll-bar');
+      const track = section.querySelector('.top-scroll-track');
+      const spacer = section.querySelector('.top-scroll-spacer');
+      const visualThumb = section.querySelector('.top-scroll-visual-thumb');
+      const wrapper = section.querySelector('.table-scroll-wrapper');
+      const btnLeft = section.querySelector('.scroll-left-btn');
+      const btnRight = section.querySelector('.scroll-right-btn');
+      if (!bar || !track || !spacer || !wrapper) return;
+
+      const entry = { bar, track, spacer, visualThumb, wrapper };
+      let isSyncingFromTop = false;
+      let isSyncingFromTable = false;
+
+      track.addEventListener('scroll', () => {
+        if (isSyncingFromTable) return;
+        isSyncingFromTop = true;
+        wrapper.scrollLeft = track.scrollLeft;
+        updateTopScrollVisualThumb(entry);
+        requestAnimationFrame(() => { isSyncingFromTop = false; });
+      }, { passive: true });
+
+      wrapper.addEventListener('scroll', () => {
+        if (isSyncingFromTop) return;
+        isSyncingFromTable = true;
+        track.scrollLeft = wrapper.scrollLeft;
+        updateTopScrollVisualThumb(entry);
+        requestAnimationFrame(() => { isSyncingFromTable = false; });
+      }, { passive: true });
+
+      if (btnLeft) {
+        btnLeft.addEventListener('click', () => {
+          wrapper.scrollBy({ left: -260, behavior: 'smooth' });
+        });
+      }
+      if (btnRight) {
+        btnRight.addEventListener('click', () => {
+          wrapper.scrollBy({ left: 260, behavior: 'smooth' });
+        });
+      }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => syncTopTableScroll(sectionId));
+        ro.observe(wrapper);
+        const tbl = wrapper.querySelector('table');
+        if (tbl) ro.observe(tbl);
+      }
+
+      topScrollRegistry.set(sectionId, entry);
+      syncTopTableScroll(sectionId);
+    }
+
+    window.addEventListener('resize', () => {
+      syncAllTopTableScrolls();
+    }, { passive: true });
+
     window.onload = () => {
       hydrateBandaraDictDefaults();
       initPegawaiDatalist();
       initBandaraDatalist();
       initKonseptorFilter();
       initBandaraFilterBA();
+      initTopTableScroll('secSuratKeluar');
+      initTopTableScroll('secBA');
       loadData();
       loadMasterBandara();
     };
