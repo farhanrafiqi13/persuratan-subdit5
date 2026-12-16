@@ -1,4 +1,4 @@
-const CACHE_NAME = 'persuratan-subdit5-v20';
+const CACHE_NAME = 'persuratan-subdit5-v21';
 const STATIC_ASSETS = [
   './index.html',
   './manifest.json',
@@ -44,10 +44,18 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const reqUrl = event.request.url;
 
-  // 1. Lewatkan panggilan API Google Apps Script & tile peta langsung ke jaringan
+  // 1. Lewatkan panggilan API Google Apps Script (termasuk redirect googleusercontent) langsung ke jaringan tanpa cache
   if (
     reqUrl.includes('script.google.com') ||
-    reqUrl.includes('google.com/macros') ||
+    reqUrl.includes('script.googleusercontent.com') ||
+    reqUrl.includes('google.com/macros')
+  ) {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
+    return;
+  }
+
+  // 1b. Lewatkan tile peta langsung ke jaringan
+  if (
     reqUrl.includes('tile.openstreetmap.org') ||
     reqUrl.includes('server.arcgisonline.com')
   ) {

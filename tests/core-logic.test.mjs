@@ -9,6 +9,7 @@ import {
   resolveAirportForBARow,
   aggregateBAToAirports,
   buildMergedMasterCatalog,
+  getValidDocUrl,
 } from '../assets/js/airport-map-logic.js';
 
 /**
@@ -55,11 +56,18 @@ function createMockSheet(name, initialRows = [], richLinks = {}, formulas = {}) 
             const line = [];
             for (let c = 0; c < numCols; c++) {
               const key = `${row + r}:${col + c}`;
-              const url = richLinks[key] || null;
-              line.push({
-                getLinkUrl: () => url,
-                getRuns: () => (url ? [{ getLinkUrl: () => url }] : []),
-              });
+              const entry = richLinks[key] || null;
+              if (entry && typeof entry === 'object' && Array.isArray(entry.runs)) {
+                line.push({
+                  getLinkUrl: () => entry.direct || null,
+                  getRuns: () => entry.runs.map((u) => ({ getLinkUrl: () => u })),
+                });
+              } else {
+                line.push({
+                  getLinkUrl: () => entry,
+                  getRuns: () => (entry ? [{ getLinkUrl: () => entry }] : []),
+                });
+              }
             }
             out.push(line);
           }
@@ -106,10 +114,24 @@ function createMockSheet(name, initialRows = [], richLinks = {}, formulas = {}) 
   };
 }
 
-function loadCodeGsSandbox(sheetsMap) {
+function makeIterator(items = []) {
+  let idx = 0;
+  return {
+    hasNext: () => idx < items.length,
+    next: () => items[idx++],
+  };
+}
+
+function loadCodeGsSandbox(sheetsMap, options = {}) {
   const code = fs.readFileSync(new URL('../Code.gs', import.meta.url), 'utf-8');
   let lockReleased = false;
+  const cacheStore = new Map();
+  let cacheInvalidatedCount = 0;
+  const folderFilesById = options.folderFilesById || {};
+  const globalFilesByName = options.globalFilesByName || {};
+
   const mockSpreadsheet = {
+    getId: () => 'mock-ss-id',
     getSheetByName: (name) => sheetsMap[name] || null,
     insertSheet: (name) => {
       sheetsMap[name] = createMockSheet(name, []);
@@ -118,6 +140,16 @@ function loadCodeGsSandbox(sheetsMap) {
   };
   const context = {
     SpreadsheetApp: { getActiveSpreadsheet: () => mockSpreadsheet },
+    CacheService: {
+      getScriptCache: () => ({
+        get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+        put: (k, v) => cacheStore.set(k, v),
+        removeAll: (keys) => {
+          cacheInvalidatedCount += 1;
+          (keys || []).forEach((k) => cacheStore.delete(k));
+        },
+      }),
+    },
     LockService: {
       getScriptLock: () => ({
         tryLock: () => true,
@@ -141,12 +173,22 @@ function loadCodeGsSandbox(sheetsMap) {
     DriveApp: {
       Access: { ANYONE_WITH_LINK: 'ANYONE' },
       Permission: { VIEW: 'VIEW' },
-      getFolderById: () => ({
+      getFolderById: (id) => ({
+        getId: () => id,
+        getFiles: () => makeIterator((folderFilesById[id] || []).map((f) => ({
+          getName: () => f.name,
+          getUrl: () => f.url,
+        }))),
+        getFolders: () => makeIterator([]),
         createFile: (blob) => ({
           setSharing: () => {},
           getUrl: () => `https://drive.google.com/file/d/mock_${blob.name}/view`,
         }),
       }),
+      getFilesByName: (name) => makeIterator((globalFilesByName[name] || []).map((u) => ({
+        getName: () => name,
+        getUrl: () => u,
+      }))),
       getRootFolder: () => ({
         createFile: (blob) => ({
           setSharing: () => {},
@@ -160,7 +202,11 @@ function loadCodeGsSandbox(sheetsMap) {
     },
     Logger: { log: () => {} },
     __wasLockReleased: () => lockReleased,
+    __getCacheInvalidatedCount: () => cacheInvalidatedCount,
   };
+  if (options.mockSheetsApi) {
+    context.Sheets = options.mockSheetsApi;
+  }
   vm.createContext(context);
   vm.runInContext(code, context);
   return context;
@@ -356,4 +402,132 @@ test('Code.gs respects Row 5 start, avoids appendRow, syncs numbering, extracts 
   assert.equal(cgkEntry.provinsi, 'Banten');
   assert.equal(xyzEntry.lat, -5.1234);
   assert.equal(xyzEntry.lng, 119.5678);
+});
+
+test('getValidDocUrl normalizes http/https and protocol-less Drive/Docs URLs while rejecting empty/filenames', () => {
+  assert.equal(getValidDocUrl('https://drive.google.com/file/d/abc/view'), 'https://drive.google.com/file/d/abc/view');
+  assert.equal(getValidDocUrl('http://example.com/doc.pdf'), 'http://example.com/doc.pdf');
+  assert.equal(getValidDocUrl('drive.google.com/file/d/abc/view'), 'https://drive.google.com/file/d/abc/view');
+  assert.equal(getValidDocUrl('docs.google.com/document/d/xyz/edit'), 'https://docs.google.com/document/d/xyz/edit');
+  assert.equal(getValidDocUrl(''), '');
+  assert.equal(getValidDocUrl('-'), '');
+  assert.equal(getValidDocUrl('null'), '');
+  assert.equal(getValidDocUrl('undefined'), '');
+  assert.equal(getValidDocUrl('ND_202_update.pdf'), '');
+
+  const agg = aggregateBAToAirports([
+    [1, '2026-12-01', '001/BA.SS/DOK-SUB/XII/2026', 'PT Test', 'Bandar Udara Juanda - Surabaya', 'drive.google.com/file/d/sub1/view', '1. Budi'],
+  ]);
+  const sub = agg.mappedAirports.find((a) => a.kode === 'SUB');
+  assert.equal(sub.markerStatus, 'lengkap');
+  assert.equal(sub.daftarPT[0].riwayatBA[0].fileUrl, 'https://drive.google.com/file/d/sub1/view');
+});
+
+test('Code.gs extractCellUrl resolves run-level RichText, protocol-less URLs, Drive Smart Chips (folder & global), and doPost returns uploaded URLs', () => {
+  const suratRows = [
+    ['KOP 1'],
+    ['KOP 2'],
+    [''],
+    ['No', 'Tanggal', 'Nomor Surat', 'Perihal', 'Dari', 'Kepada', 'Konseptor', 'ND', 'Dir', 'Dirjen', 'Acc'],
+    [1, new Date(2026, 10, 1), '1/PBU-ND/XI/2026', 'Uji Smart Chip & Run Link', 'Kasubdit 5', 'Dir Bandara', 'Farhan',
+      'ND Laporan LoS 2026.pdf', // Smart Chip resolved via Drive folder index
+      'Lihat sebagian teks',     // Run-level RichText link (direct null, run[1] has link)
+      'drive.google.com/file/d/dirjen1/view', // Protocol-less Drive URL
+      '-' // Empty placeholder -> must return ''
+    ],
+    [2, new Date(2026, 10, 2), '2/PBU-ND/XI/2026', 'Uji External Smart Chip', 'Kasubdit 5', 'Dir Bandara', 'Hafizh',
+      'ND External Folder.pdf', // Resolved via DriveApp.getFilesByName
+      'Nama File Tidak Ditemukan.pdf', // Unresolvable -> must return '' (not raw filename!)
+      '', ''
+    ],
+  ];
+  const baRows = [
+    ['KOP 1'],
+    ['KOP 2'],
+    [''],
+    ['No.', 'Tanggal', 'Nomor BA', 'Nama PT', 'Cabang', 'Dokumen', 'PIC'],
+    [1, new Date(2026, 10, 3), '001/BA.SS/DOK-GTO/XI/2026', 'PT Maleo', 'Bandar Udara Djalaluddin - Gorontalo',
+      'BA VERIFIKASI PT MALEO - GORONTALO.pdf', '1. Farhan'],
+  ];
+
+  const suratSheet = createMockSheet(
+    'Surat Keluar 2026',
+    suratRows,
+    { '5:9': { direct: null, runs: [null, 'https://drive.google.com/file/d/run_dir_1/view'] } },
+    {}
+  );
+  const baSheet = createMockSheet('BA DOC Jasa Terkait 2026', baRows, {}, {});
+
+  const ctx = loadCodeGsSandbox(
+    {
+      'Surat Keluar 2026': suratSheet,
+      'BA DOC Jasa Terkait 2026': baSheet,
+    },
+    {
+      folderFilesById: {
+        '1r8nIEbTO02s6z0Vho2Hdqjg0GOXe5cEV': [
+          { name: 'ND Laporan LoS 2026.pdf', url: 'https://drive.google.com/file/d/chip_nd_1/view' },
+        ],
+        '16Lzah4zdj-Lsd5col1xEeR_SkUT_kAWk': [
+          { name: 'BA VERIFIKASI PT MALEO - GORONTALO.pdf', url: 'https://drive.google.com/file/d/chip_ba_1/view' },
+        ],
+      },
+      globalFilesByName: {
+        'ND External Folder.pdf': ['https://drive.google.com/file/d/chip_ext_2/view'],
+      },
+    }
+  );
+
+  const suratRes = JSON.parse(ctx.doGet({ parameter: { action: 'getSuratKeluar' } }).getContent());
+  assert.equal(suratRes.data.length, 2);
+  assert.equal(suratRes.data[0][7], 'https://drive.google.com/file/d/chip_nd_1/view');
+  assert.equal(suratRes.data[0][8], 'https://drive.google.com/file/d/run_dir_1/view');
+  assert.equal(suratRes.data[0][9], 'https://drive.google.com/file/d/dirjen1/view');
+  assert.equal(suratRes.data[0][10], '');
+  assert.equal(suratRes.data[0][11], 5);
+  assert.equal(suratRes.data[1][7], 'https://drive.google.com/file/d/chip_ext_2/view');
+  assert.equal(suratRes.data[1][8], '');
+  assert.equal(suratRes.data[1][11], 6);
+
+  const baRes = JSON.parse(ctx.doGet({ parameter: { action: 'getBAJasaTerkait' } }).getContent());
+  assert.equal(baRes.data.length, 1);
+  assert.equal(baRes.data[0][5], 'https://drive.google.com/file/d/chip_ba_1/view');
+  assert.equal(baRes.data[0][7], 5);
+
+  // Verify updateSuratKeluar & updateBAJasaTerkait return clean URLs & invalidate Drive cache
+  const sampleBase64 = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4').toString('base64');
+  const updSurat = JSON.parse(
+    ctx.doPost({
+      postData: {
+        contents: JSON.stringify({
+          action: 'updateSuratKeluar',
+          rowNumber: 6,
+          noUrut: 2,
+          nomorSurat: '2/PBU-ND/XI/2026',
+          fileSuratDirektur: sampleBase64,
+        }),
+      },
+    }).getContent()
+  );
+  assert.equal(updSurat.status, 'success');
+  assert.ok(updSurat.linkSurat.startsWith('https://drive.google.com/file/d/mock_SuratDir_2_update.pdf'));
+  assert.equal(suratSheet.rows[5][8], updSurat.linkSurat);
+
+  const updBA = JSON.parse(
+    ctx.doPost({
+      postData: {
+        contents: JSON.stringify({
+          action: 'updateBAJasaTerkait',
+          rowNumber: 5,
+          noUrut: 1,
+          nomorBA: '001/BA.SS/DOK-GTO/XI/2026',
+          fileBA: sampleBase64,
+        }),
+      },
+    }).getContent()
+  );
+  assert.equal(updBA.status, 'success');
+  assert.ok(updBA.linkBA.startsWith('https://drive.google.com/file/d/mock_BA_1_update.pdf'));
+  assert.equal(baSheet.rows[4][5], updBA.linkBA);
+  assert.ok(ctx.__getCacheInvalidatedCount() >= 2);
 });

@@ -376,7 +376,9 @@
                           class="touch-target min-h-[44px] w-full text-xs font-medium border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 shadow-xs transition">
                     <option value="all">Semua Status</option>
                     <option value="lengkap">Lengkap (Selesai)</option>
-                    <option value="pending">Belum Upload Surat Direktur</option>
+                    <option value="incomplete">Semua Belum Lengkap (Pending &amp; Draft)</option>
+                    <option value="pending">Pending Surat Direktur</option>
+                    <option value="pending-nd">Pending ND Kasubdit</option>
                     <option value="draft">Belum Ada Berkas</option>
                   </select>
                 </div>
@@ -1501,14 +1503,26 @@
       return escapeHtml(clean || '-');
     }
 
-    function sanitizeUrl(url) {
-      if (!url) return '';
-      const str = String(url).trim();
-      if (str.startsWith('https://') || str.startsWith('http://')) {
-        return encodeURI(str);
-      }
+    /**
+     * Validasi dan normalisasi URL dokumen tunggal untuk seluruh aplikasi
+     * Menerima http/https dan URL Google Drive/Docs tanpa protokol
+     */
+    function getValidDocUrl(val) {
+      if (!val) return '';
+      const str = String(val).trim();
+      if (!str || str === '-' || str.toLowerCase() === 'null' || str.toLowerCase() === 'undefined') return '';
+      if (/^https?:\/\//i.test(str)) return str;
+      if (/^(drive|docs)\.google\.com\//i.test(str)) return 'https://' + str;
       return '';
     }
+
+    function sanitizeUrl(url) {
+      const valid = getValidDocUrl(url);
+      return valid ? encodeURI(valid) : '';
+    }
+
+    window.getValidDocUrl = getValidDocUrl;
+    window.sanitizeUrl = sanitizeUrl;
 
     /* === Utilitas Debounce Pencarian (R-08) === */
     function debounce(func, wait = 180) {
@@ -1688,10 +1702,11 @@
 
     /* === Logika Tab Surat Keluar === */
     function getSuratStatus(r) {
-      const hasND = r[7] && String(r[7]).trim().startsWith('http');
-      const hasSurat = r[8] && String(r[8]).trim().startsWith('http');
-      if (hasND && hasSurat) return 'lengkap';
-      if (hasND && !hasSurat) return 'pending';
+      const linkND = getValidDocUrl(r[7]);
+      const linkSurat = getValidDocUrl(r[8]);
+      if (linkND && linkSurat) return 'lengkap';
+      if (linkND && !linkSurat) return 'pending';
+      if (!linkND && linkSurat) return 'pending-nd';
       return 'draft';
     }
 
@@ -1704,7 +1719,7 @@
       dataSurat.forEach(r => {
         const s = getSuratStatus(r);
         if (s === 'lengkap') lengkap++;
-        else if (s === 'pending') pending++;
+        else if (s === 'pending' || s === 'pending-nd') pending++;
         else draft++;
       });
 
@@ -1773,7 +1788,11 @@
 
         if (statusFilter !== 'all') {
           const s = getSuratStatus(r);
-          if (s !== statusFilter) return false;
+          if (statusFilter === 'incomplete') {
+            if (s === 'lengkap') return false;
+          } else if (s !== statusFilter) {
+            return false;
+          }
         }
 
         if (konseptorFilter !== 'all') {
@@ -1872,8 +1891,13 @@
         </span>`;
       }
       if (status === 'pending') {
-        return `<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
-          <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>Menunggu Surat Direktur
+        return `<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-300/80">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-700"></span>Pending Surat Direktur
+        </span>`;
+      }
+      if (status === 'pending-nd') {
+        return `<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-300/80">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-700"></span>Pending ND Kasubdit
         </span>`;
       }
       return `<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-rose-50 text-rose-800 border border-rose-200/80">
@@ -1963,7 +1987,7 @@
 
     /* === Logika Tab BA DOC Jasa Terkait === */
     function getBAStatus(r) {
-      return (r[5] && String(r[5]).trim().startsWith('http')) ? 'lengkap' : 'draft';
+      return getValidDocUrl(r[5]) ? 'lengkap' : 'draft';
     }
 
     function calculateBAMetrics() {
@@ -2310,7 +2334,7 @@
 
     async function loadMasterBandara() {
       try {
-        const res = await fetchWithTimeout(`${GAS_API_URL}?action=getBandara`, {}, 12000);
+        const res = await fetchWithTimeout(`${GAS_API_URL}?action=getBandara&_t=${Date.now()}`, { cache: 'no-store' }, 12000);
         if (res && res.status === 'success' && Array.isArray(res.data) && res.data.length > 0) {
           let updated = false;
           res.data.forEach(item => {
@@ -3324,7 +3348,7 @@
           const panel = document.getElementById('filterPanelSurat');
           const sel = document.getElementById('filterStatusSelect');
           if (panel) panel.classList.remove('hidden');
-          if (sel) sel.value = 'pending';
+          if (sel) sel.value = 'incomplete';
           applyFiltersAndSort();
         } else {
           switchBAViewMode('table');
@@ -3400,7 +3424,7 @@
       dataSurat.forEach(r => {
         const s = getSuratStatus(r);
         if (s === 'lengkap') lengkapSurat++;
-        else if (s === 'pending') pendingSurat++;
+        else if (s === 'pending' || s === 'pending-nd') pendingSurat++;
         else draftSurat++;
       });
 
@@ -3447,7 +3471,9 @@
               date: r[1],
               title: r[3] || '-',
               nomor: r[2] || '-',
-              statusLabel: st === 'pending' ? 'Menunggu Surat Direktur' : 'ND & Surat Belum Upload'
+              statusLabel: st === 'pending'
+                ? 'Pending Surat Direktur'
+                : (st === 'pending-nd' ? 'Pending ND Kasubdit' : 'Belum Ada Berkas')
             });
           }
         });
@@ -3628,9 +3654,10 @@
       if (sideIcon) sideIcon.classList.add('fa-spin');
 
       try {
+        const ts = Date.now();
         const [resSurat, resBA] = await Promise.all([
-          fetchWithTimeout(`${GAS_API_URL}?action=getSuratKeluar`),
-          fetchWithTimeout(`${GAS_API_URL}?action=getBAJasaTerkait`)
+          fetchWithTimeout(`${GAS_API_URL}?action=getSuratKeluar&_t=${ts}`, { cache: 'no-store' }),
+          fetchWithTimeout(`${GAS_API_URL}?action=getBAJasaTerkait&_t=${ts}`, { cache: 'no-store' })
         ]);
 
         dataSurat = (resSurat.data || []).filter(r => r[0] !== 'No.' && r[0] !== 'No');
@@ -4056,9 +4083,25 @@
         });
 
         if (res.status === 'success') {
+          // Segera perbarui state lokal dari URL yang dikembalikan backend agar badge langsung hijau/biru
+          const targetLocal = dataSurat.find(item =>
+            (payload.rowNumber && Number(item[11]) === Number(payload.rowNumber)) ||
+            String(item[0]) === String(noUrut)
+          );
+          if (targetLocal) {
+            if (getValidDocUrl(res.linkND)) targetLocal[7] = getValidDocUrl(res.linkND);
+            if (getValidDocUrl(res.linkSurat)) targetLocal[8] = getValidDocUrl(res.linkSurat);
+            if (getValidDocUrl(res.linkDirjen)) targetLocal[9] = getValidDocUrl(res.linkDirjen);
+            if (getValidDocUrl(res.linkHukum)) targetLocal[10] = getValidDocUrl(res.linkHukum);
+            calculateMetrics();
+            updateRightRailKPI();
+            renderPendingQueue();
+            renderRecentDocuments();
+            applyFiltersAndSort();
+          }
           showToast(res.message || "Dokumen surat berhasil diperbarui.");
           closeEditModal();
-          loadData();
+          await loadData();
         } else {
           showToast("Galat: " + res.message, "error");
         }
@@ -4184,9 +4227,27 @@
             }
             initBandaraFilterBA();
           }
+          // Segera perbarui state lokal dari respons backend sebelum sinkronisasi ulang penuh
+          const targetLocalBA = dataBA.find(item =>
+            (payload.rowNumber && Number(item[7]) === Number(payload.rowNumber)) ||
+            String(item[0]) === String(noUrut)
+          );
+          if (targetLocalBA) {
+            if (updatedNomorBA) targetLocalBA[2] = updatedNomorBA;
+            if (namaPT) targetLocalBA[3] = namaPT;
+            if (lokasiBandara) targetLocalBA[4] = lokasiBandara;
+            if (getValidDocUrl(res.linkBA)) targetLocalBA[5] = getValidDocUrl(res.linkBA);
+            if (picList) targetLocalBA[6] = picList;
+            calculateBAMetrics();
+            updateRightRailKPI();
+            renderPendingQueue();
+            renderRecentDocuments();
+            applyBAFiltersAndSort();
+            window.AirportMapController?.renderAirportMarkers();
+          }
           showToast(res.message || "Data Berita Acara berhasil diperbarui.");
           closeEditBAModal();
-          loadData();
+          await loadData();
         } else {
           showToast("Galat: " + res.message, "error");
         }
@@ -4232,7 +4293,7 @@
           if (res.status === 'success') {
             showToast(res.message);
             closeModal();
-            loadData();
+            await loadData();
           } else {
             showToast("Galat: " + res.message, "error");
           }
@@ -4346,7 +4407,7 @@
             }
             showToast(res.message);
             closeModal();
-            loadData();
+            await loadData();
           } else {
             showToast("Galat: " + res.message, "error");
           }
@@ -4516,9 +4577,10 @@
           reg.update();
         }).catch(err => console.log('SW register failed:', err));
 
+        const hadController = Boolean(navigator.serviceWorker.controller);
         let refreshing = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (!refreshing) {
+          if (hadController && !refreshing) {
             refreshing = true;
             window.location.reload();
           }

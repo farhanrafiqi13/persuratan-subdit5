@@ -5,6 +5,7 @@ import {
   isValidIndonesiaCoord,
   parseCoord,
   cleanBandaraDisplay,
+  getValidDocUrl,
 } from './airport-map-logic.js';
 
 let leafletMap = null;
@@ -35,8 +36,8 @@ function esc(val) {
 
 function safeUrl(url) {
   if (typeof window.sanitizeUrl === 'function') return window.sanitizeUrl(url);
-  const str = String(url || '').trim();
-  return str.startsWith('http://') || str.startsWith('https://') ? encodeURI(str) : '';
+  const valid = getValidDocUrl(url);
+  return valid ? encodeURI(valid) : '';
 }
 
 function fmtDate(val) {

@@ -98,6 +98,17 @@ export function isValidIndonesiaCoord(lat, lng) {
   return nLat >= -13.5 && nLat <= 9.5 && nLng >= 91.5 && nLng <= 145.0;
 }
 
+export function getValidDocUrl(val) {
+  if (!val) return '';
+  const str = String(val).trim();
+  if (!str || str === '-' || str.toLowerCase() === 'null' || str.toLowerCase() === 'undefined') {
+    return '';
+  }
+  if (/^https?:\/\//i.test(str)) return str;
+  if (/^(drive|docs)\.google\.com\//i.test(str)) return 'https://' + str;
+  return '';
+}
+
 export function cleanBandaraDisplay(nama) {
   if (!nama) return '';
   let str = String(nama).trim();
@@ -236,8 +247,8 @@ export function aggregateBAToAirports(baRows = [], masterAirports = [], options 
     const rawBandara = String(row[4] || '').trim();
     if (!rawNomorBA && !rawPT && !rawBandara) return;
 
-    const fileUrl = String(row[5] || '').trim();
-    const isLengkap = fileUrl.startsWith('http://') || fileUrl.startsWith('https://');
+    const fileUrl = getValidDocUrl(row[5]);
+    const isLengkap = Boolean(fileUrl);
     const rowStatus = isLengkap ? 'lengkap' : 'pending';
 
     if (statusFilter === 'lengkap' && rowStatus !== 'lengkap') return;

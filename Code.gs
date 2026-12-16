@@ -270,43 +270,322 @@ function getNextNumbering(sheet, startRow) {
 }
 
 /**
- * Ekstraksi URL aktual dari sel spreadsheet (Plain URL -> RichText Link -> Formula =HYPERLINK)
+ * Normalisasi string URL dokumen (menerima http/https dan drive/docs.google.com tanpa protokol)
  */
-function extractLinkUrl(cellValue, richTextVal, formulaVal) {
-  const raw = String(cellValue !== undefined && cellValue !== null ? cellValue : '').trim();
-  if (/^https?:\/\//i.test(raw)) {
-    return raw;
+function normalizeDocUrlString(val) {
+  if (val === null || val === undefined) return '';
+  const str = String(val).trim();
+  if (!str || str === '-' || str.toLowerCase() === 'null' || str.toLowerCase() === 'undefined') {
+    return '';
   }
+  if (/^https?:\/\//i.test(str)) {
+    return str;
+  }
+  if (/^(drive|docs)\.google\.com\//i.test(str)) {
+    return 'https://' + str;
+  }
+  return '';
+}
 
-  if (richTextVal) {
-    try {
-      const directUrl = typeof richTextVal.getLinkUrl === 'function' ? richTextVal.getLinkUrl() : null;
-      if (directUrl && /^https?:\/\//i.test(directUrl)) {
-        return directUrl.trim();
-      }
-      if (typeof richTextVal.getRuns === 'function') {
-        const runs = richTextVal.getRuns();
-        for (let r = 0; r < runs.length; r++) {
-          const runUrl = runs[r].getLinkUrl();
-          if (runUrl && /^https?:\/\//i.test(runUrl)) {
-            return runUrl.trim();
+/**
+ * Normalisasi nama berkas untuk pencocokan Google Drive Smart Chip yang toleran spasi/ekstensi
+ */
+function normalizeDriveFileNameKey(name) {
+  return String(name || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+/**
+ * Mengecek apakah teks mentah pada sel tampak seperti label/nama berkas Drive Smart Chip
+ */
+function looksLikeDriveChipFilename(raw) {
+  const str = String(raw || '').trim();
+  if (!str || str.length < 3) return false;
+  const lower = str.toLowerCase();
+  if (
+    str === '-' ||
+    lower === 'null' ||
+    lower === 'undefined' ||
+    lower === 'pending' ||
+    lower === 'belum ada berkas' ||
+    lower === 'belum diunggah' ||
+    lower === 'tidak ada'
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Mengambil peta URL Google Drive Smart Chip dari Google Sheets API v4 (jika Advanced Sheets Service aktif)
+ * Mengembalikan Map<rowOffset:colOffset, url>
+ */
+function buildSheetsApiChipUrlMap(spreadsheetId, sheetName, startRow, startColLetter, endColLetter, numRows) {
+  const chipMap = {};
+  if (typeof Sheets === 'undefined' || !Sheets.Spreadsheets || typeof Sheets.Spreadsheets.get !== 'function') {
+    return chipMap;
+  }
+  try {
+    const endRow = startRow + numRows - 1;
+    const rangeA1 = `'${sheetName}'!${startColLetter}${startRow}:${endColLetter}${endRow}`;
+    const res = Sheets.Spreadsheets.get(spreadsheetId, {
+      ranges: [rangeA1],
+      fields: 'sheets.data.rowData.values.chipRuns'
+    });
+    const rowData = (res && res.sheets && res.sheets[0] && res.sheets[0].data && res.sheets[0].data[0] && res.sheets[0].data[0].rowData) || [];
+    for (let r = 0; r < rowData.length; r++) {
+      const cells = (rowData[r] && rowData[r].values) || [];
+      for (let c = 0; c < cells.length; c++) {
+        const chipRuns = (cells[c] && cells[c].chipRuns) || [];
+        for (let k = 0; k < chipRuns.length; k++) {
+          const uri =
+            chipRuns[k] &&
+            chipRuns[k].chip &&
+            chipRuns[k].chip.richLinkProperties &&
+            chipRuns[k].chip.richLinkProperties.uri;
+          const validUri = normalizeDocUrlString(uri);
+          if (validUri) {
+            chipMap[`${r}:${c}`] = validUri;
+            break;
           }
         }
       }
+    }
+  } catch (err) {
+    Logger.log('Info Sheets API chipRuns tidak tersedia/dilewati: ' + err.toString());
+  }
+  return chipMap;
+}
+
+/**
+ * Mengindeks berkas pada folder Google Drive target (termasuk 1 tingkat subfolder)
+ * dengan caching ScriptCache 5 menit agar pembacaan Smart Chip cepat & ringan.
+ */
+function getDriveFolderFileIndex(folderIds, cacheKey) {
+  const index = {};
+  let cache = null;
+  try {
+    if (typeof CacheService !== 'undefined' && CacheService.getScriptCache) {
+      cache = CacheService.getScriptCache();
+      const cached = cache.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    }
+  } catch (cacheErr) {
+    Logger.log('Peringatan baca ScriptCache Drive index: ' + cacheErr.toString());
+  }
+
+  const visitedFolders = {};
+  const scanFolder = function(folder, depth) {
+    if (!folder) return;
+    const fId = typeof folder.getId === 'function' ? folder.getId() : '';
+    if (fId && visitedFolders[fId]) return;
+    if (fId) visitedFolders[fId] = true;
+
+    if (typeof folder.getFiles === 'function') {
+      const files = folder.getFiles();
+      while (files.hasNext()) {
+        const file = files.next();
+        const url = normalizeDocUrlString(file.getUrl());
+        const name = file.getName();
+        if (!url || !name) continue;
+        const normKey = normalizeDriveFileNameKey(name);
+        if (!index[normKey]) index[normKey] = url;
+        const withoutExt = normKey.replace(/\.(pdf|docx?|xlsx?)$/i, '');
+        if (withoutExt && !index[withoutExt]) index[withoutExt] = url;
+      }
+    }
+
+    if (depth < 1 && typeof folder.getFolders === 'function') {
+      const subFolders = folder.getFolders();
+      while (subFolders.hasNext()) {
+        scanFolder(subFolders.next(), depth + 1);
+      }
+    }
+  };
+
+  for (let i = 0; i < folderIds.length; i++) {
+    const folderId = folderIds[i];
+    if (!folderId) continue;
+    try {
+      const folder = DriveApp.getFolderById(folderId);
+      scanFolder(folder, 0);
+    } catch (err) {
+      Logger.log('Peringatan akses folder Drive ' + folderId + ': ' + err.toString());
+    }
+  }
+
+  try {
+    if (cache) {
+      const serialized = JSON.stringify(index);
+      if (serialized.length < 95000) {
+        cache.put(cacheKey, serialized, 300);
+      }
+    }
+  } catch (putErr) {
+    Logger.log('Peringatan tulis ScriptCache Drive index: ' + putErr.toString());
+  }
+
+  return index;
+}
+
+/**
+ * Membersihkan cache indeks file Drive saat ada unggahan dokumen baru via doPost
+ */
+function invalidateDriveFileIndexCache() {
+  try {
+    if (typeof CacheService !== 'undefined' && CacheService.getScriptCache) {
+      CacheService.getScriptCache().removeAll([
+        'DRIVE_INDEX_SURAT_V1',
+        'DRIVE_INDEX_BA_V1',
+        'DRIVE_NAME_LOOKUP_V1'
+      ]);
+    }
+  } catch (err) {
+    // Abaikan jika CacheService tidak tersedia
+  }
+}
+
+/**
+ * Membuat resolver Smart Chip untuk 1 siklus doGet (Sheets API chipRuns -> Indeks Folder Drive -> getFilesByName)
+ */
+function createSmartChipResolver(folderIds, cacheKey, sheetsChipMap) {
+  let folderIndex = null;
+  let extraNameCache = null;
+  let extraLookupCount = 0;
+  let extraCacheDirty = false;
+  const MAX_EXTRA_LOOKUPS = 40;
+
+  const ensureFolderIndex = function() {
+    if (folderIndex === null) {
+      folderIndex = getDriveFolderFileIndex(folderIds, cacheKey);
+    }
+    return folderIndex;
+  };
+
+  const ensureExtraCache = function() {
+    if (extraNameCache === null) {
+      extraNameCache = {};
+      try {
+        if (typeof CacheService !== 'undefined' && CacheService.getScriptCache) {
+          const cached = CacheService.getScriptCache().get('DRIVE_NAME_LOOKUP_V1');
+          if (cached) extraNameCache = JSON.parse(cached);
+        }
+      } catch (e) {
+        extraNameCache = {};
+      }
+    }
+    return extraNameCache;
+  };
+
+  const resolve = function(rawValue, rowOffset, colOffset) {
+    const chipKey = `${rowOffset}:${colOffset}`;
+    if (sheetsChipMap && sheetsChipMap[chipKey]) {
+      return sheetsChipMap[chipKey];
+    }
+
+    if (!looksLikeDriveChipFilename(rawValue)) return '';
+    const rawStr = String(rawValue).trim();
+    const normKey = normalizeDriveFileNameKey(rawStr);
+    const noExtKey = normKey.replace(/\.(pdf|docx?|xlsx?)$/i, '');
+
+    const idx = ensureFolderIndex();
+    if (idx[normKey]) return idx[normKey];
+    if (noExtKey && idx[noExtKey]) return idx[noExtKey];
+
+    const extCache = ensureExtraCache();
+    if (Object.prototype.hasOwnProperty.call(extCache, normKey)) {
+      return extCache[normKey] || '';
+    }
+
+    if (extraLookupCount < MAX_EXTRA_LOOKUPS && typeof DriveApp !== 'undefined' && typeof DriveApp.getFilesByName === 'function') {
+      extraLookupCount++;
+      try {
+        const files = DriveApp.getFilesByName(rawStr);
+        if (files && files.hasNext()) {
+          const url = normalizeDocUrlString(files.next().getUrl());
+          extCache[normKey] = url;
+          extraCacheDirty = true;
+          return url;
+        }
+        extCache[normKey] = '';
+        extraCacheDirty = true;
+      } catch (err) {
+        Logger.log('Peringatan DriveApp.getFilesByName: ' + err.toString());
+      }
+    }
+
+    return '';
+  };
+
+  const flush = function() {
+    if (!extraCacheDirty || !extraNameCache) return;
+    try {
+      if (typeof CacheService !== 'undefined' && CacheService.getScriptCache) {
+        const serialized = JSON.stringify(extraNameCache);
+        if (serialized.length < 95000) {
+          CacheService.getScriptCache().put('DRIVE_NAME_LOOKUP_V1', serialized, 300);
+        }
+      }
     } catch (e) {
-      // Lanjut cek formula
+      // Abaikan kegagalan cache
+    }
+  };
+
+  return { resolve: resolve, flush: flush };
+}
+
+/**
+ * Helper Universal Ekstraksi URL Sel Google Sheets:
+ * 1. Formula =HYPERLINK("url", "label")
+ * 2. Rich Text Hyperlink level sel & level run (termasuk link tersemat)
+ * 3. Nilai teks mentah (URL penuh https://... atau drive.google.com/... tanpa protokol)
+ * 4. Google Drive Smart Chip (via Sheets API chipRuns atau indeks DriveApp)
+ */
+function extractCellUrl(rawValue, richTextValue, formulaValue, smartChipResolver, rowOffset, colOffset) {
+  // 1. Cek formula =HYPERLINK("url", "label") atau petik tunggal
+  if (formulaValue && typeof formulaValue === 'string') {
+    const match = formulaValue.match(/HYPERLINK\(\s*["']([^"']+)["']/i);
+    if (match && match[1]) {
+      const normalizedFormulaUrl = normalizeDocUrlString(match[1]);
+      if (normalizedFormulaUrl) return normalizedFormulaUrl;
     }
   }
 
-  const formula = String(formulaVal || '').trim();
-  if (formula) {
-    const hyperlinkMatch = formula.match(/^=\s*HYPERLINK\(\s*["']([^"']+)["']/i);
-    if (hyperlinkMatch && hyperlinkMatch[1] && /^https?:\/\//i.test(hyperlinkMatch[1])) {
-      return hyperlinkMatch[1].trim();
+  // 2. Cek Rich Text Hyperlink level sel & level run
+  if (richTextValue) {
+    try {
+      const directUrl = typeof richTextValue.getLinkUrl === 'function' ? richTextValue.getLinkUrl() : null;
+      const normalizedDirect = normalizeDocUrlString(directUrl);
+      if (normalizedDirect) return normalizedDirect;
+
+      if (typeof richTextValue.getRuns === 'function') {
+        const runs = richTextValue.getRuns();
+        for (let i = 0; i < runs.length; i++) {
+          const runUrl = runs[i] && typeof runs[i].getLinkUrl === 'function' ? runs[i].getLinkUrl() : null;
+          const normalizedRun = normalizeDocUrlString(runUrl);
+          if (normalizedRun) return normalizedRun;
+        }
+      }
+    } catch (e) {
+      // Lanjut ke pengecekan nilai teks mentah
     }
   }
 
-  return raw;
+  // 3. Cek nilai teks mentah (URL penuh atau tanpa protokol)
+  const normalizedRaw = normalizeDocUrlString(rawValue);
+  if (normalizedRaw) return normalizedRaw;
+
+  // 4. Fallback Google Drive Smart Chip (SpreadsheetApp tidak mengekspos URL Smart Chip via getRichTextValues)
+  if (smartChipResolver && typeof smartChipResolver.resolve === 'function') {
+    const chipUrl = smartChipResolver.resolve(rawValue, rowOffset, colOffset);
+    if (chipUrl) return chipUrl;
+  }
+
+  return '';
 }
 
 /**
@@ -526,6 +805,15 @@ function doGet(e) {
       const linkRange = sheet.getRange(START_ROW_TRANSAKSI, 8, numRows, 4); // Kolom H:K
       const richTexts = linkRange.getRichTextValues();
       const formulas = linkRange.getFormulas();
+      const ssId = typeof ss.getId === 'function' ? ss.getId() : '';
+      const sheetsChipMap = ssId
+        ? buildSheetsApiChipUrlMap(ssId, SHEET_SURAT_KELUAR, START_ROW_TRANSAKSI, 'H', 'K', numRows)
+        : {};
+      const smartChipResolver = createSmartChipResolver(
+        [PARENT_FOLDER_ND_ID, PARENT_FOLDER_SURAT_ID],
+        'DRIVE_INDEX_SURAT_V1',
+        sheetsChipMap
+      );
 
       const rows = [];
       for (let i = 0; i < values.length; i++) {
@@ -543,14 +831,15 @@ function doGet(e) {
           String(row[4] || 'Kasubdit 5').trim(),
           String(row[5] || 'Dir Bandara').trim(),
           String(row[6] || '').trim(),
-          extractLinkUrl(row[7], richTexts[i][0], formulas[i][0]),
-          extractLinkUrl(row[8], richTexts[i][1], formulas[i][1]),
-          extractLinkUrl(row[9], richTexts[i][2], formulas[i][2]),
-          extractLinkUrl(row[10], richTexts[i][3], formulas[i][3]),
-          actualRowNumber // indeks 11: rowNumber aktual 1-based
+          extractCellUrl(row[7], richTexts[i][0], formulas[i][0], smartChipResolver, i, 0),
+          extractCellUrl(row[8], richTexts[i][1], formulas[i][1], smartChipResolver, i, 1),
+          extractCellUrl(row[9], richTexts[i][2], formulas[i][2], smartChipResolver, i, 2),
+          extractCellUrl(row[10], richTexts[i][3], formulas[i][3], smartChipResolver, i, 3),
+          actualRowNumber // indeks 11: rowNumber aktual 1-based (tidak menggeser indeks 0)
         ];
         rows.push(normalizedRow);
       }
+      smartChipResolver.flush();
 
       return jsonResponse({ status: 'success', data: rows });
     }
@@ -567,6 +856,15 @@ function doGet(e) {
       const docRange = sheet.getRange(START_ROW_TRANSAKSI, 6, numRows, 1); // Kolom F
       const richTexts = docRange.getRichTextValues();
       const formulas = docRange.getFormulas();
+      const ssId = typeof ss.getId === 'function' ? ss.getId() : '';
+      const sheetsChipMap = ssId
+        ? buildSheetsApiChipUrlMap(ssId, SHEET_BA_JASA, START_ROW_TRANSAKSI, 'F', 'F', numRows)
+        : {};
+      const smartChipResolver = createSmartChipResolver(
+        [PARENT_FOLDER_BA_ID],
+        'DRIVE_INDEX_BA_V1',
+        sheetsChipMap
+      );
 
       const rows = [];
       for (let i = 0; i < values.length; i++) {
@@ -583,12 +881,13 @@ function doGet(e) {
           colC,
           colD,
           colE ? cleanNamaBandara(colE) : '',
-          extractLinkUrl(row[5], richTexts[i][0], formulas[i][0]),
+          extractCellUrl(row[5], richTexts[i][0], formulas[i][0], smartChipResolver, i, 0),
           String(row[6] || '').trim(),
-          actualRowNumber // indeks 7: rowNumber aktual 1-based
+          actualRowNumber // indeks 7: rowNumber aktual 1-based (tidak menggeser indeks 0)
         ];
         rows.push(normalizedRow);
       }
+      smartChipResolver.flush();
 
       return jsonResponse({ status: 'success', data: rows });
     }
@@ -703,12 +1002,19 @@ function doPost(e) {
 
       sheet.getRange(targetRow, 1, 1, SURAT_TOTAL_COLS).setValues([rowValues]);
       sheet.getRange(targetRow, 2).setNumberFormat('d mmmm yyyy');
+      if (linkND || linkSuratDirektur || linkSuratDirjen || linkAccHukum) {
+        invalidateDriveFileIndexCache();
+      }
 
       return jsonResponse({
         status: 'success',
         message: 'Surat Keluar berhasil disimpan.',
         nomorSurat: nomorSurat,
-        rowNumber: targetRow
+        rowNumber: targetRow,
+        linkND: linkND,
+        linkSurat: linkSuratDirektur,
+        linkDirjen: linkSuratDirjen,
+        linkHukum: linkAccHukum
       });
     }
 
@@ -725,29 +1031,40 @@ function doPost(e) {
       }
 
       const fileSuffix = String(payload.noUrut || targetRow).replace(/[^a-zA-Z0-9_-]/g, '');
+      let linkND = '';
+      let linkSurat = '';
+      let linkDirjen = '';
+      let linkHukum = '';
 
       if (payload.fileNotaKasubdit) {
-        const linkND = saveBase64File(payload.fileNotaKasubdit, PARENT_FOLDER_ND_ID, `ND_${fileSuffix}_update.pdf`);
+        linkND = saveBase64File(payload.fileNotaKasubdit, PARENT_FOLDER_ND_ID, `ND_${fileSuffix}_update.pdf`);
         if (linkND) sheet.getRange(targetRow, 8).setValue(linkND);
       }
       if (payload.fileSuratDirektur) {
-        const linkSurat = saveBase64File(payload.fileSuratDirektur, PARENT_FOLDER_SURAT_ID, `SuratDir_${fileSuffix}_update.pdf`);
+        linkSurat = saveBase64File(payload.fileSuratDirektur, PARENT_FOLDER_SURAT_ID, `SuratDir_${fileSuffix}_update.pdf`);
         if (linkSurat) sheet.getRange(targetRow, 9).setValue(linkSurat);
       }
       if (payload.fileSuratDirjen) {
-        const linkDirjen = saveBase64File(payload.fileSuratDirjen, PARENT_FOLDER_SURAT_ID, `SuratDirjen_${fileSuffix}_update.pdf`);
+        linkDirjen = saveBase64File(payload.fileSuratDirjen, PARENT_FOLDER_SURAT_ID, `SuratDirjen_${fileSuffix}_update.pdf`);
         if (linkDirjen) sheet.getRange(targetRow, 10).setValue(linkDirjen);
       }
       if (payload.fileAccHukum) {
-        const linkHukum = saveBase64File(payload.fileAccHukum, PARENT_FOLDER_SURAT_ID, `AccHukum_${fileSuffix}_update.pdf`);
+        linkHukum = saveBase64File(payload.fileAccHukum, PARENT_FOLDER_SURAT_ID, `AccHukum_${fileSuffix}_update.pdf`);
         if (linkHukum) sheet.getRange(targetRow, 11).setValue(linkHukum);
+      }
+      if (linkND || linkSurat || linkDirjen || linkHukum) {
+        invalidateDriveFileIndexCache();
       }
 
       return jsonResponse({
         status: 'success',
         message: 'Dokumen surat berhasil diperbarui.',
         nomorSurat: payload.nomorSurat,
-        rowNumber: targetRow
+        rowNumber: targetRow,
+        linkND: linkND,
+        linkSurat: linkSurat,
+        linkDirjen: linkDirjen,
+        linkHukum: linkHukum
       });
     }
 
@@ -798,12 +1115,16 @@ function doPost(e) {
 
       sheet.getRange(targetRow, 1, 1, BA_TOTAL_COLS).setValues([rowValues]);
       sheet.getRange(targetRow, 2).setNumberFormat('d mmmm yyyy');
+      if (linkBA) {
+        invalidateDriveFileIndexCache();
+      }
 
       return jsonResponse({
         status: 'success',
         message: 'Berita Acara berhasil disimpan.',
         nomorBA: nomorBA,
-        rowNumber: targetRow
+        rowNumber: targetRow,
+        linkBA: linkBA
       });
     }
 
@@ -846,17 +1167,22 @@ function doPost(e) {
         sheet.getRange(targetRow, 7).setValue(formatPicList(payload.picList));
       }
 
+      let linkBA = '';
       if (payload.fileBA) {
         const fileSuffix = String(payload.noUrut || targetRow).replace(/[^a-zA-Z0-9_-]/g, '');
-        const linkBA = saveBase64File(payload.fileBA, PARENT_FOLDER_BA_ID, `BA_${fileSuffix}_update.pdf`);
-        if (linkBA) sheet.getRange(targetRow, 6).setValue(linkBA);
+        linkBA = saveBase64File(payload.fileBA, PARENT_FOLDER_BA_ID, `BA_${fileSuffix}_update.pdf`);
+        if (linkBA) {
+          sheet.getRange(targetRow, 6).setValue(linkBA);
+          invalidateDriveFileIndexCache();
+        }
       }
 
       return jsonResponse({
         status: 'success',
         message: 'Data Berita Acara berhasil diperbarui.',
         nomorBA: payload.updatedNomorBA || payload.nomorBA,
-        rowNumber: targetRow
+        rowNumber: targetRow,
+        linkBA: linkBA
       });
     }
 
