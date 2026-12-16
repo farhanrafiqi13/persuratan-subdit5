@@ -37,6 +37,10 @@
   <!-- Font Awesome 6 Icons -->
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
 
+  <!-- Leaflet.js Interactive Map (Tanpa API Key) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
   <style>
     :root {
       --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -63,6 +67,44 @@
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     /* Dropzone animation */
     .dropzone-active { border-color: #2563eb !important; background-color: #eff6ff !important; }
+    /* Leaflet Map Neutral Institutional Theme & 44px Touch Targets */
+    .leaflet-container {
+      font-family: var(--font-sans);
+      background: #e2e8f0;
+      z-index: 10;
+    }
+    .leaflet-tile-pane {
+      filter: saturate(0.42) brightness(1.03) contrast(0.96);
+    }
+    .leaflet-control-zoom a {
+      width: 44px !important;
+      height: 44px !important;
+      line-height: 44px !important;
+      font-size: 16px !important;
+      font-weight: 600 !important;
+      color: #0f172a !important;
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background-color: #f8fafc !important;
+      color: #1d4ed8 !important;
+    }
+    .airport-map-marker-wrapper {
+      background: transparent;
+      border: none;
+    }
+    .airport-leaflet-tooltip {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.10);
+      color: #0f172a;
+    }
+    .airport-leaflet-tooltip::before {
+      border-top-color: #cbd5e1 !important;
+    }
     /* Official Print / PDF Media Rules */
     @page {
       size: A4 portrait;
@@ -110,7 +152,7 @@
 <body class="bg-[#f8fafc] text-slate-900 antialiased min-h-screen flex font-sans selection:bg-slate-900 selection:text-white">
 
   <!-- Toast Notification Container -->
-  <div id="toastBox" class="fixed top-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4 sm:px-0 no-print" aria-live="polite"></div>
+  <div id="toastBox" class="fixed top-5 right-5 z-[80] flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4 sm:px-0 no-print" aria-live="polite"></div>
 
   <!-- Mobile Sidebar Backdrop -->
   <div id="sidebarBackdrop" onclick="toggleMobileSidebar(false)"
@@ -172,6 +214,11 @@
                   class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-3 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
             <i class="fa-solid fa-chart-pie w-4 text-center text-sm shrink-0"></i>
             <span class="sidebar-label truncate">Rekapitulasi Bandara</span>
+          </button>
+          <button type="button" id="navBtnMap" onclick="navigateSidebar('peta-bandara')"
+                  class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-3 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <i class="fa-solid fa-map-location-dot w-4 text-center text-sm shrink-0"></i>
+            <span class="sidebar-label truncate">Peta Bandara</span>
           </button>
           <button type="button" id="navBtnPending" onclick="navigateSidebar('pending')"
                   class="sidebar-nav-btn w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
@@ -478,19 +525,26 @@
 
       </section>
 
-      <!-- Segmented View Switcher: Daftar Berkas BA vs Rekapitulasi Bandara -->
+      <!-- Segmented View Switcher: Daftar Berkas BA vs Rekapitulasi Bandara + Peta Indonesia -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div role="tablist" aria-label="Mode Tampilan Berita Acara"
-             class="inline-flex p-1 bg-slate-200/75 border border-slate-200/90 rounded-xl shadow-xs w-full sm:w-auto">
-          <button type="button" role="tab" id="btnViewTableBA" aria-selected="true" onclick="switchBAViewMode('table')"
-                  class="touch-target min-h-[44px] flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-slate-900 text-white shadow-xs transition-all duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
-            <i class="fa-solid fa-table-list text-xs"></i>
-            <span>Daftar Berkas BA</span>
-          </button>
-          <button type="button" role="tab" id="btnViewReportBA" aria-selected="false" onclick="switchBAViewMode('report')"
-                  class="touch-target min-h-[44px] flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-700 hover:text-slate-900 hover:bg-white/60 transition-all duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
-            <i class="fa-solid fa-chart-pie text-xs"></i>
-            <span>Rekapitulasi Bandara (Report)</span>
+        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <div role="tablist" aria-label="Mode Tampilan Berita Acara"
+               class="inline-flex p-1 bg-slate-200/75 border border-slate-200/90 rounded-xl shadow-xs w-full sm:w-auto">
+            <button type="button" role="tab" id="btnViewTableBA" aria-selected="true" onclick="switchBAViewMode('table')"
+                    class="touch-target min-h-[44px] flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-slate-900 text-white shadow-xs transition-all duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+              <i class="fa-solid fa-table-list text-xs"></i>
+              <span>Daftar Berkas BA</span>
+            </button>
+            <button type="button" role="tab" id="btnViewReportBA" aria-selected="false" onclick="switchBAViewMode('report')"
+                    class="touch-target min-h-[44px] flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-700 hover:text-slate-900 hover:bg-white/60 transition-all duration-200 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+              <i class="fa-solid fa-chart-pie text-xs"></i>
+              <span>Rekapitulasi Bandara (Report)</span>
+            </button>
+          </div>
+          <button type="button" id="btnQuickOpenMapBA" onclick="navigateSidebar('peta-bandara')"
+                  class="touch-target min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 text-blue-800 border border-blue-200/90 text-xs sm:text-sm font-semibold shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 active:scale-95 whitespace-nowrap">
+            <i class="fa-solid fa-map-location-dot text-xs"></i>
+            <span>Lihat di Peta Indonesia</span>
           </button>
         </div>
         <div id="reportSummaryBadgeBA" class="hidden text-xs font-medium text-slate-600 flex items-center gap-2">
@@ -623,6 +677,109 @@
 
     </div>
 
+    <!-- ==================== Section: Peta Bandara Indonesia Container ==================== -->
+    <div id="containerPetaBandara" class="hidden space-y-4">
+      <!-- Toolbar Peta Interaktif -->
+      <section aria-label="Kontrol Peta Bandara Indonesia" class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-map-location-dot text-xs"></i>
+              </span>
+              <div class="min-w-0">
+                <h2 class="font-sans font-bold text-slate-900 text-sm sm:text-base tracking-tight truncate">Peta Sebaran Bandara &amp; Jasa Terkait 2026</h2>
+                <p class="text-xs text-slate-600">Klik titik bandara untuk melihat rincian Badan Usaha (PT), riwayat BA, dan aksi cepat.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chip Ringkasan Real-Time & Indikator Belum Terpetakan -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-800 font-medium">
+              <span id="mapSummaryAirports" class="font-mono font-data-tabular tabular-nums font-bold text-slate-900">0</span>
+              <span>Bandara Terpetakan</span>
+              <span class="text-slate-400">•</span>
+              <span id="mapSummaryPT" class="font-mono font-data-tabular tabular-nums font-bold text-slate-900">0</span>
+              <span>Badan Usaha</span>
+              <span class="text-slate-400">•</span>
+              <span id="mapSummaryBA" class="font-mono font-data-tabular tabular-nums font-bold text-slate-900">0</span>
+              <span>BA</span>
+            </div>
+
+            <div id="mapUnmappedAlert" class="hidden inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900">
+              <i class="fa-solid fa-location-crosshairs text-amber-700 text-xs"></i>
+              <span><strong id="mapUnmappedCount" class="font-mono font-data-tabular tabular-nums">0</strong> Bandara tanpa koordinat</span>
+              <button type="button" onclick="window.AirportMapController?.openUnmappedCoordsModal()"
+                      class="touch-target min-h-[36px] px-2.5 py-1 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800">
+                Lengkapi Koordinat
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Baris Pencarian, Filter Status, Toggle Bandara Kosong, Reset -->
+        <div class="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center gap-3">
+          <div class="relative flex-1 min-w-0">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+            <input type="text" id="mapSearchInput" autocomplete="off"
+                   oninput="window.AirportMapController?.handleMapSearchInput(this.value)"
+                   onfocus="if(this.value.trim()) window.AirportMapController?.handleMapSearchInput(this.value)"
+                   placeholder="Cari bandara (CGK, Soekarno-Hatta, provinsi) atau nama PT..."
+                   aria-label="Cari bandara atau badan usaha di peta"
+                   class="touch-target min-h-[44px] w-full pl-9 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 transition">
+            <div id="mapSearchResultsDropdown"
+                 class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 max-h-72 overflow-y-auto"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="mapFilterStatus" onchange="window.AirportMapController?.setMapStatusFilter(this.value)"
+                    aria-label="Filter status berkas pada peta"
+                    class="touch-target min-h-[44px] px-3 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 transition">
+              <option value="all">Semua Status Berkas</option>
+              <option value="lengkap">Semua BA Lengkap</option>
+              <option value="pending">Terdapat BA Pending</option>
+            </select>
+
+            <label class="touch-target min-h-[44px] inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/70 hover:bg-white cursor-pointer select-none text-xs font-semibold text-slate-800 transition">
+              <input type="checkbox" id="mapToggleEmptyAirports"
+                     onchange="window.AirportMapController?.setMapShowEmptyAirports(this.checked)"
+                     class="w-4 h-4 rounded border-slate-300 text-blue-700 focus:ring-blue-700 cursor-pointer">
+              <span>Tampilkan Bandara Tanpa BA</span>
+            </label>
+
+            <button type="button" id="btnResetMapIndonesia" onclick="window.AirportMapController?.resetIndonesiaMapView()"
+                    class="touch-target min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-95 whitespace-nowrap">
+              <i class="fa-solid fa-earth-asia text-xs text-slate-600"></i>
+              <span>Reset Tampilan Indonesia</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Legenda Status Marker (Kontras WCAG AA) -->
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-700 pt-1">
+          <span class="inline-flex items-center gap-2 font-medium">
+            <span class="w-3 h-3 rounded-full bg-[#1d4ed8] border border-white ring-1 ring-blue-700/30 shrink-0"></span>
+            <span>Lengkap (Seluruh BA Terunggah)</span>
+          </span>
+          <span class="inline-flex items-center gap-2 font-medium">
+            <span class="w-3 h-3 rounded-full bg-[#b45309] border border-white ring-1 ring-amber-700/30 shrink-0"></span>
+            <span>Pending (Ada BA Belum Diunggah)</span>
+          </span>
+          <span class="inline-flex items-center gap-2 font-medium">
+            <span class="w-3 h-3 rounded-full bg-[#64748b] border border-white ring-1 ring-slate-600/30 shrink-0"></span>
+            <span>Master Bandara Tanpa BA 2026</span>
+          </span>
+          <span class="text-slate-500 ml-auto hidden sm:inline">Angka pada marker menunjukkan jumlah Badan Usaha (PT)</span>
+        </div>
+      </section>
+
+      <!-- Kanvas Peta Leaflet -->
+      <section aria-label="Kanvas Peta Bandara Indonesia" class="bg-white border border-slate-200/80 rounded-2xl overflow-hidden relative">
+        <div id="indonesiaAirportMapCanvas" class="w-full h-[calc(100vh-220px)] min-h-[440px]"></div>
+      </section>
+    </div>
+
     <!-- Panel Bawah: Antrean Berkas Pending (Adaptasi Blok To-Do Lists) -->
     <section id="panelPendingQueue" aria-label="Antrean Berkas Pending" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
       <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-2">
@@ -736,7 +893,7 @@
 </div>
 
   <!-- ==================== Modal Dialog: Input Data Baru ==================== -->
-  <div id="formModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true">
+  <div id="formModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-[70] hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true">
     <div class="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto border border-slate-100 ring-1 ring-slate-900/5 flex flex-col justify-between">
       <div>
         <div class="flex justify-between items-center pb-3.5 border-b border-slate-100">
@@ -770,7 +927,7 @@
   </div>
 
   <!-- ==================== Modal Dialog: Edit & Upload Susulan Surat Keluar ==================== -->
-  <div id="editModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true">
+  <div id="editModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-[70] hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true">
     <div class="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto border border-slate-100 ring-1 ring-slate-900/5 flex flex-col justify-between">
       <div>
         <div class="flex justify-between items-center pb-3.5 border-b border-slate-100">
@@ -787,6 +944,7 @@
         <form id="editForm" onsubmit="handleEditSubmit(event)" class="mt-4 space-y-4">
           <input type="hidden" id="editNoUrut" value="">
           <input type="hidden" id="editNomorSurat" value="">
+          <input type="hidden" id="editRowNumber" value="">
 
           <!-- Informasi Ringkas Surat (Read-only) -->
           <div class="p-4 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-2.5 text-xs">
@@ -897,7 +1055,7 @@
   </div>
 
   <!-- ==================== Modal Dialog: Edit & Upload Susulan Berita Acara ==================== -->
-  <div id="editBAModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true">
+  <div id="editBAModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-[70] hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true">
     <div class="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto border border-slate-100 ring-1 ring-slate-900/5 flex flex-col justify-between">
       <div>
         <div class="flex justify-between items-center pb-3.5 border-b border-slate-100">
@@ -914,6 +1072,7 @@
         <form id="editBAForm" onsubmit="handleEditBASubmit(event)" class="mt-4 space-y-4">
           <input type="hidden" id="editBANoUrut" value="">
           <input type="hidden" id="editBANomorBA" value="">
+          <input type="hidden" id="editBARowNumber" value="">
 
           <!-- Informasi Ringkas BA (Read-only) -->
           <div class="p-4 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-2.5 text-xs">
@@ -981,15 +1140,27 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
                   <label for="editManualKodeBandara" class="block text-[10px] font-semibold text-slate-700 uppercase mb-1">Kode 3 Huruf (IATA) *</label>
-                  <input type="text" id="editManualKodeBandara" maxlength="4" placeholder="SUB" 
+                  <input type="text" id="editManualKodeBandara" data-required-manual="true" maxlength="4" placeholder="SUB" 
                          oninput="this.value = this.value.toUpperCase(); updateEditRealtimeBANumberPreview();" 
                          class="touch-target min-h-[44px] w-full text-xs sm:text-sm font-mono font-bold uppercase border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-700 outline-none bg-white">
                 </div>
                 <div class="sm:col-span-2">
                   <label for="editManualNamaBandara" class="block text-[10px] font-semibold text-slate-700 uppercase mb-1">Nama Lengkap Bandara & Kota *</label>
-                  <input type="text" id="editManualNamaBandara" placeholder="Contoh: Juanda - Surabaya" 
+                  <input type="text" id="editManualNamaBandara" data-required-manual="true" placeholder="Contoh: Juanda - Surabaya" 
                          onblur="handleManualNamaBandaraBlur(this)"
                          class="touch-target min-h-[44px] w-full text-xs sm:text-sm border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-700 outline-none bg-white">
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div>
+                  <label for="editManualLatBandara" class="block text-[10px] font-semibold text-slate-700 uppercase mb-1">Latitude (Opsional)</label>
+                  <input type="text" id="editManualLatBandara" inputmode="decimal" placeholder="-6.125556"
+                         class="touch-target min-h-[44px] w-full text-xs font-mono font-data-tabular border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-700 outline-none bg-white">
+                </div>
+                <div>
+                  <label for="editManualLngBandara" class="block text-[10px] font-semibold text-slate-700 uppercase mb-1">Longitude (Opsional)</label>
+                  <input type="text" id="editManualLngBandara" inputmode="decimal" placeholder="106.655833"
+                         class="touch-target min-h-[44px] w-full text-xs font-mono font-data-tabular border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-700 outline-none bg-white">
                 </div>
               </div>
             </div>
@@ -1057,7 +1228,7 @@
   </div>
 
   <!-- ==================== Modal Print Preview: Laporan Resmi Berkop Dinas ==================== -->
-  <div id="reportPrintModal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden flex flex-col" role="dialog" aria-modal="true" aria-label="Pratinjau Cetak Laporan Rekapitulasi">
+  <div id="reportPrintModal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[70] hidden flex flex-col" role="dialog" aria-modal="true" aria-label="Pratinjau Cetak Laporan Rekapitulasi">
     <div class="no-print bg-slate-900 text-white px-4 sm:px-6 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
       <div class="flex items-center gap-2.5">
         <i class="fa-solid fa-file-pdf text-blue-400"></i>
@@ -1080,6 +1251,106 @@
       <div id="reportPrintArea" class="bg-white text-black max-w-[210mm] mx-auto p-6 sm:p-10 shadow-2xl border border-slate-300">
         <!-- Diisi dinamis oleh printAirportReport() -->
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== Slide-Over Detail Drawer (Desktop) / Bottom Sheet (Mobile): Rincian Bandara ==================== -->
+  <div id="airportDrawerBackdrop" onclick="window.AirportMapController?.closeAirportDrawer()"
+       class="no-print fixed inset-0 bg-slate-950/40 backdrop-blur-[1px] z-40 hidden" aria-hidden="true"></div>
+
+  <aside id="airportDetailDrawer" role="dialog" aria-modal="true" aria-label="Rincian Jasa Terkait Bandara"
+         class="no-print hidden fixed inset-x-0 bottom-0 lg:inset-y-0 lg:right-0 lg:left-auto z-50 w-full lg:w-[420px] max-h-[86vh] lg:max-h-screen bg-white border-t lg:border-t-0 lg:border-l border-slate-200 rounded-t-2xl lg:rounded-none shadow-2xl flex flex-col transform transition-transform duration-200 translate-y-full lg:translate-y-0 lg:translate-x-full">
+    <!-- Mobile Drag Handle Visual -->
+    <div class="lg:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+      <span class="w-10 h-1 rounded-full bg-slate-300"></span>
+    </div>
+
+    <!-- Header Bandara -->
+    <div class="px-4 sm:px-5 pt-3 pb-3.5 border-b border-slate-200 space-y-3 shrink-0">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0 space-y-1">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="drawerAirportCode" class="font-mono font-data-tabular tabular-nums text-xs font-bold px-2 py-0.5 rounded-md bg-slate-900 text-white">CGK</span>
+            <span id="drawerAirportProvinsi" class="text-[11px] font-semibold text-slate-600">Indonesia</span>
+          </div>
+          <h3 id="drawerAirportName" class="font-sans font-bold text-slate-900 text-sm sm:text-base leading-snug break-words">-</h3>
+          <div class="flex items-center gap-1.5 text-[11px] text-slate-600">
+            <i class="fa-solid fa-location-dot text-blue-700 text-[10px]"></i>
+            <span id="drawerAirportCoords" class="font-mono font-data-tabular tabular-nums font-medium">-</span>
+          </div>
+        </div>
+        <button type="button" onclick="window.AirportMapController?.closeAirportDrawer()" aria-label="Tutup Panel Detail Bandara"
+                class="touch-target min-w-[44px] min-h-[44px] rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+
+      <!-- 3 Metrik Ringkas -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-600">Total PT</div>
+          <div id="drawerMetricPT" class="font-mono font-data-tabular tabular-nums text-base font-bold text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-600">Total BA</div>
+          <div id="drawerMetricBA" class="font-mono font-data-tabular tabular-nums text-base font-bold text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-600">Lengkap / Pend.</div>
+          <div id="drawerMetricStatus" class="font-mono font-data-tabular tabular-nums text-base font-bold text-slate-900 mt-0.5">0 / 0</div>
+        </div>
+      </div>
+
+      <!-- Pencarian Internal Panel -->
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+        <input type="text" id="drawerPTSearchInput" autocomplete="off"
+               oninput="window.AirportMapController?.handleDrawerPTSearch(this.value)"
+               placeholder="Filter nama PT, nomor BA, atau PIC..."
+               aria-label="Filter badan usaha di bandara ini"
+               class="touch-target min-h-[44px] w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-300 bg-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900 transition">
+      </div>
+    </div>
+
+    <!-- Daftar Badan Usaha (PT) Jasa Terkait -->
+    <div id="drawerPTListContainer" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-slate-50/50"></div>
+
+    <!-- Sticky Footer Tombol Aksi -->
+    <div class="p-3.5 sm:p-4 border-t border-slate-200 bg-white space-y-2 shrink-0">
+      <button type="button" id="drawerBtnAddBA"
+              class="touch-target min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-700">
+        <i class="fa-solid fa-plus text-xs"></i>
+        <span>Catat BA di Bandara Ini</span>
+      </button>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="drawerBtnOpenTable"
+                class="touch-target min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+          <i class="fa-solid fa-table-list text-[11px]"></i>
+          <span>Buka di Tabel BA</span>
+        </button>
+        <button type="button" id="drawerBtnPrintReport"
+                class="touch-target min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+          <i class="fa-solid fa-print text-[11px]"></i>
+          <span>Cetak Report Bandara</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== Modal: Lengkapi Koordinat Bandara Belum Terpetakan ==================== -->
+  <div id="unmappedCoordsModal" class="no-print fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[70] hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-label="Lengkapi Koordinat Bandara">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl max-h-[88vh] flex flex-col border border-slate-200">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-100 shrink-0">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base tracking-tight">Lengkapi Koordinat Bandara Indonesia</h3>
+          <p class="text-xs text-slate-600 mt-0.5">Tambahkan Latitude &amp; Longitude WGS84 agar bandara segera tampil pada Peta Indonesia.</p>
+        </div>
+        <button type="button" onclick="window.AirportMapController?.closeUnmappedCoordsModal()" aria-label="Tutup Modal Koordinat"
+                class="touch-target min-w-[44px] min-h-[44px] rounded-xl hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div id="unmappedCoordsList" class="mt-4 space-y-3 overflow-y-auto flex-1 pr-1"></div>
     </div>
   </div>
 
@@ -1337,14 +1608,49 @@
       }
     }
 
-    /* === Keyboard Shortcut: Ctrl + K / Cmd + K to Focus Search === */
+    /* === Keyboard Shortcuts: Ctrl+K Focus Search & Esc Close Drawer/Modals === */
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        const input = document.getElementById('topGlobalSearch') || document.getElementById(currentTab === 'surat-keluar' ? 'searchInput' : 'searchInputBA');
+        const isMapVisible = !document.getElementById('containerPetaBandara')?.classList.contains('hidden');
+        const input = isMapVisible
+          ? document.getElementById('mapSearchInput')
+          : (document.getElementById('topGlobalSearch') || document.getElementById(currentTab === 'surat-keluar' ? 'searchInput' : 'searchInputBA'));
         if (input) {
           input.focus();
           input.select();
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        const unmappedModal = document.getElementById('unmappedCoordsModal');
+        if (unmappedModal && !unmappedModal.classList.contains('hidden')) {
+          window.AirportMapController?.closeUnmappedCoordsModal();
+          return;
+        }
+        const printModal = document.getElementById('reportPrintModal');
+        if (printModal && !printModal.classList.contains('hidden')) {
+          closeReportPrintModal();
+          return;
+        }
+        const formModal = document.getElementById('formModal');
+        if (formModal && !formModal.classList.contains('hidden')) {
+          closeModal();
+          return;
+        }
+        const editModal = document.getElementById('editModal');
+        if (editModal && !editModal.classList.contains('hidden')) {
+          closeEditModal();
+          return;
+        }
+        const editBAModal = document.getElementById('editBAModal');
+        if (editBAModal && !editBAModal.classList.contains('hidden')) {
+          closeEditBAModal();
+          return;
+        }
+        const drawer = document.getElementById('airportDetailDrawer');
+        if (drawer && !drawer.classList.contains('hidden')) {
+          window.AirportMapController?.closeAirportDrawer();
         }
       }
     });
@@ -1676,7 +1982,7 @@
       if (val.startsWith('+') || val.toLowerCase().includes('manual')) {
         if (container) {
           container.classList.remove('hidden');
-          container.querySelectorAll('input').forEach(inp => inp.required = true);
+          container.querySelectorAll('input[data-required-manual="true"]').forEach(inp => inp.required = true);
           const firstInput = container.querySelector('input');
           if (firstInput) firstInput.focus();
         }
@@ -1952,28 +2258,47 @@
           res.data.forEach(item => {
             let kode = '';
             let nama = '';
+            let lat = null;
+            let lng = null;
+            let provinsi = '';
             if (Array.isArray(item)) {
               kode = String(item[0] || '').trim().toUpperCase();
               nama = cleanNamaBandara(String(item[1] || '').trim());
+              if (item.length >= 4) {
+                const pLat = parseFloat(String(item[2] ?? '').replace(',', '.'));
+                const pLng = parseFloat(String(item[3] ?? '').replace(',', '.'));
+                if (!isNaN(pLat) && !isNaN(pLng)) { lat = pLat; lng = pLng; }
+              }
+              if (item.length >= 5) provinsi = String(item[4] || '').trim();
             } else if (item && typeof item === 'object') {
               kode = String(item.kode || item.kodeBandara || item.Kode || '').trim().toUpperCase();
               nama = cleanNamaBandara(String(item.nama || item.namaBandara || item.Nama || '').trim());
+              const pLat = parseFloat(String(item.lat ?? item.latitude ?? '').replace(',', '.'));
+              const pLng = parseFloat(String(item.lng ?? item.longitude ?? '').replace(',', '.'));
+              if (!isNaN(pLat) && !isNaN(pLng)) { lat = pLat; lng = pLng; }
+              provinsi = String(item.provinsi || item.wilayah || '').trim();
             }
             if (kode) {
               const existing = BANDARA_OPTIONS.find(b => b.kode === kode);
               if (existing) {
-                if (nama && existing.nama !== nama) {
-                  existing.nama = nama;
-                  updated = true;
-                }
+                if (nama && existing.nama !== nama) { existing.nama = nama; updated = true; }
+                if (lat !== null && lng !== null) { existing.lat = lat; existing.lng = lng; updated = true; }
+                if (provinsi) { existing.provinsi = provinsi; updated = true; }
               } else {
-                BANDARA_OPTIONS.push({ kode, nama: nama || `Bandar Udara ${kode}` });
+                BANDARA_OPTIONS.push({
+                  kode,
+                  nama: nama || `Bandar Udara ${kode}`,
+                  lat,
+                  lng,
+                  provinsi
+                });
                 updated = true;
               }
             }
           });
           if (updated) {
             initBandaraFilterBA();
+            window.AirportMapController?.renderAirportMarkers();
           }
         }
       } catch (e) {
@@ -2805,6 +3130,7 @@
       if (btn) {
         btn.setAttribute('aria-expanded', String(!isSidebarCollapsed));
       }
+      window.AirportMapController?.invalidateAirportMapSize();
     }
 
     function toggleMobileSidebar(open) {
@@ -2826,6 +3152,7 @@
         'surat-keluar': 'navBtnSurat',
         'ba-jaster': 'navBtnBA',
         'report': 'navBtnReport',
+        'peta-bandara': 'navBtnMap',
         'pending': 'navBtnPending'
       };
       Object.entries(navIds).forEach(([key, id]) => {
@@ -2838,14 +3165,60 @@
       });
     }
 
+    function exitMapViewMode() {
+      const mapCont = document.getElementById('containerPetaBandara');
+      const leftCol = document.getElementById('workspaceLeftCol');
+      const rightRail = document.getElementById('workspaceRightRail');
+      const pendingPanel = document.getElementById('panelPendingQueue');
+      if (mapCont) mapCont.classList.add('hidden');
+      if (leftCol) {
+        leftCol.classList.remove('lg:col-span-12');
+        leftCol.classList.add('lg:col-span-8');
+      }
+      if (rightRail) rightRail.classList.remove('hidden');
+      if (pendingPanel) pendingPanel.classList.remove('hidden');
+      window.AirportMapController?.closeAirportDrawer();
+    }
+
     function navigateSidebar(target) {
       toggleMobileSidebar(false);
+      if (target === 'peta-bandara') {
+        currentTab = 'ba-jaster';
+        const btnSurat = document.getElementById('tabBtnSurat');
+        const btnBA = document.getElementById('tabBtnBA');
+        if (btnSurat && btnBA) {
+          btnSurat.setAttribute('aria-selected', 'false');
+          btnBA.setAttribute('aria-selected', 'true');
+          btnSurat.className = 'touch-target px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-2 text-slate-600 hover:text-slate-900 whitespace-nowrap';
+          btnBA.className = 'touch-target px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-2 bg-slate-900 text-white shadow-xs whitespace-nowrap';
+        }
+        updateSidebarActiveNav('peta-bandara');
+        document.getElementById('containerSuratKeluar')?.classList.add('hidden');
+        document.getElementById('containerBA')?.classList.add('hidden');
+        document.getElementById('panelPendingQueue')?.classList.add('hidden');
+        document.getElementById('workspaceRightRail')?.classList.add('hidden');
+        const leftCol = document.getElementById('workspaceLeftCol');
+        if (leftCol) {
+          leftCol.classList.remove('lg:col-span-8');
+          leftCol.classList.add('lg:col-span-12');
+        }
+        document.getElementById('containerPetaBandara')?.classList.remove('hidden');
+        const ctaLabel = document.getElementById('topPrimaryCTALabel');
+        if (ctaLabel) ctaLabel.textContent = 'CATAT BA JASA TERKAIT';
+        window.AirportMapController?.refreshAirportMap(true);
+        return;
+      }
+
+      exitMapViewMode();
+
       if (target === 'dashboard') {
         updateSidebarActiveNav('dashboard');
         const rightRail = document.getElementById('workspaceRightRail');
         const pendingPanel = document.getElementById('panelPendingQueue');
         if (rightRail) rightRail.classList.remove('hidden');
         if (pendingPanel) pendingPanel.classList.remove('hidden');
+        document.getElementById('containerSuratKeluar')?.classList.toggle('hidden', currentTab !== 'surat-keluar');
+        document.getElementById('containerBA')?.classList.toggle('hidden', currentTab === 'surat-keluar');
         if (currentTab === 'ba-jaster') switchBAViewMode('table');
         return;
       }
@@ -2868,6 +3241,8 @@
       }
       if (target === 'pending') {
         updateSidebarActiveNav('pending');
+        document.getElementById('containerSuratKeluar')?.classList.toggle('hidden', currentTab !== 'surat-keluar');
+        document.getElementById('containerBA')?.classList.toggle('hidden', currentTab === 'surat-keluar');
         if (currentTab === 'surat-keluar') {
           const panel = document.getElementById('filterPanelSurat');
           const sel = document.getElementById('filterStatusSelect');
@@ -3129,6 +3504,7 @@
     }
 
     function switchTab(tab) {
+      exitMapViewMode();
       currentTab = tab;
       const isSurat = tab === 'surat-keluar';
 
@@ -3190,6 +3566,7 @@
         updatePtDatalist();
         applyFiltersAndSort();
         applyBAFiltersAndSort();
+        window.AirportMapController?.renderAirportMarkers();
       } catch (err) {
         showToast("Gagal menyinkronkan data: " + err.message, "error");
       } finally {
@@ -3314,15 +3691,27 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label for="manualKodeBandara" class="block text-[10px] font-semibold text-slate-700 uppercase mb-1">Kode 3 Huruf (IATA) *</label>
-                <input type="text" id="manualKodeBandara" maxlength="4" placeholder="SUB" 
+                <input type="text" id="manualKodeBandara" data-required-manual="true" maxlength="4" placeholder="SUB" 
                        oninput="this.value = this.value.toUpperCase(); updateRealtimeBANumberPreview();" 
                        class="touch-target min-h-[44px] w-full text-xs sm:text-sm font-mono font-bold uppercase border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-700 outline-none bg-white">
               </div>
               <div class="sm:col-span-2">
                 <label for="manualNamaBandara" class="block text-[10px] font-semibold text-slate-700 uppercase mb-1">Nama Lengkap Bandara & Kota *</label>
-                <input type="text" id="manualNamaBandara" placeholder="Contoh: Juanda - Surabaya" 
+                <input type="text" id="manualNamaBandara" data-required-manual="true" placeholder="Contoh: Juanda - Surabaya" 
                        onblur="handleManualNamaBandaraBlur(this)"
                        class="touch-target min-h-[44px] w-full text-xs sm:text-sm border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-700 outline-none bg-white">
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <div>
+                <label for="manualLatBandara" class="block text-[10px] font-semibold text-slate-700 uppercase mb-1">Latitude (Opsional)</label>
+                <input type="text" id="manualLatBandara" inputmode="decimal" placeholder="-6.125556"
+                       class="touch-target min-h-[44px] w-full text-xs font-mono font-data-tabular border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-700 outline-none bg-white">
+              </div>
+              <div>
+                <label for="manualLngBandara" class="block text-[10px] font-semibold text-slate-700 uppercase mb-1">Longitude (Opsional)</label>
+                <input type="text" id="manualLngBandara" inputmode="decimal" placeholder="106.655833"
+                       class="touch-target min-h-[44px] w-full text-xs font-mono font-data-tabular border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-700 outline-none bg-white">
               </div>
             </div>
           </div>
@@ -3400,6 +3789,8 @@
 
       document.getElementById('editNoUrut').value = row[0];
       document.getElementById('editNomorSurat').value = row[2] || '';
+      const rowNumEl = document.getElementById('editRowNumber');
+      if (rowNumEl) rowNumEl.value = row[11] || '';
       document.getElementById('readNomorSurat').textContent = row[2] || '-';
       document.getElementById('readTanggalSurat').textContent = formatDate(row[1]);
       document.getElementById('readKonseptor').textContent = row[6] || '-';
@@ -3451,6 +3842,8 @@
 
       document.getElementById('editBANoUrut').value = row[0];
       document.getElementById('editBANomorBA').value = row[2] || '';
+      const baRowNumEl = document.getElementById('editBARowNumber');
+      if (baRowNumEl) baRowNumEl.value = row[7] || '';
       document.getElementById('readBANomorBA').textContent = row[2] || '-';
       document.getElementById('readBATanggal').textContent = formatDate(row[1]);
       document.getElementById('readBANoUrut').textContent = row[0];
@@ -3568,10 +3961,12 @@
           readFileAsBase64('editFileSurat')
         ]);
 
+        const rowNumRaw = document.getElementById('editRowNumber')?.value;
         const payload = {
           action: "updateSuratKeluar",
           noUrut: noUrut,
           nomorSurat: nomorSurat,
+          rowNumber: rowNumRaw ? parseInt(rowNumRaw, 10) : undefined,
           fileNotaKasubdit: base64ND,
           fileSuratDirektur: base64Surat
         };
@@ -3662,10 +4057,12 @@
         const previewEl = document.getElementById('editPreviewNomorBA');
         const updatedNomorBA = previewEl ? previewEl.textContent : nomorBA;
 
+        const baRowNumRaw = document.getElementById('editBARowNumber')?.value;
         const payload = {
           action: "updateBAJasaTerkait",
           noUrut: noUrut,
           nomorBA: nomorBA,
+          rowNumber: baRowNumRaw ? parseInt(baRowNumRaw, 10) : undefined,
           updatedNomorBA: updatedNomorBA,
           namaPT: namaPT,
           kodeBandara: kodeBandara,
@@ -3677,6 +4074,12 @@
         if (isManual) {
           payload.isManualBandara = true;
           payload.namaBandaraBaru = namaBandaraBaru;
+          const latRaw = document.getElementById('editManualLatBandara')?.value.trim();
+          const lngRaw = document.getElementById('editManualLngBandara')?.value.trim();
+          if (latRaw && lngRaw) {
+            payload.lat = latRaw;
+            payload.lng = lngRaw;
+          }
         }
 
         const res = await fetchWithTimeout(GAS_API_URL, {
@@ -3687,10 +4090,21 @@
 
         if (res.status === 'success') {
           if (payload.isManualBandara) {
-            if (!BANDARA_OPTIONS.some(b => b.kode === payload.kodeBandara)) {
-              BANDARA_OPTIONS.push({ kode: payload.kodeBandara, nama: payload.namaBandaraBaru });
-              initBandaraFilterBA();
+            const pLat = payload.lat ? parseFloat(String(payload.lat).replace(',', '.')) : null;
+            const pLng = payload.lng ? parseFloat(String(payload.lng).replace(',', '.')) : null;
+            const existingOpt = BANDARA_OPTIONS.find(b => b.kode === payload.kodeBandara);
+            if (!existingOpt) {
+              BANDARA_OPTIONS.push({
+                kode: payload.kodeBandara,
+                nama: payload.namaBandaraBaru,
+                lat: !isNaN(pLat) ? pLat : null,
+                lng: !isNaN(pLng) ? pLng : null
+              });
+            } else if (!isNaN(pLat) && !isNaN(pLng)) {
+              existingOpt.lat = pLat;
+              existingOpt.lng = pLng;
             }
+            initBandaraFilterBA();
           }
           showToast(res.message || "Data Berita Acara berhasil diperbarui.");
           closeEditBAModal();
@@ -3820,6 +4234,12 @@
           if (isManual) {
             payload.isManualBandara = true;
             payload.namaBandaraBaru = namaBandaraBaru;
+            const latRaw = document.getElementById('manualLatBandara')?.value.trim();
+            const lngRaw = document.getElementById('manualLngBandara')?.value.trim();
+            if (latRaw && lngRaw) {
+              payload.lat = latRaw;
+              payload.lng = lngRaw;
+            }
           }
 
           const res = await fetchWithTimeout(GAS_API_URL, {
@@ -3830,10 +4250,21 @@
 
           if (res.status === 'success') {
             if (payload.isManualBandara) {
-              if (!BANDARA_OPTIONS.some(b => b.kode === payload.kodeBandara)) {
-                BANDARA_OPTIONS.push({ kode: payload.kodeBandara, nama: payload.namaBandaraBaru });
-                initBandaraFilterBA();
+              const pLat = payload.lat ? parseFloat(String(payload.lat).replace(',', '.')) : null;
+              const pLng = payload.lng ? parseFloat(String(payload.lng).replace(',', '.')) : null;
+              const existingOpt = BANDARA_OPTIONS.find(b => b.kode === payload.kodeBandara);
+              if (!existingOpt) {
+                BANDARA_OPTIONS.push({
+                  kode: payload.kodeBandara,
+                  nama: payload.namaBandaraBaru,
+                  lat: !isNaN(pLat) ? pLat : null,
+                  lng: !isNaN(pLng) ? pLng : null
+                });
+              } else if (!isNaN(pLat) && !isNaN(pLng)) {
+                existingOpt.lat = pLat;
+                existingOpt.lng = pLng;
               }
+              initBandaraFilterBA();
             }
             showToast(res.message);
             closeModal();
@@ -3849,6 +4280,157 @@
         }
       }
     }
+
+    /* === Bridge Integrasi Peta Bandara Indonesia === */
+    window.getAppDataBA = () => dataBA;
+    window.getAppBandaraOptions = () => BANDARA_OPTIONS;
+
+    window.openAddBAModalForAirport = (kode, nama) => {
+      currentTab = 'ba-jaster';
+      openModal();
+      const inputBandara = document.getElementById('inputBandaraBA');
+      const hiddenKode = document.getElementById('hiddenKodeBandaraBA');
+      const hiddenLokasi = document.getElementById('hiddenLokasiBandaraBA');
+      const cleanName = cleanNamaBandara(nama || '');
+      if (inputBandara) inputBandara.value = cleanName;
+      if (hiddenKode) hiddenKode.value = String(kode || '').trim().toUpperCase();
+      if (hiddenLokasi) hiddenLokasi.value = cleanName;
+      updateRealtimeBANumberPreview();
+    };
+
+    window.openBATableFilteredByAirport = (kode, nama) => {
+      switchTab('ba-jaster');
+      switchBAViewMode('table');
+      updateSidebarActiveNav('ba-jaster');
+
+      const panel = document.getElementById('filterPanelBA');
+      if (panel) panel.classList.remove('hidden');
+
+      const filterSel = document.getElementById('filterBandaraSelectBA');
+      const searchInp = document.getElementById('searchInputBA');
+      const upperKode = String(kode || '').trim().toUpperCase();
+
+      if (filterSel && upperKode && Array.from(filterSel.options).some(o => o.value === upperKode)) {
+        filterSel.value = upperKode;
+        if (searchInp) searchInp.value = '';
+      } else {
+        if (filterSel) filterSel.value = 'all';
+        if (searchInp) searchInp.value = cleanNamaBandara(nama || upperKode);
+      }
+      applyBAFiltersAndSort();
+      document.getElementById('secBA')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    window.printSingleAirportReport = (airport) => {
+      if (!airport || !airport.daftarPT || airport.daftarPT.length === 0) {
+        showToast("Belum ada data Berita Acara pada bandara ini untuk dicetak.", "error");
+        return;
+      }
+
+      const formatIdDate = (iso) => {
+        if (!iso) return '';
+        const d = new Date(iso);
+        return isNaN(d.getTime()) ? iso : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+      };
+      const dateStart = document.getElementById('filterDateStartBA')?.value;
+      const dateEnd = document.getElementById('filterDateEndBA')?.value;
+      const periodeText = (dateStart || dateEnd)
+        ? `Periode: ${dateStart ? formatIdDate(dateStart) : 'Awal'} s.d. ${dateEnd ? formatIdDate(dateEnd) : 'Sekarang'}`
+        : 'Tahun Anggaran 2026';
+
+      const generatedAt = new Date().toLocaleString('id-ID', {
+        day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+
+      const sortedPTs = [...airport.daftarPT].sort((a, b) => a.namaPT.localeCompare(b.namaPT, 'id'));
+      const ptListHtml = sortedPTs
+        .map((pt, ptIdx) => `<div class="leading-relaxed">${ptIdx + 1}. ${escapeHtml(pt.namaPT)}</div>`)
+        .join('');
+
+      const printArea = document.getElementById('reportPrintArea');
+      if (!printArea) return;
+
+      printArea.innerHTML = `
+        <div class="w-full mb-4">
+          <img src="./assets/kop-surat.jpeg" alt="Kop Surat Kementerian Perhubungan - Direktorat Jenderal Perhubungan Udara" class="w-full h-auto block object-contain">
+        </div>
+        <div class="text-center mb-4">
+          <h2 class="font-sans text-xs sm:text-sm font-bold uppercase tracking-wide text-black underline underline-offset-4">
+            REKAPITULASI BADAN USAHA JASA TERKAIT PER BANDAR UDARA
+          </h2>
+          <p class="font-sans text-[11px] font-medium text-black mt-1">${escapeHtml(periodeText)}</p>
+        </div>
+        <div class="flex justify-between items-center text-[10px] text-black mb-2">
+          <span>Bandara Terpilih: <strong class="font-sans">${escapeHtml(airport.nama)}</strong> (<span class="font-mono font-data-tabular">${escapeHtml(airport.kode || '-')}</span>)</span>
+          <span>Dicetak: <span class="font-mono font-data-tabular tabular-nums">${escapeHtml(generatedAt)}</span> WIB</span>
+        </div>
+        <table class="w-full border-collapse border border-black text-black">
+          <thead>
+            <tr class="bg-slate-100 font-sans text-[11px] uppercase font-semibold text-black">
+              <th class="border border-black px-2.5 py-2 w-12 text-center">No.</th>
+              <th class="border border-black px-3 py-2 w-2/5 text-left">Nama Bandara</th>
+              <th class="border border-black px-3 py-2 text-left">Nama Badan Usaha</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="border border-black px-2.5 py-2 w-12 text-center align-top font-mono font-data-tabular tabular-nums text-[11px] font-medium text-black">1</td>
+              <td class="border border-black px-3 py-2 w-2/5 align-top font-sans font-semibold text-[11px] text-black">${escapeHtml(airport.nama)}</td>
+              <td class="border border-black px-3 py-2 align-top font-sans text-[11px] leading-relaxed text-black">${ptListHtml}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="mt-8 flex justify-end text-[11px] text-black">
+          <div class="w-64 text-center">
+            <div>Jakarta, ${escapeHtml(formatIdDate(new Date().toISOString().split('T')[0]))}</div>
+            <div class="font-semibold mt-0.5">Subdirektorat Sistem Penyelenggaraan dan Pengusahaan Bandar Udara</div>
+            <div class="h-16"></div>
+            <div class="border-b border-black w-48 mx-auto"></div>
+            <div class="text-[10px] mt-1">NIP. ........................................</div>
+          </div>
+        </div>
+      `;
+
+      const modal = document.getElementById('reportPrintModal');
+      if (modal) modal.classList.remove('hidden');
+    };
+
+    window.saveAirportCoordsToBackend = async ({ kode, nama, lat, lng, provinsi }) => {
+      const cleanCode = String(kode || '').trim().toUpperCase();
+      const cleanName = cleanNamaBandara(nama || cleanCode);
+      const existing = BANDARA_OPTIONS.find(b => b.kode === cleanCode);
+      if (existing) {
+        existing.nama = cleanName || existing.nama;
+        existing.lat = lat;
+        existing.lng = lng;
+        if (provinsi) existing.provinsi = provinsi;
+      } else {
+        BANDARA_OPTIONS.push({ kode: cleanCode, nama: cleanName, lat, lng, provinsi: provinsi || '' });
+      }
+      initBandaraFilterBA();
+
+      try {
+        const res = await fetchWithTimeout(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateBandaraCoords',
+            kode: cleanCode,
+            nama: cleanName,
+            lat,
+            lng,
+            provinsi: provinsi || ''
+          })
+        });
+        if (res && res.status === 'success') {
+          showToast(res.message || `Koordinat ${cleanName} tersimpan.`);
+        } else {
+          showToast(`Koordinat ${cleanName} diterapkan di peta lokal (deploy Code.gs terbaru untuk simpan permanen ke Sheet).`);
+        }
+      } catch (err) {
+        showToast(`Koordinat ${cleanName} diterapkan di peta lokal.`);
+      }
+    };
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -3866,7 +4448,22 @@
       });
     }
 
+    function hydrateBandaraDictDefaults() {
+      const dict = window.AirportMapController?.INDONESIA_AIRPORTS_DICT || [];
+      dict.forEach(item => {
+        const existing = BANDARA_OPTIONS.find(b => b.kode === item.kode);
+        if (existing) {
+          if (existing.lat === undefined || existing.lat === null) existing.lat = item.lat;
+          if (existing.lng === undefined || existing.lng === null) existing.lng = item.lng;
+          if (!existing.provinsi) existing.provinsi = item.provinsi;
+        } else {
+          BANDARA_OPTIONS.push({ ...item });
+        }
+      });
+    }
+
     window.onload = () => {
+      hydrateBandaraDictDefaults();
       initPegawaiDatalist();
       initBandaraDatalist();
       initKonseptorFilter();
@@ -3875,5 +4472,6 @@
       loadMasterBandara();
     };
   </script>
+  <script type="module" src="./assets/js/airport-map.js"></script>
 </body>
 </html>

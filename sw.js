@@ -1,4 +1,4 @@
-const CACHE_NAME = 'persuratan-subdit5-v12';
+const CACHE_NAME = 'persuratan-subdit5-v16';
 const STATIC_ASSETS = [
   './index.html',
   './manifest.json',
@@ -6,8 +6,12 @@ const STATIC_ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './assets/kop-surat.jpeg',
+  './assets/js/airport-map-logic.js',
+  './assets/js/airport-map.js',
   'https://cdn.tailwindcss.com',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
   'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap'
 ];
 
@@ -42,8 +46,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const reqUrl = event.request.url;
 
-  // 1. Lewatkan panggilan API Google Apps Script langsung ke jaringan
-  if (reqUrl.includes('script.google.com') || reqUrl.includes('google.com/macros')) {
+  // 1. Lewatkan panggilan API Google Apps Script & tile peta langsung ke jaringan
+  if (
+    reqUrl.includes('script.google.com') ||
+    reqUrl.includes('google.com/macros') ||
+    reqUrl.includes('tile.openstreetmap.org') ||
+    reqUrl.includes('server.arcgisonline.com')
+  ) {
     event.respondWith(fetch(event.request));
     return;
   }
