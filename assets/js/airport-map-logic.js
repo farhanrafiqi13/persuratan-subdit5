@@ -85,10 +85,12 @@ export const INDONESIA_AIRPORTS_DICT = [
 ];
 
 export function parseCoord(val) {
-  if (val === null || val === undefined || String(val).trim() === '') return null;
-  const num = Number(String(val).trim().replace(',', '.'));
-  if (!Number.isFinite(num)) return null;
-  return num;
+  if (val === null || val === undefined) return null;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+  const cleaned = String(val).trim().replace(/[−–—]/g, '-').replace(/\s+/g, '').replace(',', '.');
+  if (!cleaned || !/^[+-]?\d+(\.\d+)?$/.test(cleaned)) return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
 }
 
 export function isValidIndonesiaCoord(lat, lng) {
@@ -133,43 +135,104 @@ export function normalizeAirportKey(name) {
     .trim();
 }
 
+export const MAP_MODULE_META = {
+  jasaTerkait: {
+    key: 'jasaTerkait',
+    label: 'Jasa Terkait',
+    shortLabel: 'Jasa Terkait',
+    icon: 'fa-file-circle-check',
+    underConstruction: false,
+    description: 'Data aktif BA Verifikasi Lapangan (DOC Jasa Terkait), serta kesiapan modul BA Asistensi dan Pengawasan migrasi KBLI 52296 ke KBLI 52233.',
+  },
+  standarPelayanan: {
+    key: 'standarPelayanan',
+    label: 'Dokumen Standar Pelayanan',
+    shortLabel: 'Standar Pelayanan',
+    icon: 'fa-book-open',
+    underConstruction: true,
+    description: 'Cakupan Berita Acara Asistensi, Lembar Penerimaan, dan Amandemen Dokumen Standar Pelayanan (DSP) bandar udara sedang dalam tahap penyiapan basis data Subdit 5.',
+  },
+  los: {
+    key: 'los',
+    label: 'Level of Service',
+    shortLabel: 'Level of Service',
+    icon: 'fa-scale-balanced',
+    underConstruction: true,
+    description: 'Berita Acara Level of Service (LOS) yang mencakup kategori LOS BUBU/UPBU dan LOS BLU sedang dalam tahap pengembangan basis data Subdit 5.',
+  },
+  konsesi: {
+    key: 'konsesi',
+    label: 'Konsesi',
+    shortLabel: 'Konsesi',
+    icon: 'fa-handshake',
+    underConstruction: true,
+    description: 'Cakupan Berita Acara, Nota Rincian, dan Data Historical Konsesi pengusahaan bandar udara sedang dalam tahap penyiapan basis data Subdit 5.',
+  },
+};
+
+export function extractIataFromDocumentNumber(nomorDokumen) {
+  const str = String(nomorDokumen || '').trim();
+  if (!str) return '';
+
+  const patterns = [
+    /DOK-([A-Z0-9]{3,4})\//i,
+    /PBU-JASTER[/-]([A-Z0-9]{3,4})\//i,
+    /(?:LOS-(?:BUBU|UPBU|TARIF|BLU)|BA\.LOS|BA\.BLU)[/-]([A-Z0-9]{3,4})\//i,
+    /(?:DSP|KONSESI)[/-]([A-Z0-9]{3,4})\//i,
+    /[\(\[]([A-Z]{3})[\)\]]/,
+  ];
+
+  for (const regex of patterns) {
+    const match = str.match(regex);
+    if (match && match[1]) {
+      return match[1].trim().toUpperCase();
+    }
+  }
+  return '';
+}
+
 export function extractIataFromNomorBA(nomorBA) {
-  const match = String(nomorBA || '').match(/DOK-([A-Z0-9]+)\//i);
-  return match && match[1] ? match[1].trim().toUpperCase() : '';
+  return extractIataFromDocumentNumber(nomorBA);
 }
 
 export function buildMergedMasterCatalog(dynamicAirports = []) {
   const byCode = new Map();
 
   INDONESIA_AIRPORTS_DICT.forEach((item) => {
-    byCode.set(item.kode, { ...item });
+    byCode.set(item.kode, { ...item, pengelola: item.pengelola || '' });
   });
 
   (dynamicAirports || []).forEach((raw) => {
     if (!raw) return;
-    const kode = String(raw.kode || '').trim().toUpperCase();
-    if (!kode) return;
-    const lat = parseCoord(raw.lat);
-    const lng = parseCoord(raw.lng);
-    const nama = cleanBandaraDisplay(raw.nama || '') || `Bandar Udara ${kode}`;
-    const provinsi = String(raw.provinsi || '').trim();
+    const kode = String(raw.kodeIata || raw.kode || '').trim().toUpperCase();
+    const rawNama = String(raw.namaBandara || raw.nama || '').trim();
+    if (!kode && !rawNama) return;
+    const lat = parseCoord(raw.latitude !== undefined ? raw.latitude : raw.lat);
+    const lng = parseCoord(raw.longitude !== undefined ? raw.longitude : raw.lng);
+    const nama = cleanBandaraDisplay(rawNama) || (kode ? `Bandar Udara ${kode}` : 'Tanpa Nama Bandara');
+    const provinsi = String(raw.provinsi || raw.wilayah || '').trim();
+    const pengelola = String(raw.pengelola || raw.penyelenggara || '').trim();
+    const mapKey = kode || normalizeAirportKey(nama);
+    if (!mapKey) return;
 
-    if (byCode.has(kode)) {
+    if (kode && byCode.has(kode)) {
       const existing = byCode.get(kode);
       byCode.set(kode, {
         kode,
-        nama: raw.nama ? nama : existing.nama,
+        nama: rawNama ? nama : existing.nama,
         lat: lat !== null ? lat : existing.lat,
         lng: lng !== null ? lng : existing.lng,
         provinsi: provinsi || existing.provinsi || '',
+        pengelola: pengelola || existing.pengelola || '',
       });
     } else {
-      byCode.set(kode, {
+      byCode.set(mapKey, {
         kode,
         nama,
         lat,
         lng,
         provinsi,
+        pengelola,
       });
     }
   });
@@ -177,21 +240,30 @@ export function buildMergedMasterCatalog(dynamicAirports = []) {
   return Array.from(byCode.values());
 }
 
-export function resolveAirportForBARow(row, masterCatalog) {
-  const nomorBA = String(row[2] || '').trim();
-  const rawBandara = String(row[4] || '').trim();
-  const extractedCode = extractIataFromNomorBA(nomorBA);
+/**
+ * Fungsi pencocokan bandara reusable untuk seluruh modul Subdit 5
+ * (Dokumen Standar Pelayanan, BA LoS Tarif, BA LoS BLU, dan BA Jasa Terkait).
+ */
+export function resolveAirportKey(nomorDokumen, namaBandara, masterCatalog = INDONESIA_AIRPORTS_DICT) {
+  const catalog = Array.isArray(masterCatalog) && masterCatalog.length > 0 ? masterCatalog : INDONESIA_AIRPORTS_DICT;
+  const rawNomor = String(nomorDokumen || '').trim();
+  const rawBandara = String(namaBandara || '').trim();
+  const extractedCode =
+    extractIataFromDocumentNumber(rawNomor) ||
+    extractIataFromDocumentNumber(rawBandara);
 
-  // 1. Prioritas utama: kecocokan kode IATA dari Nomor Berita Acara (/DOK-([A-Z0-9]+)\//i)
+  // 1. Prioritas utama: kecocokan kode IATA dari Nomor Dokumen / Nomor BA
   if (extractedCode) {
-    const byCode = masterCatalog.find((a) => a.kode === extractedCode);
+    const byCode = catalog.find((a) => a.kode === extractedCode);
     if (byCode) {
       return {
+        key: byCode.kode,
         kode: byCode.kode,
         nama: byCode.nama,
         lat: byCode.lat,
         lng: byCode.lng,
         provinsi: byCode.provinsi || '',
+        pengelola: byCode.pengelola || '',
         matchedBy: 'iata',
       };
     }
@@ -201,7 +273,7 @@ export function resolveAirportForBARow(row, masterCatalog) {
   const normRowName = normalizeAirportKey(rawBandara);
   if (normRowName) {
     let bestMatch = null;
-    for (const airport of masterCatalog) {
+    for (const airport of catalog) {
       const normRef = normalizeAirportKey(airport.nama);
       if (!normRef) continue;
       if (normRef === normRowName) {
@@ -214,18 +286,26 @@ export function resolveAirportForBARow(row, masterCatalog) {
     }
     if (bestMatch) {
       return {
-        kode: bestMatch.kode,
+        key: bestMatch.kode || normalizeAirportKey(bestMatch.nama),
+        kode: bestMatch.kode || '',
         nama: bestMatch.nama,
         lat: bestMatch.lat,
         lng: bestMatch.lng,
         provinsi: bestMatch.provinsi || '',
+        pengelola: bestMatch.pengelola || '',
         matchedBy: 'name',
       };
     }
   }
 
-  const fallbackName = rawBandara ? cleanBandaraDisplay(rawBandara) : (extractedCode ? `Bandar Udara ${extractedCode}` : 'Tanpa Nama Bandara');
+  const fallbackName = rawBandara
+    ? cleanBandaraDisplay(rawBandara)
+    : extractedCode
+      ? `Bandar Udara ${extractedCode}`
+      : 'Tanpa Nama Bandara';
+
   return {
+    key: extractedCode || normalizeAirportKey(fallbackName) || fallbackName,
     kode: extractedCode || '',
     nama: fallbackName,
     lat: null,
@@ -235,83 +315,165 @@ export function resolveAirportForBARow(row, masterCatalog) {
   };
 }
 
-export function aggregateBAToAirports(baRows = [], masterAirports = [], options = {}) {
-  const { statusFilter = 'all', showEmptyAirports = false } = options;
+export function resolveAirportForBARow(row, masterCatalog) {
+  return resolveAirportKey(row ? row[2] : '', row ? row[4] : '', masterCatalog);
+}
+
+function createEmptyBucket(resolved, hasCoords, groupKey) {
+  return {
+    key: groupKey,
+    kode: resolved.kode || '',
+    nama: resolved.nama,
+    lat: hasCoords ? parseCoord(resolved.lat) : null,
+    lng: hasCoords ? parseCoord(resolved.lng) : null,
+    provinsi: resolved.provinsi || '',
+    pengelola: resolved.pengelola || '',
+    totalBA: 0,
+    lengkapBA: 0,
+    pendingBA: 0,
+    ptMap: new Map(),
+    modules: {
+      jasaTerkait: [],
+      standarPelayanan: [],
+      los: [],
+      konsesi: [],
+    },
+  };
+}
+
+function normalizeLosSubType(raw) {
+  const val = String(raw?.subType || raw?.kategori || raw?.jenis || '').toLowerCase();
+  if (val.includes('blu')) return 'blu';
+  return 'bubu-upbu';
+}
+
+function normalizeGenericModuleItem(raw, moduleKey, resolved, forcedSubType = '') {
+  if (!raw || typeof raw !== 'object') return null;
+  const nomor = String(raw.nomorDokumen || raw.nomor || raw.nomorBA || '-').trim();
+  const tanggal = raw.tanggal || raw.tanggalPenerimaan || '';
+  const judul = String(raw.judul || raw.perihal || raw.keterangan || raw.namaPT || '').trim();
+  const fileUrl = getValidDocUrl(raw.fileUrl || raw.dokumen || raw.url || '');
+  const status = raw.status || (fileUrl ? 'lengkap' : 'pending');
+  const subType = moduleKey === 'los'
+    ? (forcedSubType || normalizeLosSubType(raw))
+    : String(raw.subType || raw.subModul || '').trim();
+  return {
+    moduleKey,
+    subType,
+    nomorDokumen: nomor,
+    tanggal,
+    judul,
+    status,
+    fileUrl,
+    lokasiBandara: raw.lokasiBandara ? cleanBandaraDisplay(raw.lokasiBandara) : resolved.nama,
+    picList: String(raw.picList || raw.pic || '').trim(),
+  };
+}
+
+/**
+ * Membangun objek profil terpadu airportProfiles[kodeIATA] untuk 4 domain peta Subdit 5:
+ * Jasa Terkait, Dokumen Standar Pelayanan (DSP), Level of Service (LOS BUBU/UPBU & LOS BLU), dan Konsesi.
+ * SS BUBU secara eksplisit diabaikan dari cakupan peta bandara.
+ */
+export function buildAirportProfiles(moduleData = {}, masterAirports = [], options = {}) {
+  const {
+    statusFilter = 'all',
+    showEmptyAirports = false,
+  } = options;
+
   const catalog = buildMergedMasterCatalog(masterAirports);
   const mappedGroups = new Map();
   const unmappedGroups = new Map();
 
-  (baRows || []).forEach((row) => {
-    const rawNomorBA = String(row[2] || '').trim();
-    const rawPT = String(row[3] || '').trim();
-    const rawBandara = String(row[4] || '').trim();
+  const ensureBucket = (resolved) => {
+    const hasCoords = isValidIndonesiaCoord(resolved.lat, resolved.lng);
+    const groupKey = resolved.kode || resolved.key || normalizeAirportKey(resolved.nama) || resolved.nama;
+    const targetMap = hasCoords ? mappedGroups : unmappedGroups;
+    if (!targetMap.has(groupKey)) {
+      targetMap.set(groupKey, createEmptyBucket(resolved, hasCoords, groupKey));
+    }
+    return targetMap.get(groupKey);
+  };
+
+  // 1. Domain aktif: Jasa Terkait (BA Verifikasi Lapangan)
+  const baRows = Array.isArray(moduleData.jasaTerkait) ? moduleData.jasaTerkait : [];
+  baRows.forEach((row) => {
+    const isArr = Array.isArray(row);
+    const rawNomorBA = String(isArr ? (row[2] || '') : (row?.nomorBA || '')).trim();
+    const rawPT = String(isArr ? (row[3] || '') : (row?.namaPT || '')).trim();
+    const rawBandara = String(isArr ? (row[4] || '') : (row?.lokasiBandara || '')).trim();
     if (!rawNomorBA && !rawPT && !rawBandara) return;
 
-    const fileUrl = getValidDocUrl(row[5]);
+    const rawUrl = isArr ? row[5] : row?.fileUrl;
+    const fileUrl = getValidDocUrl(rawUrl);
     const isLengkap = Boolean(fileUrl);
     const rowStatus = isLengkap ? 'lengkap' : 'pending';
 
     if (statusFilter === 'lengkap' && rowStatus !== 'lengkap') return;
     if (statusFilter === 'pending' && rowStatus !== 'pending') return;
 
-    const resolved = resolveAirportForBARow(row, catalog);
-    const hasCoords = isValidIndonesiaCoord(resolved.lat, resolved.lng);
-    const groupKey = resolved.kode || normalizeAirportKey(resolved.nama) || resolved.nama;
-    const targetMap = hasCoords ? mappedGroups : unmappedGroups;
+    const resolved = resolveAirportKey(rawNomorBA, rawBandara, catalog);
+    const bucket = ensureBucket(resolved);
 
-    if (!targetMap.has(groupKey)) {
-      targetMap.set(groupKey, {
-        key: groupKey,
-        kode: resolved.kode || '',
-        nama: resolved.nama,
-        lat: hasCoords ? parseCoord(resolved.lat) : null,
-        lng: hasCoords ? parseCoord(resolved.lng) : null,
-        provinsi: resolved.provinsi || '',
-        totalBA: 0,
-        lengkapBA: 0,
-        pendingBA: 0,
-        ptMap: new Map(),
-      });
-    }
-
-    const bucket = targetMap.get(groupKey);
     bucket.totalBA += 1;
     if (isLengkap) bucket.lengkapBA += 1;
     else bucket.pendingBA += 1;
 
     const ptName = rawPT || 'Tanpa Nama PT';
-    if (!bucket.ptMap.has(ptName)) {
-      bucket.ptMap.set(ptName, []);
-    }
-    bucket.ptMap.get(ptName).push({
-      noUrut: row[0],
-      tanggal: row[1],
+    const item = {
+      noUrut: isArr ? row[0] : row?.noUrut,
+      tanggal: isArr ? row[1] : row?.tanggal,
       nomorBA: rawNomorBA || '-',
       namaPT: ptName,
       lokasiBandara: rawBandara ? cleanBandaraDisplay(rawBandara) : resolved.nama,
       fileUrl: isLengkap ? fileUrl : '',
-      picList: String(row[6] || '').trim(),
-      rowNumber: row[7] || null,
+      picList: String(isArr ? (row[6] || '') : (row?.picList || '')).trim(),
+      rowNumber: isArr ? (row[7] || null) : (row?.rowNumber || null),
       status: rowStatus,
-    });
+      subModul: 'Berita Acara Verifikasi Lapangan',
+    };
+
+    bucket.modules.jasaTerkait.push(item);
+
+    if (!bucket.ptMap.has(ptName)) {
+      bucket.ptMap.set(ptName, []);
+    }
+    bucket.ptMap.get(ptName).push(item);
   });
 
+  // 2. Domain siap-data: DSP, LOS (gabungan LOS BUBU/UPBU & LOS BLU), Konsesi (SS BUBU diabaikan!)
+  const pushGenericList = (list, targetModKey, forcedSubType = '') => {
+    (Array.isArray(list) ? list : []).forEach((raw) => {
+      if (!raw) return;
+      const nomor = String(raw.nomorDokumen || raw.nomor || raw.nomorBA || '').trim();
+      const namaBandara = String(raw.lokasiBandara || raw.bandara || raw.namaBandara || raw.kode || '').trim();
+      if (!nomor && !namaBandara) return;
+
+      const resolved = resolveAirportKey(nomor, namaBandara, catalog);
+      const normalized = normalizeGenericModuleItem(raw, targetModKey, resolved, forcedSubType);
+      if (!normalized) return;
+
+      if (statusFilter === 'lengkap' && normalized.status !== 'lengkap') return;
+      if (statusFilter === 'pending' && normalized.status === 'lengkap') return;
+
+      const bucket = ensureBucket(resolved);
+      bucket.modules[targetModKey].push(normalized);
+    });
+  };
+
+  pushGenericList(moduleData.standarPelayanan, 'standarPelayanan');
+  pushGenericList(moduleData.los, 'los');
+  // Kompatibilitas input terpisah jika ada
+  pushGenericList(moduleData.losBubuUpbu || moduleData.losTarif, 'los', 'bubu-upbu');
+  pushGenericList(moduleData.losBlu, 'los', 'blu');
+  pushGenericList(moduleData.konsesi, 'konsesi');
+
+  // 3. Tampilkan bandara master yang belum memiliki catatan jika diminta
   if (showEmptyAirports && statusFilter === 'all') {
     catalog.forEach((airport) => {
       if (!isValidIndonesiaCoord(airport.lat, airport.lng)) return;
       if (!mappedGroups.has(airport.kode)) {
-        mappedGroups.set(airport.kode, {
-          key: airport.kode,
-          kode: airport.kode,
-          nama: airport.nama,
-          lat: parseCoord(airport.lat),
-          lng: parseCoord(airport.lng),
-          provinsi: airport.provinsi || '',
-          totalBA: 0,
-          lengkapBA: 0,
-          pendingBA: 0,
-          ptMap: new Map(),
-        });
+        mappedGroups.set(airport.kode, createEmptyBucket(airport, true, airport.kode));
       }
     });
   }
@@ -332,22 +494,61 @@ export function aggregateBAToAirports(baRows = [], masterAirports = [], options 
         return b.jumlahBA - a.jumlahBA || a.namaPT.localeCompare(b.namaPT, 'id');
       });
 
+    const losBubuUpbuCount = bucket.modules.los.filter((x) => x.subType !== 'blu').length;
+    const losBluCount = bucket.modules.los.filter((x) => x.subType === 'blu').length;
+
+    const moduleCounts = {
+      jasaTerkait: bucket.modules.jasaTerkait.length,
+      standarPelayanan: bucket.modules.standarPelayanan.length,
+      los: bucket.modules.los.length,
+      losBubuUpbu: losBubuUpbuCount,
+      losBlu: losBluCount,
+      konsesi: bucket.modules.konsesi.length,
+    };
+
+    const totalDocuments =
+      moduleCounts.jasaTerkait +
+      moduleCounts.standarPelayanan +
+      moduleCounts.los +
+      moduleCounts.konsesi;
+
+    const otherDocs = [
+      ...bucket.modules.standarPelayanan,
+      ...bucket.modules.los,
+      ...bucket.modules.konsesi,
+    ];
+    const otherPending = otherDocs.filter((it) => it.status !== 'lengkap').length;
+    const totalPendingAll = bucket.pendingBA + otherPending;
+
     let markerStatus = 'empty';
-    if (bucket.totalBA > 0) {
-      markerStatus = bucket.pendingBA === 0 ? 'lengkap' : 'pending';
+    if (totalDocuments > 0) {
+      markerStatus = totalPendingAll === 0 ? 'lengkap' : 'pending';
     }
+
+    const markerLabel = bucket.kode || String(bucket.nama || 'BND').replace(/[^A-Z]/gi, '').slice(0, 3).toUpperCase() || 'BND';
 
     return {
       key: bucket.key,
       kode: bucket.kode,
+      markerLabel,
       nama: bucket.nama,
       lat: bucket.lat,
       lng: bucket.lng,
       provinsi: bucket.provinsi,
+      pengelola: bucket.pengelola || '',
+      modules: {
+        jasaTerkait: bucket.modules.jasaTerkait,
+        standarPelayanan: bucket.modules.standarPelayanan,
+        los: bucket.modules.los,
+        konsesi: bucket.modules.konsesi,
+      },
+      moduleCounts,
+      totalDocuments,
       totalPT: daftarPT.length,
       totalBA: bucket.totalBA,
       lengkapBA: bucket.lengkapBA,
       pendingBA: bucket.pendingBA,
+      totalPendingAll,
       markerStatus,
       daftarPT,
     };
@@ -355,29 +556,64 @@ export function aggregateBAToAirports(baRows = [], masterAirports = [], options 
 
   const mappedAirports = Array.from(mappedGroups.values())
     .map(serialize)
-    .sort((a, b) => b.totalPT - a.totalPT || b.totalBA - a.totalBA || a.nama.localeCompare(b.nama, 'id'));
+    .sort(
+      (a, b) =>
+        b.totalDocuments - a.totalDocuments ||
+        b.totalPT - a.totalPT ||
+        b.totalBA - a.totalBA ||
+        a.nama.localeCompare(b.nama, 'id')
+    );
 
   const unmappedAirports = Array.from(unmappedGroups.values())
     .map(serialize)
     .sort((a, b) => b.totalBA - a.totalBA || a.nama.localeCompare(b.nama, 'id'));
 
-  const activeMappedWithBA = mappedAirports.filter((a) => a.totalBA > 0);
+  const airportProfiles = {};
+  mappedAirports.forEach((p) => {
+    airportProfiles[p.kode || p.key] = p;
+  });
+
+  const activeMappedWithData = mappedAirports.filter((a) => a.totalDocuments > 0);
   const uniquePTSet = new Set();
   let totalBAMapped = 0;
-  activeMappedWithBA.forEach((a) => {
+  activeMappedWithData.forEach((a) => {
     totalBAMapped += a.totalBA;
     a.daftarPT.forEach((pt) => uniquePTSet.add(pt.namaPT));
   });
 
   return {
+    airportProfiles,
     mappedAirports,
     unmappedAirports,
     summary: {
-      airportsWithBACount: activeMappedWithBA.length,
+      airportsWithBACount: activeMappedWithData.length,
       totalMarkersCount: mappedAirports.length,
       uniquePTCount: uniquePTSet.size,
       totalBACount: totalBAMapped,
       unmappedCount: unmappedAirports.length,
+      moduleTotals: {
+        jasaTerkait: mappedAirports.reduce((acc, a) => acc + a.moduleCounts.jasaTerkait, 0),
+        standarPelayanan: mappedAirports.reduce((acc, a) => acc + a.moduleCounts.standarPelayanan, 0),
+        los: mappedAirports.reduce((acc, a) => acc + a.moduleCounts.los, 0),
+        konsesi: mappedAirports.reduce((acc, a) => acc + a.moduleCounts.konsesi, 0),
+      },
     },
   };
 }
+
+export function aggregateBAToAirports(baRows = [], masterAirports = [], options = {}) {
+  const extraModules = options.extraModules || {};
+  return buildAirportProfiles(
+    {
+      jasaTerkait: baRows || [],
+      standarPelayanan: extraModules.standarPelayanan || [],
+      los: extraModules.los || [],
+      losBubuUpbu: extraModules.losBubuUpbu || extraModules.losTarif || [],
+      losBlu: extraModules.losBlu || [],
+      konsesi: extraModules.konsesi || [],
+    },
+    masterAirports,
+    options
+  );
+}
+

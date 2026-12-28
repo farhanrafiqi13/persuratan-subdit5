@@ -34,7 +34,7 @@ Dibangun dengan arsitektur **Single Page Application (SPA) Murni** (HTML5, Tailw
 ## Desain & Kepatuhan Audit Kualitas (@jonin & @akatsuki)
 - **antislop-human [R-01, R-02]**: Kontras warna teks memenuhi standar WCAG 2.1 AA (rasio $\ge 4.5:1$). Dropzone upload berkas sepenuhnya aksesibel via navigasi keyboard (`tabindex="0"`, `role="button"`, handler Enter/Spasi, dan focus-visible outline).
 - **antislop-layoutmobile [R-03, R-04, R-05]**: Posisi header tabel `sticky` responsif terhadap ketinggian navbar ponsel (`top-[108px] sm:top-[61px]`). Kluster pemilih tanggal adaptif di layar sempit. Tombol aksi modal form berada di footer bertumpu bawah (*sticky bottom*) yang nyaman dijangkau ibu jari (*thumb zone*).
-- **antislop-ui [R-06, R-07]**: Tipografi terpadu `Inter` & `JetBrains Mono` dengan precaching Google Fonts pada Service Worker. Badge status terstandardisasi: *Lengkap*, *Menunggu Surat Direktur*, dan *Belum Ada Berkas*.
+- **antislop-ui [R-06, R-07]**: Tipografi terpadu `Poppins` (dengan `Arial` pada brand sidebar & `JetBrains Mono` pada kapsul IATA peta) beserta precaching Google Fonts pada Service Worker. Badge status terstandardisasi: *Lengkap*, *Menunggu Surat Direktur*, dan *Belum Ada Berkas*.
 - **antislop-code [R-08, R-09]**: Input pencarian teks dilengkapi pembungkus *debounce* (180ms) guna mencegah *layout thrashing*. Instalasi Service Worker toleran terhadap kegagalan parsial CDN via `Promise.allSettled()`.
 - **antislop-copywriting [R-10]**: Standardisasi 100% nomenklatur kedinasan: **Subdirektorat Sistem Penyelenggaraan dan Pengusahaan Bandar Udara**.
 - **Keamanan Siber & API Resilience [R-11, R-12, R-13]**:

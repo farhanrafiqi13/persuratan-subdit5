@@ -1,4 +1,4 @@
-const CACHE_NAME = 'persuratan-subdit5-v21';
+const CACHE_NAME = 'persuratan-subdit5-v30';
 const STATIC_ASSETS = [
   './index.html',
   './manifest.json',
@@ -6,11 +6,13 @@ const STATIC_ASSETS = [
   './assets/kop-surat.jpeg',
   './assets/js/airport-map-logic.js',
   './assets/js/airport-map.js',
+  './assets/js/portal-logic.js',
+  './assets/js/swr-cache.js',
   'https://cdn.tailwindcss.com',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap'
+  'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap'
 ];
 
 /* Install: Precache aset statis dan langsung skip waiting */

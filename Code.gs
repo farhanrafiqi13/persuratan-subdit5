@@ -15,9 +15,970 @@
  *    A: Kode IATA | B: Nama Bandara | C: Latitude | D: Longitude | E: Provinsi / Wilayah
  */
 
+// Konfigurasi Isolasi Database Autentikasi (Spreadsheet Pribadi Terpisah dari Spreadsheet Kantor)
+// Prioritas: Script Properties ("AUTH_SPREADSHEET_ID") -> fallback konstanta di bawah ini.
+const AUTH_SPREADSHEET_ID = 'ISI_ID_SPREADSHEET_PRIBADI_DI_SINI';
+const AUTH_SPREADSHEET_PLACEHOLDER = 'ISI_ID_SPREADSHEET_PRIBADI_DI_SINI';
+
+const DEFAULT_YEAR = '2026';
 const SHEET_SURAT_KELUAR = 'Surat Keluar 2026';
 const SHEET_BA_JASA = 'BA DOC Jasa Terkait 2026';
 const SHEET_MASTER_BANDARA = 'Master Bandara';
+const SHEET_MASTER_USER = 'Master User';
+const SHEET_ACTIVITY_LOG = 'Log Aktivitas';
+const SHEET_BUBU_ACCESS = 'Akses Tarif BUBU';
+const SHEET_AGENDA_NOTIF = 'Notifikasi Agenda';
+
+// Konfigurasi Multi-Spreadsheet Terpusat (prioritas Script Properties, fallback ID default)
+const DATA_SOURCE_DEFAULTS = {
+  dsp: { propKey: 'SS_DSP_ID', fallbackId: '1m6V4FQkq_VB-LVY3yhF-ynnEqhDtyOmZyMT50PJfbmE' },
+  agenda: { propKey: 'SS_AGENDA_ID', fallbackId: '1zVumk-UiR2qvYj7fso48Mz98YEIvsdOO4fhTomKmi2I' }
+};
+
+/**
+ * MODULE_REGISTRY — Registri terpusat seluruh modul aktif & slot modul masa depan.
+ * Seluruh modul membaca TTL, sumber Spreadsheet, dan namespace cache dari registri ini
+ * agar modul baru (Tarif, LOS, Konsesi, Pengawasan, SS BUBU, BA Asistensi) cukup didaftarkan
+ * tanpa menulis ulang logika SheetsEngine_ maupun CacheManager_.
+ *
+ * CATATAN KEAMANAN: DB_Auth_Subdit5 (login, sesi, Tarif BUBU 24 jam, Log Aktivitas) dan
+ * getNotifications TIDAK PERNAH didaftarkan ke CacheManager_ dan selalu dibaca real-time.
+ */
+const MODULE_REGISTRY = {
+  // ---- Modul Aktif ----
+  surat_keluar: {
+    key: 'surat_keluar',
+    label: 'Surat Keluar',
+    enabled: true,
+    spreadsheetSource: 'operational',
+    propKey: '',
+    fallbackId: '',
+    ttlSeconds: 300,
+    cachePrefix: 'surat_keluar'
+  },
+  agenda: {
+    key: 'agenda',
+    label: 'Agenda Kegiatan',
+    enabled: true,
+    spreadsheetSource: 'agenda',
+    propKey: 'SS_AGENDA_ID',
+    fallbackId: '1zVumk-UiR2qvYj7fso48Mz98YEIvsdOO4fhTomKmi2I',
+    ttlSeconds: 300,
+    cachePrefix: 'agenda'
+  },
+  dsp: {
+    key: 'dsp',
+    label: 'Dokumen Standar Pelayanan',
+    enabled: true,
+    spreadsheetSource: 'dsp',
+    propKey: 'SS_DSP_ID',
+    fallbackId: '1m6V4FQkq_VB-LVY3yhF-ynnEqhDtyOmZyMT50PJfbmE',
+    ttlSeconds: 300,
+    cachePrefix: 'dsp'
+  },
+  ba_jaster: {
+    key: 'ba_jaster',
+    label: 'BA Verifikasi Lapangan Jasa Terkait',
+    enabled: true,
+    spreadsheetSource: 'operational',
+    propKey: '',
+    fallbackId: '',
+    ttlSeconds: 300,
+    cachePrefix: 'ba_jaster'
+  },
+  master_bandara: {
+    key: 'master_bandara',
+    label: 'Master Bandara',
+    enabled: true,
+    spreadsheetSource: 'operational',
+    propKey: '',
+    fallbackId: '',
+    ttlSeconds: 600,
+    cachePrefix: 'master_bandara'
+  },
+  dashboard_summary: {
+    key: 'dashboard_summary',
+    label: 'Ringkasan Dashboard',
+    enabled: true,
+    spreadsheetSource: 'operational',
+    propKey: '',
+    fallbackId: '',
+    ttlSeconds: 300,
+    cachePrefix: 'dashboard_summary'
+  },
+  // ---- Slot Modul Masa Depan (siap diaktifkan dengan set enabled: true + isi Script Property) ----
+  tarif: {
+    key: 'tarif',
+    label: 'Tarif Jasa Kebandarudaraan',
+    enabled: false,
+    spreadsheetSource: 'tarif',
+    propKey: 'SHEET_ID_TARIF',
+    fallbackId: '',
+    ttlSeconds: 300,
+    cachePrefix: 'tarif'
+  },
+  los: {
+    key: 'los',
+    label: 'Level of Service (LOS)',
+    enabled: false,
+    spreadsheetSource: 'los',
+    propKey: 'SHEET_ID_LOS',
+    fallbackId: '',
+    ttlSeconds: 300,
+    cachePrefix: 'los'
+  },
+  konsesi: {
+    key: 'konsesi',
+    label: 'Konsesi dan Kerjasama',
+    enabled: false,
+    spreadsheetSource: 'konsesi',
+    propKey: 'SHEET_ID_KONSESI',
+    fallbackId: '',
+    ttlSeconds: 300,
+    cachePrefix: 'konsesi'
+  },
+  pengawasan: {
+    key: 'pengawasan',
+    label: 'Jasa Terkait - Pengawasan',
+    enabled: false,
+    spreadsheetSource: 'pengawasan',
+    propKey: 'SHEET_ID_PENGAWASAN',
+    fallbackId: '',
+    ttlSeconds: 300,
+    cachePrefix: 'pengawasan'
+  },
+  ss_bubu: {
+    key: 'ss_bubu',
+    label: 'SS BUBU',
+    enabled: false,
+    spreadsheetSource: 'ss_bubu',
+    propKey: 'SHEET_ID_SS_BUBU',
+    fallbackId: '',
+    ttlSeconds: 300,
+    cachePrefix: 'ss_bubu'
+  },
+  ba_asistensi_dsp: {
+    key: 'ba_asistensi_dsp',
+    label: 'BA Asistensi DSP',
+    enabled: false,
+    spreadsheetSource: 'ba_asistensi_dsp',
+    propKey: 'SHEET_ID_BA_ASISTENSI_DSP',
+    fallbackId: '',
+    ttlSeconds: 300,
+    cachePrefix: 'ba_asistensi_dsp'
+  },
+  ba_asistensi_jaster: {
+    key: 'ba_asistensi_jaster',
+    label: 'BA Asistensi Jasa Terkait',
+    enabled: false,
+    spreadsheetSource: 'ba_asistensi_jaster',
+    propKey: 'SHEET_ID_BA_ASISTENSI_JASTER',
+    fallbackId: '',
+    ttlSeconds: 300,
+    cachePrefix: 'ba_asistensi_jaster'
+  }
+};
+
+function getModuleConfig_(moduleKey) {
+  const key = String(moduleKey || '').trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(MODULE_REGISTRY, key) ? MODULE_REGISTRY[key] : null;
+}
+
+function resolveSpreadsheetIdForModule_(moduleKey, ssOptional) {
+  if (ssOptional && typeof ssOptional.getId === 'function') {
+    const idFromObj = String(ssOptional.getId() || '').trim();
+    if (idFromObj) return idFromObj;
+  }
+  const cfg = getModuleConfig_(moduleKey);
+  if (cfg && cfg.spreadsheetSource && cfg.spreadsheetSource !== 'operational') {
+    let propId = '';
+    try {
+      if (cfg.propKey && typeof PropertiesService !== 'undefined' && typeof PropertiesService.getScriptProperties === 'function') {
+        propId = String(PropertiesService.getScriptProperties().getProperty(cfg.propKey) || '').trim();
+      }
+    } catch (e) {
+      // Abaikan dan gunakan fallback
+    }
+    if (propId) return propId;
+    if (cfg.fallbackId) return String(cfg.fallbackId).trim();
+  }
+  const opSs = getOperationalSpreadsheet();
+  return opSs && typeof opSs.getId === 'function' ? String(opSs.getId() || '').trim() : '';
+}
+
+function isForceRefreshFlag_(params) {
+  if (!params || typeof params !== 'object') return false;
+  const raw = params.forceRefresh;
+  if (raw === true || raw === 1) return true;
+  const str = String(raw || '').trim().toLowerCase();
+  return str === 'true' || str === '1' || str === 'yes';
+}
+
+/**
+ * LAYER 1: SheetsEngine_ — Mesin Pembacaan Data Universal berbasis Sheets API v4 (batchGet)
+ * dengan retry 1x saat rate limit (429)/error transien dan fallback otomatis ke SpreadsheetApp.
+ * Khusus jalur BACA (read path); jalur TULIS (create/update/delete) tetap menggunakan
+ * SpreadsheetApp + LockService.
+ */
+const SheetsEngine_ = (function () {
+  let _lastEngine = 'spreadsheet_app';
+
+  function hasSheetsApi_() {
+    return (
+      typeof Sheets !== 'undefined' &&
+      Sheets !== null &&
+      Sheets.Spreadsheets &&
+      typeof Sheets.Spreadsheets.get === 'function' &&
+      Sheets.Spreadsheets.Values &&
+      typeof Sheets.Spreadsheets.Values.batchGet === 'function'
+    );
+  }
+
+  function escapeSheetName_(name) {
+    return "'" + String(name || '').replace(/'/g, "''") + "'";
+  }
+
+  function sleepMs_(ms) {
+    try {
+      if (typeof Utilities !== 'undefined' && typeof Utilities.sleep === 'function') {
+        Utilities.sleep(ms);
+      }
+    } catch (e) {
+      // Abaikan pada lingkungan tanpa Utilities.sleep
+    }
+  }
+
+  function isTransientError_(err) {
+    const msg = String(err && err.message ? err.message : err || '').toUpperCase();
+    return (
+      msg.indexOf('429') !== -1 ||
+      msg.indexOf('500') !== -1 ||
+      msg.indexOf('502') !== -1 ||
+      msg.indexOf('503') !== -1 ||
+      msg.indexOf('504') !== -1 ||
+      msg.indexOf('RATE') !== -1 ||
+      msg.indexOf('QUOTA') !== -1 ||
+      msg.indexOf('RESOURCE_EXHAUSTED') !== -1 ||
+      msg.indexOf('UNAVAILABLE') !== -1 ||
+      msg.indexOf('INTERNAL') !== -1 ||
+      msg.indexOf('TIMED OUT') !== -1 ||
+      msg.indexOf('TRANSIENT') !== -1
+    );
+  }
+
+  function callWithRetry_(fn) {
+    try {
+      return fn();
+    } catch (firstErr) {
+      if (isTransientError_(firstErr)) {
+        sleepMs_(800);
+        return fn();
+      }
+      throw firstErr;
+    }
+  }
+
+  function resolveFallbackSpreadsheet_(spreadsheetId, ssOptional) {
+    if (ssOptional && typeof ssOptional.getSheets === 'function') {
+      const optId = typeof ssOptional.getId === 'function' ? String(ssOptional.getId() || '').trim() : '';
+      if (!spreadsheetId || !optId || optId === String(spreadsheetId).trim()) {
+        return ssOptional;
+      }
+    }
+    const targetId = String(spreadsheetId || '').trim();
+    const activeSs = getOperationalSpreadsheet();
+    const activeId = activeSs && typeof activeSs.getId === 'function' ? String(activeSs.getId() || '').trim() : '';
+    if (!targetId || (activeId && targetId === activeId)) {
+      return activeSs;
+    }
+    return SpreadsheetApp.openById(targetId);
+  }
+
+  function listSheetTitlesDetailed(spreadsheetId, ssOptional) {
+    const started = Date.now();
+    const targetId = String(spreadsheetId || '').trim();
+    if (targetId && hasSheetsApi_()) {
+      try {
+        const meta = callWithRetry_(function () {
+          return Sheets.Spreadsheets.get(targetId, { fields: 'sheets.properties.title' });
+        });
+        const sheetsArr = meta && Array.isArray(meta.sheets) ? meta.sheets : [];
+        const titles = [];
+        for (let i = 0; i < sheetsArr.length; i++) {
+          const title = sheetsArr[i] && sheetsArr[i].properties ? String(sheetsArr[i].properties.title || '') : '';
+          if (title.trim()) titles.push(title);
+        }
+        _lastEngine = 'sheets_api';
+        return {
+          titles: titles,
+          engine: 'sheets_api',
+          durationMs: Date.now() - started
+        };
+      } catch (apiErr) {
+        Logger.log('[SheetsEngine_.listSheetTitles] Fallback ke SpreadsheetApp: ' + (apiErr && apiErr.message ? apiErr.message : String(apiErr)));
+      }
+    }
+
+    const ss = resolveFallbackSpreadsheet_(targetId, ssOptional);
+    const sheets = ss && typeof ss.getSheets === 'function' ? ss.getSheets() : [];
+    const fallbackTitles = [];
+    for (let i = 0; i < sheets.length; i++) {
+      const nm = typeof sheets[i].getName === 'function' ? String(sheets[i].getName() || '') : '';
+      if (nm.trim()) fallbackTitles.push(nm);
+    }
+    _lastEngine = 'spreadsheet_app';
+    return {
+      titles: fallbackTitles,
+      engine: 'spreadsheet_app',
+      durationMs: Date.now() - started
+    };
+  }
+
+  function listSheetTitles(spreadsheetId, ssOptional) {
+    return listSheetTitlesDetailed(spreadsheetId, ssOptional).titles;
+  }
+
+  function readSingleSheetFallback_(sheet) {
+    if (!sheet) return [];
+    const lastRow = typeof sheet.getLastRow === 'function' ? sheet.getLastRow() : 0;
+    const lastCol = typeof sheet.getLastColumn === 'function' ? sheet.getLastColumn() : 0;
+    if (lastRow < 1 || lastCol < 1) return [];
+    const rng = sheet.getRange(1, 1, lastRow, lastCol);
+    if (typeof rng.getDisplayValues === 'function') {
+      return rng.getDisplayValues();
+    }
+    return rng.getValues();
+  }
+
+  function batchReadTabsDetailed(spreadsheetId, tabNames, ssOptional) {
+    const started = Date.now();
+    const cleanNames = [];
+    const seen = {};
+    const inputList = Array.isArray(tabNames) ? tabNames : [];
+    for (let i = 0; i < inputList.length; i++) {
+      const nm = String(inputList[i] || '');
+      if (nm.trim() && !seen[nm]) {
+        seen[nm] = true;
+        cleanNames.push(nm);
+      }
+    }
+
+    const resultMap = {};
+    for (let i = 0; i < cleanNames.length; i++) {
+      resultMap[cleanNames[i]] = [];
+    }
+    if (cleanNames.length === 0) {
+      return {
+        data: resultMap,
+        engine: hasSheetsApi_() ? 'sheets_api' : 'spreadsheet_app',
+        durationMs: Date.now() - started
+      };
+    }
+
+    const targetId = String(spreadsheetId || '').trim();
+    if (targetId && hasSheetsApi_()) {
+      try {
+        const escapedRanges = cleanNames.map(escapeSheetName_);
+        const res = callWithRetry_(function () {
+          return Sheets.Spreadsheets.Values.batchGet(targetId, {
+            ranges: escapedRanges,
+            valueRenderOption: 'FORMATTED_VALUE'
+          });
+        });
+        const valueRanges = res && Array.isArray(res.valueRanges) ? res.valueRanges : [];
+        for (let i = 0; i < cleanNames.length; i++) {
+          const vr = valueRanges[i];
+          resultMap[cleanNames[i]] = vr && Array.isArray(vr.values) ? vr.values : [];
+        }
+        _lastEngine = 'sheets_api';
+        return {
+          data: resultMap,
+          engine: 'sheets_api',
+          durationMs: Date.now() - started
+        };
+      } catch (apiErr) {
+        Logger.log('[SheetsEngine_.batchReadTabs] Fallback ke SpreadsheetApp: ' + (apiErr && apiErr.message ? apiErr.message : String(apiErr)));
+      }
+    }
+
+    const ss = resolveFallbackSpreadsheet_(targetId, ssOptional);
+    for (let i = 0; i < cleanNames.length; i++) {
+      const nm = cleanNames[i];
+      const sh = ss && typeof ss.getSheetByName === 'function' ? ss.getSheetByName(nm) : null;
+      resultMap[nm] = readSingleSheetFallback_(sh);
+    }
+    _lastEngine = 'spreadsheet_app';
+    return {
+      data: resultMap,
+      engine: 'spreadsheet_app',
+      durationMs: Date.now() - started
+    };
+  }
+
+  function batchReadTabs(spreadsheetId, tabNames, ssOptional) {
+    return batchReadTabsDetailed(spreadsheetId, tabNames, ssOptional).data;
+  }
+
+  function getLastEngine() {
+    return _lastEngine;
+  }
+
+  return {
+    hasSheetsApi: hasSheetsApi_,
+    escapeSheetName: escapeSheetName_,
+    listSheetTitles: listSheetTitles,
+    listSheetTitlesDetailed: listSheetTitlesDetailed,
+    batchReadTabs: batchReadTabs,
+    batchReadTabsDetailed: batchReadTabsDetailed,
+    getLastEngine: getLastEngine
+  };
+})();
+
+/**
+ * LAYER 2: CacheManager_ — Cache Terpusat dengan Auto-Chunking (> 80 KB dipecah per 75 KB)
+ * di atas CacheService.getScriptCache() dengan prefix versi SUBDIT5_CACHE_V2_.
+ *
+ * PENGECUALIAN KEAMANAN: Tidak boleh digunakan untuk DB_Auth_Subdit5 (login, sesi,
+ * Akses Tarif BUBU 24 jam, Log Aktivitas) maupun getNotifications.
+ */
+const CacheManager_ = (function () {
+  const PREFIX = 'SUBDIT5_CACHE_V2_';
+  const SINGLE_LIMIT_CHARS = 80000;
+  const CHUNK_SIZE_CHARS = 75000;
+  const DEFAULT_TTL_SECONDS = 300;
+  const MAX_TTL_SECONDS = 21600;
+  const INDEX_TTL_SECONDS = 21600;
+
+  function getScriptCache_() {
+    if (typeof CacheService === 'undefined' || !CacheService || typeof CacheService.getScriptCache !== 'function') {
+      return null;
+    }
+    return CacheService.getScriptCache();
+  }
+
+  function fullKey_(key) {
+    return PREFIX + String(key || '').trim();
+  }
+
+  function moduleIndexKey_(moduleKey) {
+    return PREFIX + '__MOD_IDX_' + String(moduleKey || '').trim().toLowerCase();
+  }
+
+  function clampTtl_(ttlSeconds, moduleKey) {
+    let val = Number(ttlSeconds);
+    if (!val || isNaN(val)) {
+      const cfg = moduleKey ? getModuleConfig_(moduleKey) : null;
+      val = cfg && cfg.ttlSeconds ? Number(cfg.ttlSeconds) : DEFAULT_TTL_SECONDS;
+    }
+    return Math.max(10, Math.min(MAX_TTL_SECONDS, Math.floor(val)));
+  }
+
+  function registerModuleKey_(cache, moduleKey, key) {
+    if (!cache || !moduleKey || !key) return;
+    try {
+      const idxKey = moduleIndexKey_(moduleKey);
+      const raw = cache.get(idxKey);
+      let list = [];
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+      if (list.indexOf(key) === -1) {
+        list.push(key);
+        if (list.length > 60) list = list.slice(list.length - 60);
+        cache.put(idxKey, JSON.stringify(list), INDEX_TTL_SECONDS);
+      }
+    } catch (e) {
+      // Abaikan kegagalan indeks non-kritis
+    }
+  }
+
+  function getEntry(key) {
+    const cache = getScriptCache_();
+    if (!cache || !key) return null;
+    const fk = fullKey_(key);
+    try {
+      const rawManifest = cache.get(fk);
+      if (!rawManifest) return null;
+      const manifest = JSON.parse(rawManifest);
+      if (!manifest || typeof manifest !== 'object') return null;
+
+      if (!manifest.chunked) {
+        return {
+          data: manifest.data,
+          savedAt: String(manifest.savedAt || ''),
+          engine: String(manifest.engine || ''),
+          chunked: false,
+          parts: 1
+        };
+      }
+
+      const parts = Number(manifest.parts) || 0;
+      if (parts < 1 || parts > 100) return null;
+
+      const partKeys = [];
+      for (let i = 0; i < parts; i++) {
+        partKeys.push(fk + '__p' + i);
+      }
+
+      let fetchedMap = {};
+      if (typeof cache.getAll === 'function') {
+        fetchedMap = cache.getAll(partKeys) || {};
+      } else {
+        for (let i = 0; i < partKeys.length; i++) {
+          const v = cache.get(partKeys[i]);
+          if (v !== null && v !== undefined) fetchedMap[partKeys[i]] = v;
+        }
+      }
+
+      let combined = '';
+      for (let i = 0; i < partKeys.length; i++) {
+        const chunkVal = fetchedMap[partKeys[i]];
+        if (typeof chunkVal !== 'string') {
+          // Ada chunk hilang/kadaluarsa -> anggap cache miss aman
+          return null;
+        }
+        combined += chunkVal;
+      }
+
+      const parsedData = JSON.parse(combined);
+      return {
+        data: parsedData,
+        savedAt: String(manifest.savedAt || ''),
+        engine: String(manifest.engine || ''),
+        chunked: true,
+        parts: parts
+      };
+    } catch (err) {
+      Logger.log('[CacheManager_.get] Cache miss karena gagal parse (' + key + '): ' + err.toString());
+      return null;
+    }
+  }
+
+  function get(key) {
+    const entry = getEntry(key);
+    return entry ? entry.data : null;
+  }
+
+  function set(key, value, ttlSeconds, metaOptions) {
+    const cache = getScriptCache_();
+    if (!cache || !key) return { stored: false, chunked: false, parts: 0 };
+
+    const opts = metaOptions || {};
+    const moduleKey = opts.moduleKey ? String(opts.moduleKey).trim().toLowerCase() : '';
+    const engine = opts.engine ? String(opts.engine) : '';
+    const savedAt = opts.savedAt ? String(opts.savedAt) : formatIsoNow();
+    const ttl = clampTtl_(ttlSeconds, moduleKey);
+    const fk = fullKey_(key);
+
+    try {
+      const serialized = JSON.stringify(value);
+      if (typeof serialized !== 'string') {
+        return { stored: false, chunked: false, parts: 0 };
+      }
+
+      if (serialized.length <= SINGLE_LIMIT_CHARS) {
+        const singleManifest = JSON.stringify({
+          chunked: false,
+          savedAt: savedAt,
+          engine: engine,
+          data: value
+        });
+        if (singleManifest.length <= 95000) {
+          cache.put(fk, singleManifest, ttl);
+          if (moduleKey) registerModuleKey_(cache, moduleKey, key);
+          return { stored: true, chunked: false, parts: 1, savedAt: savedAt };
+        }
+      }
+
+      const batch = {};
+      let partCount = 0;
+      for (let offset = 0; offset < serialized.length; offset += CHUNK_SIZE_CHARS) {
+        batch[fk + '__p' + partCount] = serialized.slice(offset, offset + CHUNK_SIZE_CHARS);
+        partCount++;
+      }
+      batch[fk] = JSON.stringify({
+        chunked: true,
+        parts: partCount,
+        savedAt: savedAt,
+        engine: engine
+      });
+
+      if (typeof cache.putAll === 'function') {
+        cache.putAll(batch, ttl);
+      } else {
+        const keys = Object.keys(batch);
+        for (let i = 0; i < keys.length; i++) {
+          cache.put(keys[i], batch[keys[i]], ttl);
+        }
+      }
+
+      if (moduleKey) registerModuleKey_(cache, moduleKey, key);
+      return { stored: true, chunked: true, parts: partCount, savedAt: savedAt };
+    } catch (err) {
+      Logger.log('[CacheManager_.set] Gagal menyimpan cache (' + key + '): ' + err.toString());
+      return { stored: false, chunked: false, parts: 0 };
+    }
+  }
+
+  function invalidate(key) {
+    const cache = getScriptCache_();
+    if (!cache || !key) return;
+    const fk = fullKey_(key);
+    let maxParts = 16;
+    try {
+      const rawManifest = cache.get(fk);
+      if (rawManifest) {
+        const parsed = JSON.parse(rawManifest);
+        if (parsed && parsed.chunked && Number(parsed.parts) > maxParts) {
+          maxParts = Number(parsed.parts);
+        }
+      }
+    } catch (e) {
+      // Gunakan batas default 16 chunk
+    }
+    const keysToRemove = [fk];
+    for (let i = 0; i < maxParts; i++) {
+      keysToRemove.push(fk + '__p' + i);
+    }
+    try {
+      if (typeof cache.removeAll === 'function') {
+        cache.removeAll(keysToRemove);
+      } else {
+        for (let i = 0; i < keysToRemove.length; i++) {
+          cache.remove(keysToRemove[i]);
+        }
+      }
+    } catch (err) {
+      Logger.log('[CacheManager_.invalidate] Gagal menghapus cache (' + key + '): ' + err.toString());
+    }
+  }
+
+  function invalidateSingleModuleKeys_(cache, moduleKey) {
+    const mod = String(moduleKey || '').trim().toLowerCase();
+    if (!mod) return;
+    const idxKey = moduleIndexKey_(mod);
+    const keysSet = {};
+    try {
+      const raw = cache.get(idxKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (let i = 0; i < parsed.length; i++) {
+            if (parsed[i]) keysSet[String(parsed[i])] = true;
+          }
+        }
+      }
+    } catch (e) {
+      // Lanjut ke daftar default
+    }
+
+    // Tambahkan kunci kanonik sebagai pengaman bila indeks sudah kedaluwarsa
+    const currentYear = getCurrentJakartaYear();
+    const todayWib = getTodayJakartaDateString();
+    if (mod === 'dsp') {
+      keysSet['dsp:bundle'] = true;
+    } else if (mod === 'agenda') {
+      keysSet['agenda:tab:' + AGENDA_DEFAULT_TAB] = true;
+      keysSet['agenda:dashboard:' + todayWib] = true;
+    } else if (mod === 'surat_keluar') {
+      keysSet['surat_keluar:' + currentYear] = true;
+      keysSet['surat_keluar:' + DEFAULT_YEAR] = true;
+    } else if (mod === 'ba_jaster') {
+      keysSet['ba_jaster:ALL'] = true;
+      keysSet['ba_jaster:' + currentYear] = true;
+      keysSet['ba_jaster:' + DEFAULT_YEAR] = true;
+    } else if (mod === 'master_bandara') {
+      keysSet['master_bandara:list'] = true;
+    } else if (mod === 'dashboard_summary') {
+      keysSet['dashboard_summary:auth:' + todayWib] = true;
+      keysSet['dashboard_summary:public:' + todayWib] = true;
+    }
+
+    const keys = Object.keys(keysSet);
+    for (let i = 0; i < keys.length; i++) {
+      invalidate(keys[i]);
+    }
+    try {
+      cache.remove(idxKey);
+    } catch (e) {
+      // Abaikan
+    }
+  }
+
+  function invalidateModule(moduleKey) {
+    const cache = getScriptCache_();
+    if (!cache || !moduleKey) return;
+    const mod = String(moduleKey).trim().toLowerCase();
+    invalidateSingleModuleKeys_(cache, mod);
+    if (mod !== 'dashboard_summary') {
+      invalidateSingleModuleKeys_(cache, 'dashboard_summary');
+    }
+  }
+
+  return {
+    PREFIX: PREFIX,
+    SINGLE_LIMIT_CHARS: SINGLE_LIMIT_CHARS,
+    CHUNK_SIZE_CHARS: CHUNK_SIZE_CHARS,
+    get: get,
+    getEntry: getEntry,
+    set: set,
+    invalidate: invalidate,
+    invalidateModule: invalidateModule
+  };
+})();
+
+
+const DSP_ACCEPTANCE_HEADERS = [
+  'No',
+  'Bandar Udara',
+  'Nomor Lembar Penerimaan',
+  'Nomor Dokumen Standar Pelayanan',
+  'PIC',
+  'Tanggal',
+  'WILKER',
+  'Ket'
+];
+
+const DSP_ADDENDUM_HEADERS = [
+  'No',
+  'Bandar Udara',
+  'Nomor Lembar Penerimaan Addendum',
+  'Nomor Dokumen Standar Pelayanan',
+  'PIC',
+  'Tanggal',
+  'WILKER',
+  'Ket'
+];
+const DSP_TOTAL_COLS = 8; // A:H
+
+const AGENDA_FLAT_HEADERS = [
+  'AgendaID',
+  'No',
+  'Tanggal',
+  'Hari',
+  'JamMulai',
+  'JamSelesai',
+  'Tempat',
+  'Acara',
+  'PesertaNIP',
+  'PesertaNama',
+  'Keterangan',
+  'LinkRapat',
+  'CreatedBy',
+  'CreatedAt',
+  'UpdatedAt'
+];
+const AGENDA_FLAT_TOTAL_COLS = 15; // A:O
+const AGENDA_DEFAULT_TAB = 'Agenda 2027';
+
+const AGENDA_NOTIF_HEADERS = [
+  'NotifID',
+  'Timestamp',
+  'AgendaID',
+  'TargetNIP',
+  'Type',
+  'Title',
+  'Message',
+  'EventDate',
+  'EventTime'
+];
+const AGENDA_NOTIF_TOTAL_COLS = 9; // A:I
+
+const MASTER_USER_HEADERS = [
+  'NIP',
+  'Nama',
+  'Pangkat',
+  'Role',
+  'PasswordHash',
+  'Status',
+  'UpdatedAt'
+];
+const MASTER_USER_TOTAL_COLS = 7; // A:G
+
+const ACTIVITY_LOG_HEADERS = [
+  'LogID',
+  'Timestamp',
+  'NIP',
+  'Nama',
+  'Role',
+  'Modul',
+  'Aksi',
+  'RefDokumen',
+  'RingkasanPerubahan'
+];
+const ACTIVITY_LOG_TOTAL_COLS = 9; // A:I
+
+const BUBU_ACCESS_HEADERS = [
+  'RequestID',
+  'Timestamp',
+  'NIP',
+  'Nama',
+  'SessionTokenHash',
+  'Status',
+  'ProcessedByNIP',
+  'ProcessedByNama',
+  'ProcessedAt',
+  'ExpiresAt'
+];
+const BUBU_ACCESS_TOTAL_COLS = 10; // A:J
+const BUBU_ACCESS_DURATION_MS = 24 * 60 * 60 * 1000; // 24 jam sejak Timestamp permintaan
+
+// 4 NIP Admin Approver eksklusif untuk persetujuan akses tab Tarif BUBU
+const BUBU_APPROVER_NIPS = [
+  '196912241993011001', // CECE TARYA
+  '198608202009122003', // AMY TRIYANA HARMAWANTI
+  '198111062010121003', // TRIS GUMIHARTO
+  '200104132023101004'  // FARHAN RAFIQI (OWNER)
+];
+
+// Aksi Manajemen Pegawai yang WAJIB disembunyikan dari role ADMIN di sisi server (khusus OWNER)
+const ADMIN_HIDDEN_LOG_ACTIONS = [
+  'UBAH_ROLE',
+  'RESET_PASSWORD',
+  'TOGGLE_STATUS',
+  'TAMBAH_USER',
+  'EDIT_USER'
+];
+
+const OWNER_LOCKED_NIP = '200104132023101004';
+const DEFAULT_USER_PASSWORD = ['1', '2', '3', '4', '5', '6'].join('');
+const AUTH_SESSION_TTL_SEC = 21600; // 6 jam
+const AUTH_CACHE_PREFIX = 'AUTH_SESSION_V1_';
+const AUTH_LOGIN_FAIL_PREFIX = 'login_fail_';
+const AUTH_LOGIN_MAX_ATTEMPTS = 5;
+const AUTH_LOGIN_LOCKOUT_SEC = 300; // 5 menit
+
+let __activeScriptLockDepth = 0;
+const __dataSourceSpreadsheetCache = {};
+
+/**
+ * Mengembalikan Spreadsheet operasional kantor untuk data Surat Keluar, BA DOC Jasa Terkait,
+ * Master Bandara, dan modul operasional lainnya.
+ */
+function getOperationalSpreadsheet() {
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
+
+/**
+ * Mengembalikan Spreadsheet pribadi khusus tab Master User, Log Aktivitas, Akses Tarif BUBU,
+ * dan Notifikasi Agenda (database autentikasi & audit terisolasi).
+ * DILARANG fallback ke SpreadsheetApp.getActiveSpreadsheet().
+ */
+function getAuthSpreadsheet() {
+  let propId = '';
+  try {
+    if (typeof PropertiesService !== 'undefined' && typeof PropertiesService.getScriptProperties === 'function') {
+      propId = String(PropertiesService.getScriptProperties().getProperty('AUTH_SPREADSHEET_ID') || '').trim();
+    }
+  } catch (err) {
+    Logger.log('Gagal membaca AUTH_SPREADSHEET_ID dari Script Properties: ' + err.toString());
+  }
+
+  const authId = propId || String(AUTH_SPREADSHEET_ID || '').trim();
+  if (!authId || authId === AUTH_SPREADSHEET_PLACEHOLDER) {
+    throw new Error('AUTH_SPREADSHEET_ID belum dikonfigurasi. Isi ID Spreadsheet pribadi di Script Properties atau Code.gs.');
+  }
+
+  return SpreadsheetApp.openById(authId);
+}
+
+/**
+ * Mengembalikan Google Spreadsheet sumber data eksternal (dsp | agenda) dengan memoization per eksekusi.
+ * Membaca Script Properties terlebih dahulu sebelum fallback konstanta DATA_SOURCE_DEFAULTS.
+ */
+function getSpreadsheetBySource(sourceKey) {
+  const key = String(sourceKey || '').trim().toLowerCase();
+  const cfg = DATA_SOURCE_DEFAULTS[key];
+  if (!cfg) {
+    throw new Error('Sumber data Spreadsheet tidak dikenali: ' + key);
+  }
+
+  let propId = '';
+  try {
+    if (typeof PropertiesService !== 'undefined' && typeof PropertiesService.getScriptProperties === 'function') {
+      propId = String(PropertiesService.getScriptProperties().getProperty(cfg.propKey) || '').trim();
+    }
+  } catch (err) {
+    Logger.log('Gagal membaca Script Property ' + cfg.propKey + ': ' + err.toString());
+  }
+
+  const targetId = propId || String(cfg.fallbackId || '').trim();
+  if (!targetId) {
+    throw new Error('ID Spreadsheet untuk sumber "' + key + '" (' + cfg.propKey + ') belum dikonfigurasi.');
+  }
+
+  const cacheKey = key + ':' + targetId;
+  if (__dataSourceSpreadsheetCache[cacheKey]) {
+    return __dataSourceSpreadsheetCache[cacheKey];
+  }
+
+  try {
+    const ss = SpreadsheetApp.openById(targetId);
+    __dataSourceSpreadsheetCache[cacheKey] = ss;
+    return ss;
+  } catch (err) {
+    throw new Error(
+      'Gagal membuka Spreadsheet sumber "' + key + '" (ID: ' + targetId + '). ' +
+      'Pastikan akun pemilik deployment Apps Script memiliki izin Editor pada file tersebut dan sudah menjalankan otorisasi ulang. Detail: ' +
+      err.toString()
+    );
+  }
+}
+
+const INITIAL_USERS = [
+  { nip: '196912241993011001', nama: 'CECE TARYA', pangkat: 'Pembina Tk.I (IV/b)', role: 'USER', status: 'AKTIF' },
+  { nip: '198203262005021003', nama: 'ANDY BASTIAN', pangkat: 'Pembina (IV/a)', role: 'USER', status: 'AKTIF' },
+  { nip: '198106232002121003', nama: 'HENDRI SAPUTRA', pangkat: 'Pembina (IV/a)', role: 'USER', status: 'AKTIF' },
+  { nip: '198608202009122003', nama: 'AMY TRIYANA HARMAWANTI', pangkat: 'Penata Tk.I (III/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '198111062010121003', nama: 'TRIS GUMIHARTO', pangkat: 'Penata Tk.I (III/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '196909211996032001', nama: 'AMELIA', pangkat: 'Penata Tk.I (III/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '197603261998031002', nama: 'MOHAMMAD ARIFIN', pangkat: 'Penata Tk.I (III/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '197405241998031002', nama: 'DEDI SANTOSO', pangkat: 'Penata Tk.I (III/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '197107051999031001', nama: 'BUDIYONO', pangkat: 'Penata Tk.I (III/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '197401282002122001', nama: 'ROSA DIANITA PERMATA', pangkat: 'Penata Tk.I (III/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '198005272005021001', nama: 'TONY FREDRIK HUTABARAT', pangkat: 'Penata Tk.I (III/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '198803292010121003', nama: 'PRAYOGA NUGRAHA', pangkat: 'Penata Tk.I (III/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '197309051999032002', nama: 'SINTHA ALPANINGRUM', pangkat: 'Penata Tk.I (III/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '197908182008121002', nama: 'SADEWO AGUNG PRABOWO', pangkat: 'Penata (III/c)', role: 'USER', status: 'AKTIF' },
+  { nip: '198507302010022002', nama: 'PUTI LANGGAWANI JAKUB', pangkat: 'Penata Muda Tk.I (III/b)', role: 'USER', status: 'AKTIF' },
+  { nip: '197609022009121003', nama: 'FATHUR RAHMAN DKA.', pangkat: 'Penata Muda Tk.I (III/b)', role: 'USER', status: 'AKTIF' },
+  { nip: '198909122014021001', nama: 'ASPAR MALA AMRI', pangkat: 'Penata (III/c)', role: 'USER', status: 'AKTIF' },
+  { nip: '197702232003122001', nama: 'ROSDIANA SIAGIAN', pangkat: 'Penata Muda Tk.I (III/b)', role: 'USER', status: 'AKTIF' },
+  { nip: '199504022016122001', nama: 'AGNES PRASTIKA VIOANDANI', pangkat: 'Penata Muda (III/a)', role: 'USER', status: 'AKTIF' },
+  { nip: '198910142009122001', nama: 'ATIE YULIANTI', pangkat: 'Penata Muda (III/a)', role: 'USER', status: 'AKTIF' },
+  { nip: '200010082022101002', nama: 'HAFIZH NUR RAFI SARPUTRA', pangkat: 'Penata Muda (III/a)', role: 'USER', status: 'AKTIF' },
+  { nip: '200104132023101004', nama: 'FARHAN RAFIQI', pangkat: 'Penata Muda (III/a)', role: 'OWNER', status: 'AKTIF' },
+  { nip: '199511212018121001', nama: 'NOVRINANDA TRITA GEMINTANG', pangkat: 'Pengatur Tk.I (II/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '199909272022022001', nama: 'AMELIA TIRTA RAHMADANI', pangkat: 'Pengatur Tk.I (II/d)', role: 'USER', status: 'AKTIF' },
+  { nip: '199207312025211019', nama: 'HANIF ABDILLAH', pangkat: '', role: 'USER', status: 'AKTIF' },
+  { nip: '197005152025212005', nama: 'SITI HALIMAH', pangkat: '', role: 'USER', status: 'AKTIF' },
+  { nip: '', nama: 'FAUZIAH ISRAYANI PUTRI', pangkat: '', role: 'USER', status: 'NONAKTIF' }
+];
+
+const SURAT_KELUAR_HEADERS = [
+  'No',
+  'Tanggal',
+  'Nomor Surat',
+  'Perihal',
+  'Dari',
+  'Kepada',
+  'Keterangan / Konseptor',
+  'Link Dokumen ND Kasubdit',
+  'Link Dokumen Surat Direktur',
+  'Link Dokumen Surat Dirjen',
+  'Link Dokumen Acc Hukum'
+];
+
+const BA_JASA_HEADERS = [
+  'No.',
+  'Tanggal',
+  'Nomor Berita Acara',
+  'Nama PT',
+  'Cabang (Bandara)',
+  'Dokumen',
+  'PIC'
+];
 
 const START_ROW_TRANSAKSI = 5; // Header Baris 4, Data mulai Baris 5 (indeks 4)
 const START_ROW_MASTER = 2;    // Header Baris 1, Data mulai Baris 2 (indeks 1)
@@ -104,6 +1065,75 @@ function jsonResponse(obj) {
 }
 
 /**
+ * Validasi parameter tahun (misal '2026', '2027') dengan fallback aman ke '2026'
+ */
+function resolveYearParam(rawYear, fallbackDate) {
+  const yearStr = String(rawYear || '').trim();
+  if (/^\d{4}$/.test(yearStr)) {
+    const num = parseInt(yearStr, 10);
+    if (num >= 2020 && num <= 2100) {
+      return String(num);
+    }
+  }
+  if (fallbackDate) {
+    const d = parseSafeDate(fallbackDate);
+    if (d instanceof Date && !isNaN(d.getTime())) {
+      const y = d.getFullYear();
+      if (y >= 2020 && y <= 2100) {
+        return String(y);
+      }
+    }
+  }
+  return DEFAULT_YEAR;
+}
+
+/**
+ * Menghasilkan nama tab spreadsheet berdasarkan jenis modul dan tahun anggaran
+ */
+function getYearlySheetName(type, year) {
+  const safeYear = resolveYearParam(year);
+  if (type === 'ba') {
+    return `BA DOC Jasa Terkait ${safeYear}`;
+  }
+  return `Surat Keluar ${safeYear}`;
+}
+
+/**
+ * Mengambil atau membuat otomatis tab tahunan baru (Header Baris 4, Data mulai Baris 5)
+ * saat transaksi pertama pada tahun baru (misal 2027) dicatat.
+ */
+function getOrCreateYearlySheet(ss, type, year) {
+  const safeYear = resolveYearParam(year);
+  const sheetName = getYearlySheetName(type, safeYear);
+  let sheet = ss.getSheetByName(sheetName);
+  if (sheet) {
+    return sheet;
+  }
+
+  sheet = ss.insertSheet(sheetName);
+  const isBA = type === 'ba';
+  const headers = isBA ? BA_JASA_HEADERS : SURAT_KELUAR_HEADERS;
+  const totalCols = isBA ? BA_TOTAL_COLS : SURAT_TOTAL_COLS;
+  const titleText = isBA
+    ? `DAFTAR BERITA ACARA DOC JASA TERKAIT TAHUN ${safeYear}`
+    : `DAFTAR SURAT KELUAR SUBDIREKTORAT 5 TAHUN ${safeYear}`;
+
+  const titleRange = sheet.getRange(1, 1, 1, 1);
+  titleRange.setValues([[titleText]]);
+  if (typeof titleRange.setFontWeight === 'function') {
+    titleRange.setFontWeight('bold');
+  }
+
+  const headerRange = sheet.getRange(4, 1, 1, totalCols);
+  headerRange.setValues([headers]);
+  if (typeof headerRange.setFontWeight === 'function') {
+    headerRange.setFontWeight('bold');
+  }
+
+  return sheet;
+}
+
+/**
  * Normalisasi string untuk pembandingan nama bandara yang toleran tanda hubung/spasi
  */
 function normalizeAirportKey(name) {
@@ -136,13 +1166,331 @@ function cleanNamaBandara(nama) {
 }
 
 /**
- * Parsing angka koordinat WGS84 yang aman (mengembalikan '' jika kosong/invalid)
+ * Parsing angka koordinat WGS84 yang aman terhadap format koma desimal Indonesia (misal "5,52352" atau "-6,12556").
+ * Mengembalikan angka finite (Number) atau null jika kosong/tidak valid.
+ */
+function parseCoordinate(val) {
+  if (val === null || val === undefined) return null;
+  if (typeof val === 'number') {
+    return isFinite(val) ? val : null;
+  }
+  const str = String(val).trim();
+  if (!str) return null;
+  const cleaned = str.replace(/[−–—]/g, '-').replace(/\s+/g, '').replace(',', '.');
+  if (!/^[+-]?\d+(\.\d+)?$/.test(cleaned)) return null;
+  const num = parseFloat(cleaned);
+  return isNaN(num) || !isFinite(num) ? null : num;
+}
+
+/**
+ * Parsing angka koordinat WGS84 kompatibel mundur (mengembalikan '' jika kosong/invalid)
  */
 function parseCoordValue(val) {
-  if (val === null || val === undefined || String(val).trim() === '') return '';
-  const cleaned = String(val).trim().replace(',', '.');
-  const num = Number(cleaned);
-  return isNaN(num) || !isFinite(num) ? '' : num;
+  const num = parseCoordinate(val);
+  return num === null ? '' : num;
+}
+
+/**
+ * Daftar resmi urutan geografis 38 provinsi Indonesia dari barat ke timur (Aceh -> Papua Selatan).
+ */
+const INDONESIA_PROVINCE_ORDER = [
+  'Aceh',
+  'Sumatera Utara',
+  'Sumatera Barat',
+  'Riau',
+  'Kepulauan Riau',
+  'Jambi',
+  'Bengkulu',
+  'Sumatera Selatan',
+  'Kepulauan Bangka Belitung',
+  'Lampung',
+  'Banten',
+  'DKI Jakarta',
+  'Jawa Barat',
+  'Jawa Tengah',
+  'DI Yogyakarta',
+  'Jawa Timur',
+  'Bali',
+  'Nusa Tenggara Barat',
+  'Nusa Tenggara Timur',
+  'Kalimantan Barat',
+  'Kalimantan Tengah',
+  'Kalimantan Selatan',
+  'Kalimantan Timur',
+  'Kalimantan Utara',
+  'Sulawesi Utara',
+  'Gorontalo',
+  'Sulawesi Tengah',
+  'Sulawesi Barat',
+  'Sulawesi Selatan',
+  'Sulawesi Tenggara',
+  'Maluku Utara',
+  'Maluku',
+  'Papua Barat Daya',
+  'Papua Barat',
+  'Papua Tengah',
+  'Papua',
+  'Papua Pegunungan',
+  'Papua Selatan'
+];
+
+const INDONESIA_PROVINCE_ALIASES = {
+  'aceh': 'Aceh',
+  'nad': 'Aceh',
+  'nanggroe aceh darussalam': 'Aceh',
+  'di aceh': 'Aceh',
+  'daerah istimewa aceh': 'Aceh',
+  'sumatera utara': 'Sumatera Utara',
+  'sumatra utara': 'Sumatera Utara',
+  'sumut': 'Sumatera Utara',
+  'sumatera barat': 'Sumatera Barat',
+  'sumatra barat': 'Sumatera Barat',
+  'sumbar': 'Sumatera Barat',
+  'riau': 'Riau',
+  'kepulauan riau': 'Kepulauan Riau',
+  'kep riau': 'Kepulauan Riau',
+  'kepri': 'Kepulauan Riau',
+  'jambi': 'Jambi',
+  'bengkulu': 'Bengkulu',
+  'sumatera selatan': 'Sumatera Selatan',
+  'sumatra selatan': 'Sumatera Selatan',
+  'sumsel': 'Sumatera Selatan',
+  'kepulauan bangka belitung': 'Kepulauan Bangka Belitung',
+  'kep bangka belitung': 'Kepulauan Bangka Belitung',
+  'bangka belitung': 'Kepulauan Bangka Belitung',
+  'babel': 'Kepulauan Bangka Belitung',
+  'lampung': 'Lampung',
+  'banten': 'Banten',
+  'dki jakarta': 'DKI Jakarta',
+  'd k i jakarta': 'DKI Jakarta',
+  'jakarta': 'DKI Jakarta',
+  'dkj': 'DKI Jakarta',
+  'daerah khusus ibukota jakarta': 'DKI Jakarta',
+  'jawa barat': 'Jawa Barat',
+  'jabar': 'Jawa Barat',
+  'jawa tengah': 'Jawa Tengah',
+  'jateng': 'Jawa Tengah',
+  'di yogyakarta': 'DI Yogyakarta',
+  'd i yogyakarta': 'DI Yogyakarta',
+  'diy': 'DI Yogyakarta',
+  'yogyakarta': 'DI Yogyakarta',
+  'jogjakarta': 'DI Yogyakarta',
+  'jogja': 'DI Yogyakarta',
+  'daerah istimewa yogyakarta': 'DI Yogyakarta',
+  'jawa timur': 'Jawa Timur',
+  'jatim': 'Jawa Timur',
+  'bali': 'Bali',
+  'nusa tenggara barat': 'Nusa Tenggara Barat',
+  'ntb': 'Nusa Tenggara Barat',
+  'nusa tenggara timur': 'Nusa Tenggara Timur',
+  'ntt': 'Nusa Tenggara Timur',
+  'kalimantan barat': 'Kalimantan Barat',
+  'kalbar': 'Kalimantan Barat',
+  'kalimantan tengah': 'Kalimantan Tengah',
+  'kalteng': 'Kalimantan Tengah',
+  'kalimantan selatan': 'Kalimantan Selatan',
+  'kalsel': 'Kalimantan Selatan',
+  'kalimantan timur': 'Kalimantan Timur',
+  'kaltim': 'Kalimantan Timur',
+  'kalimantan utara': 'Kalimantan Utara',
+  'kaltara': 'Kalimantan Utara',
+  'kalut': 'Kalimantan Utara',
+  'sulawesi utara': 'Sulawesi Utara',
+  'sulut': 'Sulawesi Utara',
+  'gorontalo': 'Gorontalo',
+  'sulawesi tengah': 'Sulawesi Tengah',
+  'sulteng': 'Sulawesi Tengah',
+  'sulawesi barat': 'Sulawesi Barat',
+  'sulbar': 'Sulawesi Barat',
+  'sulawesi selatan': 'Sulawesi Selatan',
+  'sulsel': 'Sulawesi Selatan',
+  'sulawesi tenggara': 'Sulawesi Tenggara',
+  'sultra': 'Sulawesi Tenggara',
+  'maluku': 'Maluku',
+  'maluku utara': 'Maluku Utara',
+  'malut': 'Maluku Utara',
+  'papua barat': 'Papua Barat',
+  'pabar': 'Papua Barat',
+  'papbar': 'Papua Barat',
+  'papua barat daya': 'Papua Barat Daya',
+  'pbd': 'Papua Barat Daya',
+  'papua': 'Papua',
+  'papua tengah': 'Papua Tengah',
+  'papua pegunungan': 'Papua Pegunungan',
+  'papua selatan': 'Papua Selatan'
+};
+
+function normalizeIndonesianProvince(raw) {
+  const original = String(raw || '').trim();
+  if (!original) return '';
+  const key = original
+    .toLowerCase()
+    .replace(/\./g, ' ')
+    .replace(/^provinsi\s+|^prov\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (INDONESIA_PROVINCE_ALIASES[key]) {
+    return INDONESIA_PROVINCE_ALIASES[key];
+  }
+  return original;
+}
+
+function getProvinceGeoOrder(raw) {
+  const norm = normalizeIndonesianProvince(raw);
+  if (!norm) return 999;
+  const idx = INDONESIA_PROVINCE_ORDER.indexOf(norm);
+  return idx >= 0 ? idx + 1 : 999;
+}
+
+function sortAirportsByProvinceAcehToPapua(list) {
+  return (Array.isArray(list) ? list.slice() : []).sort(function (a, b) {
+    const orderA = getProvinceGeoOrder(a.provinsi);
+    const orderB = getProvinceGeoOrder(b.provinsi);
+    if (orderA !== orderB) return orderA - orderB;
+    if (orderA === 999) {
+      const pCmp = String(a.provinsi || '').localeCompare(String(b.provinsi || ''), 'id');
+      if (pCmp !== 0) return pCmp;
+    }
+    return String(a.namaBandara || a.nama || '').localeCompare(String(b.namaBandara || b.nama || ''), 'id');
+  });
+}
+
+function parseMasterBandaraFromValues_(allValues) {
+  const list = [];
+  const seenKey = {};
+  if (!Array.isArray(allValues) || allValues.length < START_ROW_MASTER) {
+    return list;
+  }
+  const headerVals = Array.isArray(allValues[0]) ? allValues[0] : [];
+  let lastCol = headerVals.length;
+  for (let r = 1; r < allValues.length; r++) {
+    if (Array.isArray(allValues[r]) && allValues[r].length > lastCol) {
+      lastCol = allValues[r].length;
+    }
+  }
+  lastCol = Math.max(2, Math.min(10, lastCol));
+
+  let idxKode = 0;
+  let idxNama = 1;
+  let idxLat = lastCol >= 3 ? 2 : -1;
+  let idxLng = lastCol >= 4 ? 3 : -1;
+  let idxProv = lastCol >= 5 ? 4 : -1;
+  let idxPengelola = lastCol >= 6 ? 5 : -1;
+
+  for (let c = 0; c < headerVals.length; c++) {
+    const h = String(headerVals[c] || '').trim().toLowerCase();
+    if (!h) continue;
+    if (h.indexOf('kode') !== -1 || h.indexOf('iata') !== -1) idxKode = c;
+    else if (h.indexOf('nama') !== -1 || h.indexOf('bandar') !== -1) idxNama = c;
+    else if (h.indexOf('lat') !== -1 || h.indexOf('lintang') !== -1) idxLat = c;
+    else if (h.indexOf('lng') !== -1 || h.indexOf('lon') !== -1 || h.indexOf('bujur') !== -1) idxLng = c;
+    else if (h.indexOf('provinsi') !== -1 || h.indexOf('wilayah') !== -1) idxProv = c;
+    else if (h.indexOf('pengelola') !== -1 || h.indexOf('penyelenggara') !== -1) idxPengelola = c;
+  }
+
+  for (let i = START_ROW_MASTER - 1; i < allValues.length; i++) {
+    const row = Array.isArray(allValues[i]) ? allValues[i] : [];
+    const kodeIata = idxKode >= 0 ? String(row[idxKode] || '').trim().toUpperCase() : '';
+    const rawNama = idxNama >= 0 ? String(row[idxNama] || '').trim() : '';
+    if (!kodeIata && !rawNama) continue;
+    if (/^(total|jumlah)\b/i.test(rawNama) || /^(total|jumlah)\b/i.test(kodeIata)) continue;
+
+    const ref = lookupMasterCoords(kodeIata, rawNama);
+    const parsedLat = idxLat >= 0 ? parseCoordinate(row[idxLat]) : null;
+    const parsedLng = idxLng >= 0 ? parseCoordinate(row[idxLng]) : null;
+    const latitude = parsedLat !== null ? parsedLat : (ref ? ref.lat : null);
+    const longitude = parsedLng !== null ? parsedLng : (ref ? ref.lng : null);
+    const rawProv = idxProv >= 0 ? String(row[idxProv] || '').trim() : '';
+    const provinsi = rawProv || (ref ? ref.provinsi : '');
+    const pengelola = idxPengelola >= 0 ? String(row[idxPengelola] || '').trim() : '';
+    const namaBandara = rawNama ? cleanNamaBandara(rawNama) : (ref ? ref.nama : ('Bandar Udara ' + kodeIata));
+
+    const dedup = (kodeIata || '') + '|' + normalizeAirportName(namaBandara);
+    if (seenKey[dedup]) continue;
+    seenKey[dedup] = true;
+
+    list.push({
+      kodeIata: kodeIata,
+      namaBandara: namaBandara,
+      latitude: latitude,
+      longitude: longitude,
+      provinsi: provinsi,
+      pengelola: pengelola,
+      // Alias kompatibilitas mundur
+      kode: kodeIata,
+      nama: namaBandara,
+      lat: latitude,
+      lng: longitude
+    });
+  }
+  return list;
+}
+
+function getMasterBandaraListWithMeta_(ssOptional, forceRefresh) {
+  const cacheKey = 'master_bandara:list';
+  const bypassCache = Boolean(forceRefresh);
+
+  if (!bypassCache) {
+    const cached = CacheManager_.getEntry(cacheKey);
+    if (cached && Array.isArray(cached.data)) {
+      return {
+        data: cached.data,
+        cacheInfo: {
+          hit: true,
+          engine: cached.engine || 'spreadsheet_app',
+          syncedAt: cached.savedAt || formatIsoNow()
+        }
+      };
+    }
+  }
+
+  let list = [];
+  let engineUsed = 'spreadsheet_app';
+  const syncedAt = formatIsoNow();
+  try {
+    const ss = ssOptional || getOperationalSpreadsheet();
+    const ssId = resolveSpreadsheetIdForModule_('master_bandara', ss);
+    const batchRes = SheetsEngine_.batchReadTabsDetailed(ssId, [SHEET_MASTER_BANDARA], ss);
+    engineUsed = batchRes.engine;
+    let rawValues = batchRes.data[SHEET_MASTER_BANDARA] || [];
+
+    if (!rawValues || rawValues.length < START_ROW_MASTER) {
+      const sheet = ss ? getOrCreateMasterBandaraSheet(ss) : null;
+      if (sheet && sheet.getLastRow() >= START_ROW_MASTER) {
+        const lastRow = sheet.getLastRow();
+        const lastCol = Math.max(2, Math.min(10, sheet.getLastColumn()));
+        rawValues = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+      }
+    }
+
+    list = parseMasterBandaraFromValues_(rawValues);
+    const modCfg = getModuleConfig_('master_bandara');
+    CacheManager_.set(cacheKey, list, modCfg ? modCfg.ttlSeconds : 600, {
+      moduleKey: 'master_bandara',
+      engine: engineUsed,
+      savedAt: syncedAt
+    });
+  } catch (err) {
+    Logger.log('Peringatan getMasterBandaraList: ' + err.toString());
+  }
+
+  return {
+    data: list,
+    cacheInfo: {
+      hit: false,
+      engine: engineUsed,
+      syncedAt: syncedAt
+    }
+  };
+}
+
+/**
+ * Membaca tab "Master Bandara" pada Spreadsheet Utama secara terpusat
+ * (Kode IATA | Nama Bandara | Latitude | Longitude | Provinsi / Wilayah | Pengelola).
+ */
+function getMasterBandaraList(ssOptional, options) {
+  const forceRefresh = options && typeof options === 'object' ? isForceRefreshFlag_(options) : false;
+  return getMasterBandaraListWithMeta_(ssOptional, forceRefresh).data;
 }
 
 /**
@@ -736,7 +2084,7 @@ function saveNewMasterBandara(ss, kodeBandara, namaBandara, latInput, lngInput, 
  * TANPA menghapus baris bandara eksisting yang sudah tercatat.
  */
 function upgradeMasterBandaraWithCoords() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getOperationalSpreadsheet();
   const sheet = getOrCreateMasterBandaraSheet(ss);
 
   const headers = ['Kode IATA', 'Nama Bandara', 'Latitude', 'Longitude', 'Provinsi / Wilayah'];
@@ -786,144 +2134,5454 @@ function upgradeMasterBandaraWithCoords() {
 }
 
 /**
- * Endpoint GET: Mengambil data Surat Keluar 2026, BA DOC Jasa Terkait 2026, dan Master Bandara
+ * ==================== AUTENTIKASI, HASHING SHA-256 (SALT UNIK PER USER) & RBAC ====================
+ */
+
+let __runtimeLegacySaltFallback = null;
+
+function getLegacyAuthPasswordSalt() {
+  try {
+    if (typeof PropertiesService !== 'undefined' && typeof PropertiesService.getScriptProperties === 'function') {
+      const props = PropertiesService.getScriptProperties();
+      const salt = props.getProperty('SUBDIT5_AUTH_PASSWORD_SALT');
+      if (salt) return salt;
+    }
+  } catch (err) {
+    Logger.log('Info ScriptProperties legacy salt fallback: ' + err.toString());
+  }
+  return __runtimeLegacySaltFallback || '';
+}
+
+function getAuthPepper() {
+  try {
+    if (typeof PropertiesService !== 'undefined' && typeof PropertiesService.getScriptProperties === 'function') {
+      return String(PropertiesService.getScriptProperties().getProperty('AUTH_PEPPER') || '');
+    }
+  } catch (err) {
+    Logger.log('Info ScriptProperties AUTH_PEPPER: ' + err.toString());
+  }
+  return '';
+}
+
+function normalizeNipString(raw) {
+  return String(raw === null || raw === undefined ? '' : raw)
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+function sha256Hex(rawInput) {
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(rawInput || '')
+  );
+  return digest
+    .map(function (byte) {
+      const v = byte < 0 ? byte + 256 : byte;
+      return ('0' + v.toString(16)).slice(-2);
+    })
+    .join('');
+}
+
+/**
+ * Menghasilkan hash password format "salt$hash" dengan salt acak unik per user
+ * ditambah pepper opsional dari Script Properties ("AUTH_PEPPER").
+ */
+function computePasswordHash(plainPassword) {
+  const salt = Utilities.getUuid().replace(/-/g, '');
+  const pepper = getAuthPepper();
+  const hash = sha256Hex(salt + ':' + pepper + ':' + String(plainPassword || ''));
+  return salt + '$' + hash;
+}
+
+/**
+ * Verifikasi password terhadap hash tersimpan:
+ * - Format baru: "salt$hash" (salt unik per akun + optional AUTH_PEPPER)
+ * - Fallback legacy: 64-char SHA-256 dengan SUBDIT5_AUTH_PASSWORD_SALT lama
+ */
+function verifyPasswordHash(plainPassword, storedHash) {
+  const stored = String(storedHash || '').trim();
+  if (!stored) return false;
+
+  const sepIdx = stored.indexOf('$');
+  if (sepIdx > 0 && sepIdx < stored.length - 1) {
+    const salt = stored.slice(0, sepIdx);
+    const expectedHash = stored.slice(sepIdx + 1);
+    const pepper = getAuthPepper();
+    const computedHash = sha256Hex(salt + ':' + pepper + ':' + String(plainPassword || ''));
+    return timingSafeEqualString(expectedHash, computedHash);
+  }
+
+  // Fallback kompatibilitas baris lama yang belum memakai format salt$hash
+  const legacySalt = getLegacyAuthPasswordSalt();
+  if (!legacySalt) return false;
+  const legacyComputed = sha256Hex(legacySalt + String(plainPassword || ''));
+  return timingSafeEqualString(stored, legacyComputed);
+}
+
+function timingSafeEqualString(a, b) {
+  const s1 = String(a || '');
+  const s2 = String(b || '');
+  if (s1.length !== s2.length || s1.length === 0) return false;
+  let diff = 0;
+  for (let i = 0; i < s1.length; i++) {
+    diff |= s1.charCodeAt(i) ^ s2.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function formatIsoNow() {
+  return new Date().toISOString();
+}
+
+function getLoginFailCacheKey(nip) {
+  return AUTH_LOGIN_FAIL_PREFIX + normalizeNipString(nip);
+}
+
+function getLoginFailCount(nip) {
+  const key = getLoginFailCacheKey(nip);
+  if (key === AUTH_LOGIN_FAIL_PREFIX) return 0;
+  try {
+    if (typeof CacheService !== 'undefined' && typeof CacheService.getScriptCache === 'function') {
+      const raw = CacheService.getScriptCache().get(key);
+      const count = parseInt(String(raw || '0'), 10);
+      return isNaN(count) || count < 0 ? 0 : count;
+    }
+  } catch (err) {
+    Logger.log('Gagal membaca rate limit login: ' + err.toString());
+  }
+  return 0;
+}
+
+function incrementLoginFailCount(nip) {
+  const key = getLoginFailCacheKey(nip);
+  if (key === AUTH_LOGIN_FAIL_PREFIX) return 0;
+  const nextCount = getLoginFailCount(nip) + 1;
+  try {
+    if (typeof CacheService !== 'undefined' && typeof CacheService.getScriptCache === 'function') {
+      CacheService.getScriptCache().put(key, String(nextCount), AUTH_LOGIN_LOCKOUT_SEC);
+    }
+  } catch (err) {
+    Logger.log('Gagal menyimpan rate limit login: ' + err.toString());
+  }
+  return nextCount;
+}
+
+function clearLoginFailCount(nip) {
+  const key = getLoginFailCacheKey(nip);
+  if (key === AUTH_LOGIN_FAIL_PREFIX) return;
+  try {
+    if (typeof CacheService !== 'undefined' && typeof CacheService.getScriptCache === 'function') {
+      const cache = CacheService.getScriptCache();
+      if (typeof cache.remove === 'function') {
+        cache.remove(key);
+      } else if (typeof cache.removeAll === 'function') {
+        cache.removeAll([key]);
+      }
+    }
+  } catch (err) {
+    Logger.log('Gagal menghapus rate limit login: ' + err.toString());
+  }
+}
+
+/**
+ * Memastikan tab Master User ada di Spreadsheet Auth Pribadi (getAuthSpreadsheet()).
+ * Tidak pernah menggunakan Spreadsheet operasional kantor.
+ */
+function ensureMasterUserSheet(authSsArg) {
+  const authSs = authSsArg || getAuthSpreadsheet();
+  let sheet = authSs.getSheetByName(SHEET_MASTER_USER);
+  if (!sheet) {
+    sheet = authSs.insertSheet(SHEET_MASTER_USER);
+    const headerRange = sheet.getRange(1, 1, 1, MASTER_USER_TOTAL_COLS);
+    headerRange.setValues([MASTER_USER_HEADERS]);
+    if (typeof headerRange.setFontWeight === 'function') {
+      headerRange.setFontWeight('bold');
+    }
+
+    const nowIso = formatIsoNow();
+    const seedRows = INITIAL_USERS.map(function (u) {
+      const nipStr = normalizeNipString(u.nip);
+      const roleStr = nipStr === OWNER_LOCKED_NIP ? 'OWNER' : String(u.role || 'USER').toUpperCase();
+      const statusStr = nipStr === OWNER_LOCKED_NIP
+        ? 'AKTIF'
+        : (nipStr ? String(u.status || 'AKTIF').toUpperCase() : 'NONAKTIF');
+      // Salt unik per akun sehingga dua akun dengan password awal sama menghasilkan hash berbeda
+      const uniqueUserHash = computePasswordHash(DEFAULT_USER_PASSWORD);
+      return [
+        nipStr,
+        String(u.nama || '').trim(),
+        String(u.pangkat || '').trim(),
+        roleStr,
+        uniqueUserHash,
+        statusStr,
+        nowIso
+      ];
+    });
+
+    if (seedRows.length > 0) {
+      const nipColRange = sheet.getRange(START_ROW_MASTER, 1, seedRows.length, 1);
+      if (typeof nipColRange.setNumberFormat === 'function') {
+        nipColRange.setNumberFormat('@');
+      }
+      sheet.getRange(START_ROW_MASTER, 1, seedRows.length, MASTER_USER_TOTAL_COLS).setValues(seedRows);
+    }
+  }
+  return sheet;
+}
+
+function readAllMasterUsers(authSsArg) {
+  const authSs = authSsArg || getAuthSpreadsheet();
+  const sheet = ensureMasterUserSheet(authSs);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < START_ROW_MASTER) {
+    return { sheet: sheet, users: [] };
+  }
+  const numRows = lastRow - START_ROW_MASTER + 1;
+  const values = sheet.getRange(START_ROW_MASTER, 1, numRows, MASTER_USER_TOTAL_COLS).getValues();
+  const users = [];
+  for (let i = 0; i < values.length; i++) {
+    const r = values[i];
+    const nip = normalizeNipString(r[0]);
+    const nama = String(r[1] || '').trim();
+    if (!nip && !nama) continue;
+    const isLockedOwner = nip === OWNER_LOCKED_NIP;
+    const rawRole = String(r[3] || 'USER').trim().toUpperCase();
+    const role = isLockedOwner ? 'OWNER' : (rawRole === 'ADMIN' ? 'ADMIN' : 'USER');
+    const rawStatus = String(r[5] || 'NONAKTIF').trim().toUpperCase();
+    const status = isLockedOwner ? 'AKTIF' : (rawStatus === 'AKTIF' && nip ? 'AKTIF' : 'NONAKTIF');
+    users.push({
+      rowNumber: START_ROW_MASTER + i,
+      nip: nip,
+      nama: nama,
+      pangkat: String(r[2] || '').trim(),
+      role: role,
+      passwordHash: String(r[4] || '').trim(),
+      status: status,
+      updatedAt: r[6] instanceof Date ? r[6].toISOString() : String(r[6] || '').trim()
+    });
+  }
+  return { sheet: sheet, users: users };
+}
+
+function sanitizePublicUser(u) {
+  return {
+    rowNumber: u.rowNumber,
+    nip: u.nip,
+    nama: u.nama,
+    pangkat: u.pangkat,
+    role: u.role,
+    status: u.status,
+    updatedAt: u.updatedAt || ''
+  };
+}
+
+function getAuthSessionFromCache(token) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) return null;
+  try {
+    if (typeof CacheService !== 'undefined' && typeof CacheService.getScriptCache === 'function') {
+      const raw = CacheService.getScriptCache().get(AUTH_CACHE_PREFIX + cleanToken);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    }
+  } catch (err) {
+    Logger.log('Gagal membaca sesi auth dari cache: ' + err.toString());
+  }
+  return null;
+}
+
+function saveAuthSessionToCache(token, userObj) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) return;
+  try {
+    if (typeof CacheService !== 'undefined' && typeof CacheService.getScriptCache === 'function') {
+      CacheService.getScriptCache().put(
+        AUTH_CACHE_PREFIX + cleanToken,
+        JSON.stringify({
+          nip: userObj.nip,
+          nama: userObj.nama,
+          pangkat: userObj.pangkat,
+          role: userObj.role
+        }),
+        AUTH_SESSION_TTL_SEC
+      );
+    }
+  } catch (err) {
+    Logger.log('Gagal menyimpan sesi auth ke cache: ' + err.toString());
+  }
+}
+
+function deleteAuthSessionFromCache(token) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) return;
+  try {
+    if (typeof CacheService !== 'undefined' && typeof CacheService.getScriptCache === 'function') {
+      const cache = CacheService.getScriptCache();
+      if (typeof cache.remove === 'function') {
+        cache.remove(AUTH_CACHE_PREFIX + cleanToken);
+      } else if (typeof cache.removeAll === 'function') {
+        cache.removeAll([AUTH_CACHE_PREFIX + cleanToken]);
+      }
+    }
+  } catch (err) {
+    Logger.log('Gagal menghapus sesi auth dari cache: ' + err.toString());
+  }
+}
+
+/**
+ * Memverifikasi token sesi dan menyegarkan peran + status terbaru langsung dari
+ * tab Master User pada Spreadsheet Auth Pribadi (getAuthSpreadsheet()).
+ */
+function resolveActiveSessionUser(token) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) return null;
+
+  const cached = getAuthSessionFromCache(cleanToken);
+  if (!cached || !cached.nip) return null;
+
+  const targetNip = normalizeNipString(cached.nip);
+  const { users } = readAllMasterUsers(getAuthSpreadsheet());
+  const freshUser = users.find(function (u) {
+    return u.nip === targetNip;
+  });
+
+  if (!freshUser || freshUser.status !== 'AKTIF') {
+    deleteAuthSessionFromCache(cleanToken);
+    return null;
+  }
+
+  saveAuthSessionToCache(cleanToken, freshUser);
+  return freshUser;
+}
+
+function requireAuthorizedRole(token, allowedRoles) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return {
+      ok: false,
+      response: jsonResponse({
+        status: 'error',
+        code: 401,
+        message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+      })
+    };
+  }
+  if (allowedRoles && allowedRoles.indexOf(user.role) === -1) {
+    const isOwnerOnly = allowedRoles.length === 1 && allowedRoles[0] === 'OWNER';
+    return {
+      ok: false,
+      response: jsonResponse({
+        status: 'error',
+        code: 403,
+        message: isOwnerOnly
+          ? 'Akses ditolak. Fitur ini hanya tersedia untuk akun OWNER.'
+          : 'Akses ditolak. Akun Anda hanya memiliki hak lihat.'
+      })
+    };
+  }
+  return { ok: true, user: user };
+}
+
+function handleVerifySessionRequest(token) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return jsonResponse({
+      status: 'unauthorized',
+      code: 401,
+      message: 'Sesi tidak valid atau telah berakhir.'
+    });
+  }
+  return jsonResponse({
+    status: 'success',
+    user: {
+      nip: user.nip,
+      nama: user.nama,
+      pangkat: user.pangkat,
+      role: user.role,
+      status: user.status
+    }
+  });
+}
+
+function handleGetUsersRequest(token) {
+  const auth = requireAuthorizedRole(token, ['OWNER']);
+  if (!auth.ok) return auth.response;
+
+  const { users } = readAllMasterUsers(getAuthSpreadsheet());
+  const publicUsers = users.map(sanitizePublicUser);
+  return jsonResponse({
+    status: 'success',
+    users: publicUsers,
+    data: publicUsers
+  });
+}
+
+/**
+ * ==================== LOCK HELPER, LOG AKTIVITAS, AKSES TARIF BUBU, DSP GRANULAR & NOTIFIKASI ====================
+ */
+
+function withScriptLock(fn, waitMs) {
+  if (__activeScriptLockDepth > 0) {
+    return fn();
+  }
+  const lock = LockService.getScriptLock();
+  const acquired = lock.tryLock(waitMs || 15000);
+  if (!acquired) {
+    throw new Error('Server sedang sibuk memproses antrean penyimpanan lain. Silakan coba beberapa detik lagi.');
+  }
+  __activeScriptLockDepth++;
+  try {
+    return fn();
+  } finally {
+    __activeScriptLockDepth = Math.max(0, __activeScriptLockDepth - 1);
+    lock.releaseLock();
+  }
+}
+
+function formatJakartaTimestamp(dateObj) {
+  const isValidDate = dateObj && Object.prototype.toString.call(dateObj) === '[object Date]' && !isNaN(dateObj.getTime());
+  const d = isValidDate ? dateObj : new Date();
+  try {
+    if (typeof Utilities !== 'undefined' && typeof Utilities.formatDate === 'function') {
+      return Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    }
+  } catch (err) {
+    // Fallback pure JS UTC+7
+  }
+  const jkt = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+  const pad = function (n) { return String(n).padStart(2, '0'); };
+  return (
+    jkt.getUTCFullYear() + '-' +
+    pad(jkt.getUTCMonth() + 1) + '-' +
+    pad(jkt.getUTCDate()) + ' ' +
+    pad(jkt.getUTCHours()) + ':' +
+    pad(jkt.getUTCMinutes()) + ':' +
+    pad(jkt.getUTCSeconds())
+  );
+}
+
+function parseJakartaTimestampMs(tsStr) {
+  const clean = String(tsStr || '').trim();
+  if (!clean) return 0;
+  const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+  if (match) {
+    return Date.UTC(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]),
+      Number(match[4]) - 7,
+      Number(match[5]),
+      Number(match[6])
+    );
+  }
+  const parsed = Date.parse(clean);
+  return isNaN(parsed) ? 0 : parsed;
+}
+
+function generateCompactId(prefix, dateObj) {
+  const ts = formatJakartaTimestamp(dateObj);
+  const compactTs = ts.replace(/[-:]/g, '').replace(' ', '-');
+  const randSuffix = Utilities.getUuid().replace(/-/g, '').slice(0, 4).toUpperCase();
+  return prefix + '-' + compactTs + '-' + randSuffix;
+}
+
+function isBubuApproverNip(nip) {
+  const clean = normalizeNipString(nip);
+  return Boolean(clean && BUBU_APPROVER_NIPS.indexOf(clean) !== -1);
+}
+
+/**
+ * Helper granular izin mutasi modul:
+ * - Modul 'DSP' terbuka penuh (CREATE, UPDATE, UPLOAD, DELETE) untuk seluruh akun AKTIF (USER, ADMIN, OWNER).
+ * - Modul operasional lain tetap terbatas pada OWNER & ADMIN.
+ */
+function canMutateModule(user, moduleKey, actionType) {
+  if (!user || user.status !== 'AKTIF') return false;
+  const mod = String(moduleKey || '').trim().toUpperCase();
+  const act = String(actionType || '').trim().toUpperCase();
+  if (mod === 'DSP' || mod.indexOf('DSP-') === 0 || mod.indexOf('DSP_') === 0) {
+    return ['CREATE', 'UPDATE', 'UPLOAD', 'DELETE'].indexOf(act) !== -1;
+  }
+  return user.role === 'OWNER' || user.role === 'ADMIN';
+}
+
+function requireModuleMutation(token, moduleKey, actionType) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return {
+      ok: false,
+      response: jsonResponse({
+        status: 'error',
+        code: 401,
+        message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+      })
+    };
+  }
+  if (!canMutateModule(user, moduleKey, actionType)) {
+    return {
+      ok: false,
+      response: jsonResponse({
+        status: 'error',
+        code: 403,
+        message: 'Akses ditolak. Akun Anda hanya memiliki hak lihat pada modul ini.'
+      })
+    };
+  }
+  return { ok: true, user: user };
+}
+
+/**
+ * Memastikan tab Log Aktivitas tersedia di Spreadsheet Auth Pribadi (getAuthSpreadsheet()).
+ */
+function ensureActivityLogSheet(authSsArg) {
+  const authSs = authSsArg || getAuthSpreadsheet();
+  let sheet = authSs.getSheetByName(SHEET_ACTIVITY_LOG);
+  if (!sheet) {
+    sheet = authSs.insertSheet(SHEET_ACTIVITY_LOG);
+  }
+  const hasHeader = sheet.getLastRow() >= 1 &&
+    String(sheet.getRange(1, 1).getValues()[0][0] || '').trim() !== '';
+  if (!hasHeader) {
+    const headerRange = sheet.getRange(1, 1, 1, ACTIVITY_LOG_TOTAL_COLS);
+    headerRange.setValues([ACTIVITY_LOG_HEADERS]);
+    if (typeof headerRange.setFontWeight === 'function') {
+      headerRange.setFontWeight('bold');
+    }
+  }
+  return sheet;
+}
+
+/**
+ * Mencatat audit log mutasi ke tab Log Aktivitas di Spreadsheet Auth Pribadi.
+ */
+function appendActivityLog(user, modul, aksi, refDokumen, ringkasan) {
+  try {
+    return withScriptLock(function () {
+      const sheet = ensureActivityLogSheet(getAuthSpreadsheet());
+      const now = new Date();
+      const logId = generateCompactId('LOG', now);
+      const timestamp = formatJakartaTimestamp(now);
+      const nip = normalizeNipString(user && user.nip ? user.nip : '');
+      const nama = String(user && user.nama ? user.nama : '-').trim();
+      const role = String(user && user.role ? user.role : '-').trim().toUpperCase();
+      const safeModul = String(modul || '-').trim();
+      const safeAksi = String(aksi || '-').trim().toUpperCase();
+      const safeRef = String(refDokumen || '-').trim();
+      const safeSummary = String(ringkasan || '-').trim().slice(0, 600);
+
+      const nextRow = findNextWriteRow(sheet, START_ROW_MASTER, [0, 1]);
+      const nipCell = sheet.getRange(nextRow, 3);
+      if (typeof nipCell.setNumberFormat === 'function') {
+        nipCell.setNumberFormat('@');
+      }
+      sheet.getRange(nextRow, 1, 1, ACTIVITY_LOG_TOTAL_COLS).setValues([[
+        logId,
+        timestamp,
+        nip,
+        nama,
+        role,
+        safeModul,
+        safeAksi,
+        safeRef,
+        safeSummary
+      ]]);
+      return logId;
+    });
+  } catch (err) {
+    Logger.log('Peringatan gagal mencatat Log Aktivitas: ' + err.toString());
+    return '';
+  }
+}
+
+/**
+ * Helper wajib sebelum aksi hapus data (khususnya DSP & modul operasional):
+ * mencatat ringkasan snapshot baris sebelum baris dihapus.
+ */
+function logBeforeDelete(user, modulName, refDokumen, rowSnapshotObj) {
+  let snapshotText = '';
+  if (rowSnapshotObj && typeof rowSnapshotObj === 'object') {
+    const parts = [];
+    Object.keys(rowSnapshotObj).forEach(function (k) {
+      const v = rowSnapshotObj[k];
+      if (v !== undefined && v !== null && String(v).trim() !== '') {
+        parts.push(k + ': ' + String(v).trim());
+      }
+    });
+    snapshotText = parts.join(' | ');
+  } else {
+    snapshotText = String(rowSnapshotObj || '').trim();
+  }
+  const summary = snapshotText
+    ? 'Hapus baris — ' + snapshotText
+    : 'Menghapus dokumen ' + String(refDokumen || '-');
+  return appendActivityLog(
+    user,
+    String(modulName || 'Dokumen Standar Pelayanan').trim(),
+    'HAPUS',
+    String(refDokumen || '-').trim(),
+    summary
+  );
+}
+
+function isActivityLogHiddenFromAdmin(entry) {
+  if (!entry) return false;
+  const modulLower = String(entry.modul || '').trim().toLowerCase();
+  const aksiUpper = String(entry.aksi || '').trim().toUpperCase();
+  if (modulLower === 'manajemen pegawai') return true;
+  if (ADMIN_HIDDEN_LOG_ACTIONS.indexOf(aksiUpper) !== -1) return true;
+  return false;
+}
+
+function handleGetActivityLogsRequest(token, params) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return jsonResponse({
+      status: 'error',
+      code: 401,
+      message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+    });
+  }
+  if (user.role === 'USER' || (user.role !== 'OWNER' && user.role !== 'ADMIN')) {
+    return jsonResponse({
+      status: 'error',
+      code: 403,
+      message: 'Akses ditolak. Hanya Admin dan Owner yang dapat melihat Log Aktivitas.'
+    });
+  }
+
+  const p = params || {};
+  const filterModul = String(p.modul || '').trim().toLowerCase();
+  const filterAksi = String(p.aksi || '').trim().toUpperCase();
+  const filterSearch = String(p.search || '').trim().toLowerCase();
+  const filterDateFrom = String(p.dateFrom || '').trim();
+  const filterDateTo = String(p.dateTo || '').trim();
+  const rawLimit = parseInt(String(p.limit || '200'), 10);
+  const limit = (!isNaN(rawLimit) && rawLimit > 0) ? Math.min(rawLimit, 1000) : 200;
+
+  const sheet = ensureActivityLogSheet(getAuthSpreadsheet());
+  const lastRow = sheet.getLastRow();
+  let items = [];
+
+  if (lastRow >= START_ROW_MASTER) {
+    const numRows = lastRow - START_ROW_MASTER + 1;
+    const values = sheet.getRange(START_ROW_MASTER, 1, numRows, ACTIVITY_LOG_TOTAL_COLS).getValues();
+    for (let i = 0; i < values.length; i++) {
+      const r = values[i];
+      const logId = String(r[0] || '').trim();
+      const tsVal = r[1] instanceof Date ? formatJakartaTimestamp(r[1]) : String(r[1] || '').trim();
+      if (!logId && !tsVal) continue;
+
+      const entry = {
+        logId: logId,
+        timestamp: tsVal,
+        nip: normalizeNipString(r[2]),
+        nama: String(r[3] || '').trim(),
+        role: String(r[4] || '').trim().toUpperCase(),
+        modul: String(r[5] || '').trim(),
+        aksi: String(r[6] || '').trim().toUpperCase(),
+        refDokumen: String(r[7] || '').trim(),
+        ringkasan: String(r[8] || '').trim(),
+        _rowOrder: i
+      };
+
+      // Filter ketat di sisi server: ADMIN tidak pernah menerima log Manajemen Pegawai / sensitif OWNER
+      if (user.role === 'ADMIN' && isActivityLogHiddenFromAdmin(entry)) {
+        continue;
+      }
+
+      if (filterModul && filterModul !== 'all' && entry.modul.toLowerCase() !== filterModul) {
+        continue;
+      }
+      if (filterAksi && filterAksi !== 'ALL' && entry.aksi !== filterAksi) {
+        continue;
+      }
+      if (filterDateFrom) {
+        const entryDate = entry.timestamp.slice(0, 10);
+        if (entryDate && entryDate < filterDateFrom) continue;
+      }
+      if (filterDateTo) {
+        const entryDate = entry.timestamp.slice(0, 10);
+        if (entryDate && entryDate > filterDateTo) continue;
+      }
+      if (filterSearch) {
+        const hay = [
+          entry.logId,
+          entry.timestamp,
+          entry.nip,
+          entry.nama,
+          entry.role,
+          entry.modul,
+          entry.aksi,
+          entry.refDokumen,
+          entry.ringkasan
+        ].join(' ').toLowerCase();
+        if (hay.indexOf(filterSearch) === -1) continue;
+      }
+
+      items.push(entry);
+    }
+  }
+
+  // Urutkan terbaru terlebih dahulu (descending)
+  items.sort(function (a, b) {
+    const diff = parseJakartaTimestampMs(b.timestamp) - parseJakartaTimestampMs(a.timestamp);
+    if (diff !== 0) return diff;
+    return b._rowOrder - a._rowOrder;
+  });
+
+  const totalMatched = items.length;
+  const sliced = items.slice(0, limit).map(function (it) {
+    return {
+      logId: it.logId,
+      timestamp: it.timestamp,
+      nip: it.nip,
+      nama: it.nama,
+      role: it.role,
+      modul: it.modul,
+      aksi: it.aksi,
+      refDokumen: it.refDokumen,
+      ringkasan: it.ringkasan
+    };
+  });
+
+  return jsonResponse({
+    status: 'success',
+    role: user.role,
+    total: totalMatched,
+    logs: sliced,
+    data: sliced
+  });
+}
+
+/**
+ * Memastikan tab Akses Tarif BUBU tersedia di Spreadsheet Auth Pribadi (getAuthSpreadsheet())
+ * lengkap dengan kolom ExpiresAt di kolom ke-10 (J) tanpa merusak data lama.
+ */
+function ensureBubuAccessSheet(authSsArg) {
+  const authSs = authSsArg || getAuthSpreadsheet();
+  let sheet = authSs.getSheetByName(SHEET_BUBU_ACCESS);
+  if (!sheet) {
+    sheet = authSs.insertSheet(SHEET_BUBU_ACCESS);
+  }
+  const hasHeader = sheet.getLastRow() >= 1 &&
+    String(sheet.getRange(1, 1).getValues()[0][0] || '').trim() !== '';
+  if (!hasHeader) {
+    const headerRange = sheet.getRange(1, 1, 1, BUBU_ACCESS_TOTAL_COLS);
+    headerRange.setValues([BUBU_ACCESS_HEADERS]);
+    if (typeof headerRange.setFontWeight === 'function') {
+      headerRange.setFontWeight('bold');
+    }
+  } else {
+    const expiresHeaderCell = sheet.getRange(1, BUBU_ACCESS_TOTAL_COLS);
+    const existingExpiresHeader = String(expiresHeaderCell.getValues()[0][0] || '').trim();
+    if (existingExpiresHeader !== 'ExpiresAt') {
+      expiresHeaderCell.setValue('ExpiresAt');
+      if (typeof expiresHeaderCell.setFontWeight === 'function') {
+        expiresHeaderCell.setFontWeight('bold');
+      }
+    }
+  }
+  return sheet;
+}
+
+function resolveBubuNowDate(options) {
+  const candidate = options && options._nowDate;
+  if (candidate && Object.prototype.toString.call(candidate) === '[object Date]' && !isNaN(candidate.getTime())) {
+    return candidate;
+  }
+  return new Date();
+}
+
+function computeBubuExpiresAt(timestampVal, storedExpiresAtVal) {
+  const timestampStr = timestampVal instanceof Date
+    ? formatJakartaTimestamp(timestampVal)
+    : String(timestampVal || '').trim();
+  const timestampMs = timestampVal instanceof Date
+    ? timestampVal.getTime()
+    : parseJakartaTimestampMs(timestampStr);
+
+  const storedStr = storedExpiresAtVal instanceof Date
+    ? formatJakartaTimestamp(storedExpiresAtVal)
+    : String(storedExpiresAtVal || '').trim();
+  const storedMs = storedExpiresAtVal instanceof Date
+    ? storedExpiresAtVal.getTime()
+    : parseJakartaTimestampMs(storedStr);
+
+  if (storedMs > 0) {
+    return {
+      timestampStr: timestampStr,
+      timestampMs: timestampMs,
+      expiresAt: formatJakartaTimestamp(new Date(storedMs)),
+      expiresAtMs: storedMs
+    };
+  }
+
+  if (timestampMs > 0) {
+    const fallbackMs = timestampMs + BUBU_ACCESS_DURATION_MS;
+    return {
+      timestampStr: timestampStr,
+      timestampMs: timestampMs,
+      expiresAt: formatJakartaTimestamp(new Date(fallbackMs)),
+      expiresAtMs: fallbackMs
+    };
+  }
+
+  return {
+    timestampStr: timestampStr,
+    timestampMs: 0,
+    expiresAt: '',
+    expiresAtMs: 0
+  };
+}
+
+function readAllBubuAccessRequests(authSsArg) {
+  const sheet = ensureBubuAccessSheet(authSsArg || getAuthSpreadsheet());
+  const lastRow = sheet.getLastRow();
+  if (lastRow < START_ROW_MASTER) {
+    return { sheet: sheet, requests: [] };
+  }
+  const numRows = lastRow - START_ROW_MASTER + 1;
+  const values = sheet.getRange(START_ROW_MASTER, 1, numRows, BUBU_ACCESS_TOTAL_COLS).getValues();
+  const requests = [];
+  for (let i = 0; i < values.length; i++) {
+    const r = values[i];
+    const reqId = String(r[0] || '').trim();
+    const nip = normalizeNipString(r[2]);
+    if (!reqId && !nip) continue;
+    const timing = computeBubuExpiresAt(r[1], r[9]);
+    requests.push({
+      rowNumber: START_ROW_MASTER + i,
+      requestId: reqId,
+      timestamp: timing.timestampStr,
+      timestampMs: timing.timestampMs,
+      nip: nip,
+      nama: String(r[3] || '').trim(),
+      sessionTokenHash: String(r[4] || '').trim(),
+      status: String(r[5] || '').trim().toUpperCase(),
+      processedByNip: normalizeNipString(r[6]),
+      processedByNama: String(r[7] || '').trim(),
+      processedAt: r[8] instanceof Date ? formatJakartaTimestamp(r[8]) : String(r[8] || '').trim(),
+      expiresAt: timing.expiresAt,
+      expiresAtMs: timing.expiresAtMs
+    });
+  }
+  return { sheet: sheet, requests: requests };
+}
+
+function evaluateBubuAccessForUser(user, token, options) {
+  const emptyResult = {
+    hasAccess: false,
+    accessStatus: 'NONE',
+    requestId: '',
+    requestedAt: '',
+    expiresAt: '',
+    remainingSeconds: 0,
+    processedLabel: ''
+  };
+  if (!user) {
+    return emptyResult;
+  }
+  if (user.role === 'OWNER' || user.role === 'ADMIN' || isBubuApproverNip(user.nip)) {
+    return {
+      hasAccess: true,
+      accessStatus: 'BYPASS',
+      requestId: '',
+      requestedAt: '',
+      expiresAt: '',
+      remainingSeconds: 0,
+      processedLabel: ''
+    };
+  }
+
+  const nowMs = resolveBubuNowDate(options).getTime();
+  const { sheet, requests } = readAllBubuAccessRequests(getAuthSpreadsheet());
+  // Validasi persetujuan BUBU berdasarkan NIP & ExpiresAt (tidak terikat SessionTokenHash)
+  const userMatches = requests.filter(function (r) {
+    return r.nip === user.nip;
+  });
+
+  if (userMatches.length === 0) {
+    return emptyResult;
+  }
+
+  const latest = userMatches[userMatches.length - 1];
+  const isExpiredByClock = latest.expiresAtMs > 0 && nowMs > latest.expiresAtMs;
+
+  if (latest.status === 'APPROVED') {
+    if (!isExpiredByClock) {
+      return {
+        hasAccess: true,
+        accessStatus: 'APPROVED',
+        requestId: latest.requestId,
+        requestedAt: latest.timestamp,
+        expiresAt: latest.expiresAt,
+        remainingSeconds: latest.expiresAtMs > 0 ? Math.max(0, Math.floor((latest.expiresAtMs - nowMs) / 1000)) : 0,
+        processedLabel: 'Sudah diproses oleh Admin'
+      };
+    }
+    sheet.getRange(latest.rowNumber, 6).setValue('EXPIRED');
+    return {
+      hasAccess: false,
+      accessStatus: 'EXPIRED',
+      requestId: latest.requestId,
+      requestedAt: latest.timestamp,
+      expiresAt: latest.expiresAt,
+      remainingSeconds: 0,
+      processedLabel: ''
+    };
+  }
+
+  if (latest.status === 'PENDING') {
+    if (isExpiredByClock) {
+      sheet.getRange(latest.rowNumber, 6).setValue('EXPIRED');
+      return {
+        hasAccess: false,
+        accessStatus: 'EXPIRED',
+        requestId: latest.requestId,
+        requestedAt: latest.timestamp,
+        expiresAt: latest.expiresAt,
+        remainingSeconds: 0,
+        processedLabel: ''
+      };
+    }
+    return {
+      hasAccess: false,
+      accessStatus: 'PENDING',
+      requestId: latest.requestId,
+      requestedAt: latest.timestamp,
+      expiresAt: latest.expiresAt,
+      remainingSeconds: latest.expiresAtMs > 0 ? Math.max(0, Math.floor((latest.expiresAtMs - nowMs) / 1000)) : 0,
+      processedLabel: ''
+    };
+  }
+
+  if (latest.status === 'REJECTED') {
+    return {
+      hasAccess: false,
+      accessStatus: 'REJECTED',
+      requestId: latest.requestId,
+      requestedAt: latest.timestamp,
+      expiresAt: latest.expiresAt,
+      remainingSeconds: 0,
+      processedLabel: 'Sudah diproses oleh Admin'
+    };
+  }
+
+  if (latest.status === 'EXPIRED') {
+    return {
+      hasAccess: false,
+      accessStatus: 'EXPIRED',
+      requestId: latest.requestId,
+      requestedAt: latest.timestamp,
+      expiresAt: latest.expiresAt,
+      remainingSeconds: 0,
+      processedLabel: ''
+    };
+  }
+
+  return emptyResult;
+}
+
+function handleCheckBubuAccessRequest(token, options) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return jsonResponse({
+      status: 'error',
+      code: 401,
+      message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+    });
+  }
+  const result = evaluateBubuAccessForUser(user, token, options);
+  return jsonResponse({
+    status: 'success',
+    hasAccess: result.hasAccess,
+    accessStatus: result.accessStatus,
+    requestId: result.requestId,
+    requestedAt: result.requestedAt,
+    expiresAt: result.expiresAt,
+    remainingSeconds: result.remainingSeconds,
+    processedLabel: result.processedLabel
+  });
+}
+
+/**
+ * Guard sisi server untuk melindungi endpoint data Tarif BUBU agar USER tidak dapat
+ * membypass kunci frontend melalui permintaan langsung.
+ */
+function requireBubuTabAccess(token, options) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return {
+      ok: false,
+      response: jsonResponse({
+        status: 'error',
+        code: 401,
+        message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+      })
+    };
+  }
+  const evalRes = evaluateBubuAccessForUser(user, token, options);
+  if (!evalRes.hasAccess) {
+    return {
+      ok: false,
+      response: jsonResponse({
+        status: 'error',
+        code: 403,
+        accessStatus: evalRes.accessStatus,
+        expiresAt: evalRes.expiresAt,
+        message: 'Akses tab Tarif BUBU memerlukan persetujuan Admin yang masih berlaku (24 jam sejak waktu permintaan).'
+      })
+    };
+  }
+  return {
+    ok: true,
+    user: user,
+    accessStatus: evalRes.accessStatus,
+    requestedAt: evalRes.requestedAt,
+    expiresAt: evalRes.expiresAt,
+    remainingSeconds: evalRes.remainingSeconds
+  };
+}
+
+function handleRequestBubuAccess(token, options) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return jsonResponse({
+      status: 'error',
+      code: 401,
+      message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+    });
+  }
+
+  if (user.role === 'OWNER' || user.role === 'ADMIN' || isBubuApproverNip(user.nip)) {
+    return jsonResponse({
+      status: 'success',
+      hasAccess: true,
+      accessStatus: 'BYPASS',
+      requestId: '',
+      requestedAt: '',
+      expiresAt: '',
+      remainingSeconds: 0,
+      message: 'Akun Anda memiliki akses langsung ke tab Tarif BUBU.'
+    });
+  }
+
+  const cleanToken = String(token || '').trim();
+  const tokenHash = cleanToken ? sha256Hex(cleanToken) : '';
+  return withScriptLock(function () {
+    const now = resolveBubuNowDate(options);
+    const nowMs = now.getTime();
+    const { sheet, requests } = readAllBubuAccessRequests(getAuthSpreadsheet());
+
+    let activeApproved = null;
+    let activePending = null;
+    for (let i = 0; i < requests.length; i++) {
+      const r = requests[i];
+      if (r.nip !== user.nip) continue;
+      if (r.status === 'APPROVED' || r.status === 'PENDING') {
+        const isExpired = r.expiresAtMs > 0 && nowMs > r.expiresAtMs;
+        if (isExpired) {
+          sheet.getRange(r.rowNumber, 6).setValue('EXPIRED');
+          r.status = 'EXPIRED';
+          continue;
+        }
+        if (r.status === 'APPROVED') {
+          activeApproved = r;
+        } else if (r.status === 'PENDING') {
+          activePending = r;
+        }
+      }
+    }
+
+    if (activeApproved) {
+      return jsonResponse({
+        status: 'success',
+        hasAccess: true,
+        accessStatus: 'APPROVED',
+        requestId: activeApproved.requestId,
+        requestedAt: activeApproved.timestamp,
+        expiresAt: activeApproved.expiresAt,
+        remainingSeconds: activeApproved.expiresAtMs > 0 ? Math.max(0, Math.floor((activeApproved.expiresAtMs - nowMs) / 1000)) : 0,
+        alreadyExists: true,
+        message: 'Akses Tarif BUBU Anda masih aktif hingga ' + activeApproved.expiresAt + ' WIB.'
+      });
+    }
+
+    if (activePending) {
+      return jsonResponse({
+        status: 'success',
+        hasAccess: false,
+        accessStatus: 'PENDING',
+        requestId: activePending.requestId,
+        requestedAt: activePending.timestamp,
+        expiresAt: activePending.expiresAt,
+        remainingSeconds: activePending.expiresAtMs > 0 ? Math.max(0, Math.floor((activePending.expiresAtMs - nowMs) / 1000)) : 0,
+        alreadyExists: true,
+        message: 'Permintaan akses Anda sedang menunggu persetujuan Admin.'
+      });
+    }
+
+    const requestId = generateCompactId('REQ-BUBU', now);
+    const timestamp = formatJakartaTimestamp(now);
+    const expiresAt = formatJakartaTimestamp(new Date(nowMs + BUBU_ACCESS_DURATION_MS));
+    const nextRow = findNextWriteRow(sheet, START_ROW_MASTER, [0, 2]);
+    const nipCell = sheet.getRange(nextRow, 3);
+    if (typeof nipCell.setNumberFormat === 'function') {
+      nipCell.setNumberFormat('@');
+    }
+    sheet.getRange(nextRow, 1, 1, BUBU_ACCESS_TOTAL_COLS).setValues([[
+      requestId,
+      timestamp,
+      user.nip,
+      user.nama,
+      tokenHash,
+      'PENDING',
+      '',
+      '',
+      '',
+      expiresAt
+    ]]);
+
+    appendActivityLog(
+      user,
+      'Tarif BUBU',
+      'MINTA_AKSES',
+      requestId,
+      'Mengajukan permintaan akses tab Tarif Jasa Kebandarudaraan (BUBU) berlaku 24 jam hingga ' + expiresAt + ' WIB'
+    );
+
+    return jsonResponse({
+      status: 'success',
+      hasAccess: false,
+      accessStatus: 'PENDING',
+      requestId: requestId,
+      timestamp: timestamp,
+      requestedAt: timestamp,
+      expiresAt: expiresAt,
+      remainingSeconds: Math.floor(BUBU_ACCESS_DURATION_MS / 1000),
+      message: 'Permintaan akses Tarif BUBU berhasil dikirim ke Admin.'
+    });
+  });
+}
+
+function handleProcessBubuAccess(token, payload) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return jsonResponse({
+      status: 'error',
+      code: 401,
+      message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+    });
+  }
+  if (!isBubuApproverNip(user.nip)) {
+    return jsonResponse({
+      status: 'error',
+      code: 403,
+      message: 'Akses ditolak. Hanya Admin Approver Tarif BUBU yang berwenang memproses permintaan ini.'
+    });
+  }
+
+  const requestId = String((payload && payload.requestId) || '').trim();
+  const decision = String((payload && payload.decision) || '').trim().toUpperCase();
+  if (!requestId) {
+    return jsonResponse({ status: 'error', code: 400, message: 'RequestID wajib diisi.' });
+  }
+  if (decision !== 'APPROVED' && decision !== 'REJECTED') {
+    return jsonResponse({ status: 'error', code: 400, message: 'Keputusan persetujuan hanya boleh APPROVED atau REJECTED.' });
+  }
+
+  return withScriptLock(function () {
+    const now = resolveBubuNowDate(payload);
+    const nowMs = now.getTime();
+    const { sheet, requests } = readAllBubuAccessRequests(getAuthSpreadsheet());
+    const target = requests.find(function (r) {
+      return r.requestId === requestId;
+    });
+    if (!target) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Permintaan akses Tarif BUBU tidak ditemukan.' });
+    }
+    if (target.status !== 'PENDING') {
+      return jsonResponse({
+        status: 'already_processed',
+        requestId: target.requestId,
+        currentStatus: target.status,
+        statusLabel: 'Sudah diproses oleh Admin',
+        message: 'Sudah diproses oleh Admin'
+      });
+    }
+
+    if (target.expiresAtMs > 0 && nowMs > target.expiresAtMs) {
+      sheet.getRange(target.rowNumber, 6).setValue('EXPIRED');
+      return jsonResponse({
+        status: 'error',
+        code: 410,
+        accessStatus: 'EXPIRED',
+        requestId: target.requestId,
+        expiresAt: target.expiresAt,
+        message: 'Permintaan akses telah kedaluwarsa (melewati batas 24 jam).'
+      });
+    }
+
+    const processedAt = formatJakartaTimestamp(now);
+    const procNipCell = sheet.getRange(target.rowNumber, 7);
+    if (typeof procNipCell.setNumberFormat === 'function') {
+      procNipCell.setNumberFormat('@');
+    }
+    // Hanya perbarui kolom Status, ProcessedByNIP, ProcessedByNama, ProcessedAt; ExpiresAt (kolom 10) tidak diubah
+    sheet.getRange(target.rowNumber, 6, 1, 4).setValues([[
+      decision,
+      user.nip,
+      user.nama,
+      processedAt
+    ]]);
+
+    appendActivityLog(
+      user,
+      'Tarif BUBU',
+      decision === 'APPROVED' ? 'APPROVAL_SETUJU' : 'APPROVAL_TOLAK',
+      target.requestId,
+      (decision === 'APPROVED' ? 'Menyetujui' : 'Menolak') +
+        ' akses Tarif BUBU untuk ' + target.nama + ' (' + target.nip + ')' +
+        (decision === 'APPROVED' && target.expiresAt ? ' aktif hingga ' + target.expiresAt + ' WIB' : '')
+    );
+
+    return jsonResponse({
+      status: 'success',
+      requestId: target.requestId,
+      decision: decision,
+      processedAt: processedAt,
+      requestedAt: target.timestamp,
+      expiresAt: target.expiresAt,
+      statusLabel: 'Sudah diproses oleh Admin',
+      message: decision === 'APPROVED'
+        ? 'Permintaan akses Tarif BUBU untuk ' + target.nama + ' telah disetujui.'
+        : 'Permintaan akses Tarif BUBU untuk ' + target.nama + ' telah ditolak.'
+    });
+  });
+}
+
+function countOperationalPendingSummary(yearArg) {
+  const year = resolveYearParam(yearArg);
+  let suratPending = 0;
+  let baPending = 0;
+  try {
+    const ss = getOperationalSpreadsheet();
+    if (!ss) return { year: year, suratPending: 0, baPending: 0, totalPending: 0 };
+
+    const suratSheet = ss.getSheetByName(getYearlySheetName('surat', year));
+    if (suratSheet && suratSheet.getLastRow() >= START_ROW_TRANSAKSI) {
+      const numRows = suratSheet.getLastRow() - START_ROW_TRANSAKSI + 1;
+      const vals = suratSheet.getRange(START_ROW_TRANSAKSI, 1, numRows, SURAT_TOTAL_COLS).getValues();
+      const linkRange = suratSheet.getRange(START_ROW_TRANSAKSI, 8, numRows, 2);
+      const richTexts = linkRange.getRichTextValues();
+      const formulas = linkRange.getFormulas();
+      for (let i = 0; i < vals.length; i++) {
+        const r = vals[i];
+        const colC = String(r[2] || '').trim();
+        const colD = String(r[3] || '').trim();
+        if (!colC && !colD) continue;
+        const ndUrl = extractCellUrl(r[7], richTexts[i][0], formulas[i][0], null, i, 0);
+        const dirUrl = extractCellUrl(r[8], richTexts[i][1], formulas[i][1], null, i, 1);
+        if (!ndUrl || !dirUrl) suratPending++;
+      }
+    }
+
+    const baSheet = ss.getSheetByName(getYearlySheetName('ba', year));
+    if (baSheet && baSheet.getLastRow() >= START_ROW_TRANSAKSI) {
+      const numRows = baSheet.getLastRow() - START_ROW_TRANSAKSI + 1;
+      const vals = baSheet.getRange(START_ROW_TRANSAKSI, 1, numRows, BA_TOTAL_COLS).getValues();
+      const docRange = baSheet.getRange(START_ROW_TRANSAKSI, 6, numRows, 1);
+      const richTexts = docRange.getRichTextValues();
+      const formulas = docRange.getFormulas();
+      for (let i = 0; i < vals.length; i++) {
+        const r = vals[i];
+        const colC = String(r[2] || '').trim();
+        const colD = String(r[3] || '').trim();
+        const colE = String(r[4] || '').trim();
+        if (!colC && !colD && !colE) continue;
+        const docUrl = extractCellUrl(r[5], richTexts[i][0], formulas[i][0], null, i, 0);
+        if (!docUrl) baPending++;
+      }
+    }
+  } catch (err) {
+    Logger.log('Peringatan hitung ringkasan pending operasional: ' + err.toString());
+  }
+  return {
+    year: year,
+    suratPending: suratPending,
+    baPending: baPending,
+    totalPending: suratPending + baPending
+  };
+}
+
+/* ==================== MODUL DOKUMEN STANDAR PELAYANAN (DSP — MULTI-TAB) ==================== */
+
+const DSP_INDONESIAN_MONTHS = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+
+const DSP_ROMAN_MONTHS = [
+  'I', 'II', 'III', 'IV', 'V', 'VI',
+  'VII', 'VIII', 'IX', 'X', 'XI', 'XII'
+];
+
+function classifyDspSheet(sheetName) {
+  const name = String(sheetName || '').trim();
+  if (!name) return null;
+  // Hanya proses tab yang diawali "Acceptance" (abaikan tab non-DSP seperti "Pegawai")
+  if (!/^acceptance/i.test(name)) return null;
+  const yearMatch = name.match(/\b(20\d{2})\b/);
+  const year = yearMatch ? yearMatch[1] : '';
+  if (/addendum/i.test(name)) {
+    return { category: 'ADDENDUM', year: year, sheetName: name };
+  }
+  return { category: 'ACCEPTANCE', year: year, sheetName: name };
+}
+
+function resolveDspHeaderAndColumns(sheet) {
+  const defaultCols = {
+    no: 0,
+    bandarUdara: 1,
+    nomorLembar: 2,
+    nomorDsp: 3,
+    pic: 4,
+    tanggal: 5,
+    wilker: 6,
+    ket: 7
+  };
+  if (!sheet) {
+    return { headerRow: 3, totalCols: DSP_TOTAL_COLS, cols: defaultCols };
+  }
+  const sheetLastRow = typeof sheet.getLastRow === 'function' ? sheet.getLastRow() : 0;
+  const sheetLastCol = typeof sheet.getLastColumn === 'function' ? sheet.getLastColumn() : 0;
+  const maxScanRows = Math.min(6, Math.max(1, sheetLastRow));
+  const maxScanCols = Math.min(12, Math.max(1, sheetLastCol));
+  if (sheetLastRow < 1 || sheetLastCol < 1) {
+    return { headerRow: 3, totalCols: DSP_TOTAL_COLS, cols: defaultCols };
+  }
+
+  const values = sheet.getRange(1, 1, maxScanRows, maxScanCols).getValues();
+  for (let r = 0; r < values.length; r++) {
+    let foundBandaraCol = -1;
+    for (let c = 0; c < values[r].length; c++) {
+      const cellStr = String(values[r][c] || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (cellStr.indexOf('bandar udara') !== -1) {
+        foundBandaraCol = c;
+        break;
+      }
+    }
+    if (foundBandaraCol !== -1) {
+      const cols = {
+        no: -1,
+        bandarUdara: foundBandaraCol,
+        nomorLembar: -1,
+        nomorDsp: -1,
+        pic: -1,
+        wilker: -1,
+        tanggal: -1,
+        ket: -1
+      };
+      let maxFoundCol = foundBandaraCol;
+      for (let c = 0; c < values[r].length; c++) {
+        const h = String(values[r][c] || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        if (!h) continue;
+        if (cols.no === -1 && (h === 'no' || h === 'no.')) {
+          cols.no = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (h.indexOf('bandar udara') !== -1) {
+          cols.bandarUdara = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.nomorLembar === -1 && (h.indexOf('nomor lembar') !== -1 || h.indexOf('no lembar') !== -1 || h.indexOf('no. lembar') !== -1)) {
+          cols.nomorLembar = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.nomorDsp === -1 && (h.indexOf('nomor dokumen') !== -1 || h.indexOf('no dokumen') !== -1 || h.indexOf('no. dokumen') !== -1)) {
+          cols.nomorDsp = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.wilker === -1 && (h.indexOf('wilker') !== -1 || h.indexOf('wilayah kerja') !== -1)) {
+          cols.wilker = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.tanggal === -1 && (h.indexOf('tanggal') !== -1 || h === 'tgl' || h === 'tgl.')) {
+          cols.tanggal = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.ket === -1 && (h === 'ket' || h === 'ket.' || h.indexOf('keterangan') !== -1)) {
+          cols.ket = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.pic === -1 && (h === 'pic' || h.indexOf('pic') !== -1)) {
+          cols.pic = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        }
+      }
+      const totalCols = Math.max(maxFoundCol + 1, Math.min(12, sheetLastCol));
+      return { headerRow: r + 1, totalCols: totalCols, cols: cols };
+    }
+  }
+
+  return { headerRow: 3, totalCols: Math.max(DSP_TOTAL_COLS, Math.min(12, sheetLastCol)), cols: defaultCols };
+}
+
+function detectDspHeaderRow(sheet) {
+  return resolveDspHeaderAndColumns(sheet).headerRow;
+}
+
+function formatDspDateCellIndonesia(val) {
+  if (val === null || val === undefined || val === '') return '';
+  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {
+    let isoDate = '';
+    if (typeof Utilities !== 'undefined' && typeof Utilities.formatDate === 'function') {
+      isoDate = Utilities.formatDate(val, 'Asia/Jakarta', 'yyyy-MM-dd');
+    } else {
+      const jakartaDate = new Date(val.getTime() + 7 * 60 * 60 * 1000);
+      isoDate = jakartaDate.toISOString().slice(0, 10);
+    }
+    const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      const y = parseInt(m[1], 10);
+      const mo = parseInt(m[2], 10);
+      const d = parseInt(m[3], 10);
+      const monthName = DSP_INDONESIAN_MONTHS[mo - 1] || '';
+      if (monthName && d >= 1 && d <= 31) {
+        return d + ' ' + monthName + ' ' + y;
+      }
+    }
+    return isoDate;
+  }
+  const str = String(val).trim();
+  if (!str) return '';
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    const y = parseInt(isoMatch[1], 10);
+    const mo = parseInt(isoMatch[2], 10);
+    const d = parseInt(isoMatch[3], 10);
+    const monthName = DSP_INDONESIAN_MONTHS[mo - 1] || '';
+    if (monthName && d >= 1 && d <= 31) {
+      return d + ' ' + monthName + ' ' + y;
+    }
+  }
+  return str;
+}
+
+function formatDspDateCell(val) {
+  if (val === null || val === undefined || val === '') return '';
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    try {
+      return Utilities.formatDate(val, 'Asia/Jakarta', 'yyyy-MM-dd');
+    } catch (e) {
+      const y = val.getFullYear();
+      const m = String(val.getMonth() + 1).padStart(2, '0');
+      const d = String(val.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + d;
+    }
+  }
+  return String(val).trim();
+}
+
+function isDspTemplateRow(bandarUdara, nomorLembar) {
+  const b = String(bandarUdara || '').trim().toLowerCase();
+  const n = String(nomorLembar || '').trim().toLowerCase();
+  if (n.indexOf('(diisi') !== -1) return true;
+  if (n.indexOf('bulan dalam romawi') !== -1) return true;
+  if (n.indexOf('sbu atau rbu') !== -1) return true;
+  if (n.indexOf('0xxx') !== -1 || b === 'bandar udara ...') return true;
+  if ((!b || b === '-') && n.indexOf('dsp-0001/') !== -1) return true;
+  return false;
+}
+
+function extractDspRomanMonthAndYear(tanggalVal, fallbackYear) {
+  const str = String(tanggalVal || '').trim();
+  let monthNum = 0;
+  let yearStr = '';
+
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    yearStr = isoMatch[1];
+    monthNum = parseInt(isoMatch[2], 10);
+  } else if (str) {
+    const lower = str.toLowerCase();
+    for (let i = 0; i < DSP_INDONESIAN_MONTHS.length; i++) {
+      if (lower.indexOf(DSP_INDONESIAN_MONTHS[i].toLowerCase()) !== -1) {
+        monthNum = i + 1;
+        break;
+      }
+    }
+    const yMatch = str.match(/\b(20\d{2})\b/);
+    if (yMatch) yearStr = yMatch[1];
+  }
+
+  if (monthNum < 1 || monthNum > 12) {
+    const now = new Date();
+    let nowIso = '';
+    if (typeof Utilities !== 'undefined' && typeof Utilities.formatDate === 'function') {
+      nowIso = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy-MM-dd');
+    } else {
+      nowIso = new Date(now.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    }
+    const nm = nowIso.match(/^(\d{4})-(\d{2})-/);
+    monthNum = nm ? parseInt(nm[2], 10) : (now.getMonth() + 1);
+    if (!yearStr && nm) yearStr = nm[1];
+  }
+
+  const finalYear = yearStr || resolveYearParam(fallbackYear);
+  const romanMonth = DSP_ROMAN_MONTHS[monthNum - 1] || 'I';
+  return { monthNum: monthNum, romanMonth: romanMonth, year: finalYear };
+}
+
+function normalizeAirportName(rawName) {
+  const str = String(rawName || '')
+    .toLowerCase()
+    .replace(/[\(\[][^\)\]]*[\)\]]/g, ' ')
+    .replace(/[-–—_.,\/]/g, ' ')
+    .replace(/\b(bandar\s+udara|bandara|internasional|kantor|unit\s+penyelenggara|upbu|kelas\s+i{1,3}|kelas\s+[1-3]|khusus|satpel|otband|obu)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return str;
+}
+
+function getAirportMatchTokens(rawName) {
+  const s = String(rawName || '').trim();
+  const full = normalizeAirportName(s);
+  const parts = s.split(/\s*[-–—]\s*/);
+  const beforeDash = parts.length > 0 ? normalizeAirportName(parts[0]) : full;
+  const afterDash = parts.length > 1 ? normalizeAirportName(parts.slice(1).join(' ')) : '';
+  return { full: full, core: beforeDash || full, city: afterDash };
+}
+
+function isAirportNameMatch(masterName, dspName) {
+  const m = getAirportMatchTokens(masterName);
+  const d = getAirportMatchTokens(dspName);
+  if (!m.full || !d.full) return false;
+  if (m.full === d.full) return true;
+  if (m.core && d.core && m.core === d.core) return true;
+  if (m.core && m.core.length >= 4 && d.full.indexOf(m.core) !== -1) return true;
+  if (d.core && d.core.length >= 4 && m.full.indexOf(d.core) !== -1) return true;
+  if (d.full.length >= 4 && m.full.indexOf(d.full) !== -1) return true;
+  if (m.full.length >= 4 && d.full.indexOf(m.full) !== -1) return true;
+  return false;
+}
+
+function findSheetByNameInsensitive(ss, targetName) {
+  if (!ss || !targetName) return null;
+  const direct = typeof ss.getSheetByName === 'function' ? ss.getSheetByName(targetName) : null;
+  if (direct) return direct;
+  const sheets = typeof ss.getSheets === 'function' ? ss.getSheets() : [];
+  const needle = String(targetName).trim().toLowerCase();
+  for (let i = 0; i < sheets.length; i++) {
+    const nm = typeof sheets[i].getName === 'function' ? String(sheets[i].getName() || '').trim().toLowerCase() : '';
+    if (nm === needle) return sheets[i];
+  }
+  return null;
+}
+
+function isDspTotalOrEmptyRow(namaBandara, noCell, kodeCell) {
+  const n = String(namaBandara || '').trim();
+  const noStr = String(noCell === null || noCell === undefined ? '' : noCell).trim();
+  const kodeStr = String(kodeCell === null || kodeCell === undefined ? '' : kodeCell).trim();
+  if (!n || n === '-' || n === '—') return true;
+  if (/^(nama\s*bandar(a|\s+udara)|bandar\s+udara)$/i.test(n)) return true;
+  if (/^(total|jumlah|grand\s*total|subtotal|rekapitulasi)\b/i.test(n)) return true;
+  if (/^(total|jumlah|grand\s*total|subtotal)\b/i.test(noStr)) return true;
+  if (/^(total|jumlah|grand\s*total|subtotal)\b/i.test(kodeStr)) return true;
+  return false;
+}
+
+function extractDspAirportCoreKey_(nama) {
+  const norm = normalizeAirportName(nama);
+  if (!norm) return '';
+  return norm
+    .replace(/^bandar\s+udara\s+/i, '')
+    .replace(/^bandara\s+/i, '')
+    .replace(/^internasional\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function detectAirportTabHeaderRow(sheet) {
+  const lastRow = sheet ? sheet.getLastRow() : 0;
+  const lastCol = sheet ? Math.max(1, Math.min(12, sheet.getLastColumn())) : 1;
+  if (lastRow < 1) {
+    return { headerRow: 1, cols: { no: 0, nama: 1, provinsi: 2, pengelola: 3, kode: -1 }, lastCol: lastCol };
+  }
+  const scanRows = Math.min(5, lastRow);
+  const preview = sheet.getRange(1, 1, scanRows, lastCol).getValues();
+
+  let headerRow = 1;
+  let bestScore = -1;
+  let bestCols = { no: -1, nama: -1, provinsi: -1, pengelola: -1, kode: -1 };
+
+  for (let r = 0; r < preview.length; r++) {
+    const row = preview[r];
+    const cols = { no: -1, nama: -1, provinsi: -1, pengelola: -1, kode: -1 };
+    let score = 0;
+    for (let c = 0; c < row.length; c++) {
+      const h = String(row[c] || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!h) continue;
+      if (cols.no < 0 && (h === 'no' || h === 'no.' || h === 'nomor')) {
+        cols.no = c;
+        score += 1;
+      } else if (cols.kode < 0 && (h === 'kode iata' || h === 'iata' || h === 'kode bandara' || h.indexOf('kode') !== -1 || h.indexOf('iata') !== -1)) {
+        cols.kode = c;
+        score += 2;
+      } else if (cols.nama < 0 && (h === 'nama bandara' || h === 'nama bandar udara' || h === 'bandar udara' || h === 'bandara')) {
+        cols.nama = c;
+        score += 6;
+      } else if (cols.nama < 0 && h.length <= 40 && h.indexOf(' - ') === -1 && (h.indexOf('nama bandara') !== -1 || h.indexOf('nama bandar') !== -1 || h.indexOf('bandar udara') !== -1 || h.indexOf('bandara') !== -1 || h === 'nama')) {
+        cols.nama = c;
+        score += 4;
+      } else if (cols.provinsi < 0 && (h.indexOf('provinsi') !== -1 || h.indexOf('wilayah') !== -1)) {
+        cols.provinsi = c;
+        score += 2;
+      } else if (cols.pengelola < 0 && (h.indexOf('pengelola') !== -1 || h.indexOf('penyelenggara') !== -1 || h.indexOf('operator') !== -1)) {
+        cols.pengelola = c;
+        score += 2;
+      }
+    }
+    if (cols.nama >= 0 && score > bestScore) {
+      bestScore = score;
+      headerRow = r + 1;
+      bestCols = cols;
+    }
+  }
+
+  if (bestCols.nama < 0) {
+    bestCols = {
+      no: lastCol >= 2 ? 0 : -1,
+      nama: lastCol >= 2 ? 1 : 0,
+      provinsi: lastCol >= 3 ? 2 : -1,
+      pengelola: lastCol >= 4 ? 3 : -1,
+      kode: -1
+    };
+  }
+
+  return { headerRow: headerRow, cols: bestCols, lastCol: lastCol };
+}
+
+/**
+ * Membaca tab "Bandar Udara" pada Spreadsheet DSP (read-only) sebagai satu-satunya
+ * sumber penyebut KPI DSP, autocomplete bandara DSP, dan kamus lookup Pengelola.
+ * Struktur aktual: Kode IATA | Nama Bandara | Latitude | Longitude | Provinsi / Wilayah | Pengelola
+ */
+function readDspBandarUdaraList(dspSs) {
+  const sheet = findSheetByNameInsensitive(dspSs, 'Bandar Udara');
+  if (!sheet) {
+    return {
+      exists: false,
+      list: [],
+      count: 0,
+      pengelolaByIata: {},
+      pengelolaByName: {},
+      provinsiByIata: {},
+      provinsiByName: {}
+    };
+  }
+  const lastRow = sheet.getLastRow();
+  const detected = detectAirportTabHeaderRow(sheet);
+  if (lastRow <= detected.headerRow) {
+    return {
+      exists: true,
+      list: [],
+      count: 0,
+      pengelolaByIata: {},
+      pengelolaByName: {},
+      provinsiByIata: {},
+      provinsiByName: {}
+    };
+  }
+
+  const cols = detected.cols;
+  const numRows = lastRow - detected.headerRow;
+  const values = sheet.getRange(detected.headerRow + 1, 1, numRows, detected.lastCol).getValues();
+  const list = [];
+  const pengelolaByIata = {};
+  const pengelolaByName = {};
+  const provinsiByIata = {};
+  const provinsiByName = {};
+
+  for (let i = 0; i < values.length; i++) {
+    const row = values[i];
+    const noVal = cols.no >= 0 ? row[cols.no] : '';
+    const kodeIata = cols.kode >= 0 ? String(row[cols.kode] || '').trim().toUpperCase() : '';
+    const namaBandara = cols.nama >= 0 ? String(row[cols.nama] || '').trim() : '';
+    if (isDspTotalOrEmptyRow(namaBandara, noVal, kodeIata)) continue;
+
+    const rawProv = cols.provinsi >= 0 ? String(row[cols.provinsi] || '').trim() : '';
+    const pengelola = cols.pengelola >= 0 ? String(row[cols.pengelola] || '').trim() : '';
+    const normProv = normalizeIndonesianProvince(rawProv);
+    const resolvedProv = normProv || rawProv || '';
+
+    const item = {
+      no: list.length + 1,
+      kodeIata: kodeIata,
+      namaBandara: namaBandara,
+      provinsi: resolvedProv,
+      pengelola: pengelola,
+      geoOrder: getProvinceGeoOrder(rawProv)
+    };
+    list.push(item);
+
+    const normFull = normalizeAirportName(namaBandara);
+    const normCore = extractDspAirportCoreKey_(namaBandara);
+
+    if (pengelola && pengelola !== '-') {
+      if (kodeIata && !pengelolaByIata[kodeIata]) {
+        pengelolaByIata[kodeIata] = pengelola;
+      }
+      if (normFull && !pengelolaByName[normFull]) {
+        pengelolaByName[normFull] = pengelola;
+      }
+      if (normCore && !pengelolaByName[normCore]) {
+        pengelolaByName[normCore] = pengelola;
+      }
+    }
+
+    if (resolvedProv && resolvedProv !== '-') {
+      if (kodeIata && !provinsiByIata[kodeIata]) {
+        provinsiByIata[kodeIata] = resolvedProv;
+      }
+      if (normFull && !provinsiByName[normFull]) {
+        provinsiByName[normFull] = resolvedProv;
+      }
+      if (normCore && !provinsiByName[normCore]) {
+        provinsiByName[normCore] = resolvedProv;
+      }
+    }
+  }
+
+  return {
+    exists: true,
+    list: list,
+    count: list.length,
+    pengelolaByIata: pengelolaByIata,
+    pengelolaByName: pengelolaByName,
+    provinsiByIata: provinsiByIata,
+    provinsiByName: provinsiByName
+  };
+}
+
+/**
+ * Mencari nilai Pengelola (atau Provinsi) dari lookup tab "Bandar Udara" Spreadsheet DSP:
+ * prioritas 1: Kode IATA, prioritas 2: Nama Bandara ternormalisasi (full/core), prioritas 3: smart match.
+ */
+function lookupPengelolaFromDspBandarUdara_(kodeIata, namaBandara, bandaraTab) {
+  if (!bandaraTab) return '';
+  const code = String(kodeIata || '').trim().toUpperCase();
+  if (code && bandaraTab.pengelolaByIata && bandaraTab.pengelolaByIata[code]) {
+    return bandaraTab.pengelolaByIata[code];
+  }
+  const normFull = normalizeAirportName(namaBandara);
+  if (normFull && bandaraTab.pengelolaByName && bandaraTab.pengelolaByName[normFull]) {
+    return bandaraTab.pengelolaByName[normFull];
+  }
+  const normCore = extractDspAirportCoreKey_(namaBandara);
+  if (normCore && bandaraTab.pengelolaByName && bandaraTab.pengelolaByName[normCore]) {
+    return bandaraTab.pengelolaByName[normCore];
+  }
+  const list = Array.isArray(bandaraTab.list) ? bandaraTab.list : [];
+  for (let i = 0; i < list.length; i++) {
+    const ref = list[i];
+    if (!ref || !ref.pengelola || ref.pengelola === '-') continue;
+    if (isAirportNameMatch(ref.namaBandara, namaBandara)) {
+      return ref.pengelola;
+    }
+  }
+  return '';
+}
+
+function lookupProvinsiFromDspBandarUdara_(kodeIata, namaBandara, bandaraTab) {
+  if (!bandaraTab) return '';
+  const code = String(kodeIata || '').trim().toUpperCase();
+  if (code && bandaraTab.provinsiByIata && bandaraTab.provinsiByIata[code]) {
+    return bandaraTab.provinsiByIata[code];
+  }
+  const normFull = normalizeAirportName(namaBandara);
+  if (normFull && bandaraTab.provinsiByName && bandaraTab.provinsiByName[normFull]) {
+    return bandaraTab.provinsiByName[normFull];
+  }
+  const normCore = extractDspAirportCoreKey_(namaBandara);
+  if (normCore && bandaraTab.provinsiByName && bandaraTab.provinsiByName[normCore]) {
+    return bandaraTab.provinsiByName[normCore];
+  }
+  return '';
+}
+
+/**
+ * Membaca tab "Belum Acceptance" pada Spreadsheet DSP secara READ-ONLY
+ * (tidak pernah mengubah atau menimpa formula spreadsheet), melengkapi kolom Pengelola
+ * dari tab "Bandar Udara" Spreadsheet DSP, dan mengurutkannya Aceh -> Papua Selatan.
+ * Struktur aktual: No | Kode IATA | Nama Bandara | Provinsi / Wilayah | Latitude | Longitude
+ */
+function readDspBelumAcceptanceList(dspSs, bandaraTabLookup) {
+  const sheet = findSheetByNameInsensitive(dspSs, 'Belum Acceptance');
+  if (!sheet) {
+    return { exists: false, list: [], count: 0 };
+  }
+  const lastRow = sheet.getLastRow();
+  const detected = detectAirportTabHeaderRow(sheet);
+  if (lastRow <= detected.headerRow) {
+    return { exists: true, list: [], count: 0 };
+  }
+
+  const cols = detected.cols;
+  const numRows = lastRow - detected.headerRow;
+  const values = sheet.getRange(detected.headerRow + 1, 1, numRows, detected.lastCol).getValues();
+  const rawList = [];
+
+  for (let i = 0; i < values.length; i++) {
+    const row = values[i];
+    const noVal = cols.no >= 0 ? row[cols.no] : '';
+    const kodeIata = cols.kode >= 0 ? String(row[cols.kode] || '').trim().toUpperCase() : '';
+    const namaBandara = cols.nama >= 0 ? String(row[cols.nama] || '').trim() : '';
+    if (isDspTotalOrEmptyRow(namaBandara, noVal, kodeIata)) continue;
+
+    let rawProv = cols.provinsi >= 0 ? String(row[cols.provinsi] || '').trim() : '';
+    if (!rawProv || rawProv === '-') {
+      const lookedUpProv = lookupProvinsiFromDspBandarUdara_(kodeIata, namaBandara, bandaraTabLookup);
+      if (lookedUpProv) rawProv = lookedUpProv;
+    }
+
+    let pengelola = cols.pengelola >= 0 ? String(row[cols.pengelola] || '').trim() : '';
+    if (!pengelola || pengelola === '-') {
+      const lookedUpPengelola = lookupPengelolaFromDspBandarUdara_(kodeIata, namaBandara, bandaraTabLookup);
+      if (lookedUpPengelola) pengelola = lookedUpPengelola;
+    }
+
+    const normProv = normalizeIndonesianProvince(rawProv);
+
+    rawList.push({
+      kodeIata: kodeIata,
+      namaBandara: namaBandara,
+      provinsi: normProv || rawProv || '-',
+      provinsiRaw: rawProv,
+      pengelola: pengelola || '-',
+      geoOrder: getProvinceGeoOrder(rawProv)
+    });
+  }
+
+  const sorted = sortAirportsByProvinceAcehToPapua(rawList).map(function (item, idx) {
+    return {
+      no: idx + 1,
+      kodeIata: item.kodeIata,
+      namaBandara: item.namaBandara,
+      provinsi: item.provinsi,
+      pengelola: item.pengelola,
+      geoOrder: item.geoOrder
+    };
+  });
+
+  return {
+    exists: true,
+    list: sorted,
+    count: sorted.length
+  };
+}
+
+/**
+ * Helper terpusat tunggal untuk seluruh KPI DSP (Dashboard & Halaman DSP).
+ * Sumber data 100% dikunci ke tab "Bandar Udara" dan tab "Belum Acceptance" pada Spreadsheet DSP.
+ * DILARANG mengambil fallback dari Master Bandara Sheet Utama maupun angka hardcode.
+ */
+function getDspAirportKpi_(dspSpreadsheet) {
+  let dspSs = dspSpreadsheet || null;
+  if (!dspSs) {
+    try {
+      dspSs = getSpreadsheetBySource('dsp');
+    } catch (err) {
+      const msg = 'ERROR getDspAirportKpi_: Gagal membuka Spreadsheet DSP: ' + (err && err.message ? err.message : String(err));
+      Logger.log(msg);
+      return {
+        source: 'dsp_tabs',
+        bandarUdaraExists: false,
+        belumAcceptanceExists: false,
+        totalBandaraDsp: 0,
+        coveredBandaraDsp: 0,
+        missingBandaraDsp: 0,
+        coveragePercent: 0,
+        totalMasterBandara: 0,
+        coveredMasterBandara: 0,
+        missingMasterBandara: 0,
+        missingAirports: [],
+        dspBandarUdaraList: [],
+        pengelolaByIata: {},
+        pengelolaByName: {},
+        error: msg
+      };
+    }
+  }
+
+  const bandaraTab = readDspBandarUdaraList(dspSs);
+  const belumTab = readDspBelumAcceptanceList(dspSs, bandaraTab);
+  const errors = [];
+
+  if (!bandaraTab.exists) {
+    const errMsg = 'Tab "Bandar Udara" tidak ditemukan pada Spreadsheet DSP.';
+    Logger.log('ERROR getDspAirportKpi_: ' + errMsg + ' Denominator KPI DSP dikembalikan 0 (tanpa fallback Master Bandara).');
+    errors.push(errMsg);
+  }
+  if (!belumTab.exists) {
+    const warnMsg = 'Tab "Belum Acceptance" tidak ditemukan pada Spreadsheet DSP.';
+    Logger.log('PERINGATAN getDspAirportKpi_: ' + warnMsg);
+    errors.push(warnMsg);
+  }
+
+  const totalBandaraDsp = bandaraTab.exists ? bandaraTab.count : 0;
+  const missingBandaraDsp = belumTab.exists ? belumTab.count : 0;
+  const coveredBandaraDsp = totalBandaraDsp > 0
+    ? Math.max(0, totalBandaraDsp - missingBandaraDsp)
+    : 0;
+  const coveragePercent = totalBandaraDsp > 0
+    ? Math.round((coveredBandaraDsp / totalBandaraDsp) * 100)
+    : 0;
+
+  return {
+    source: 'dsp_tabs',
+    bandarUdaraExists: bandaraTab.exists,
+    belumAcceptanceExists: belumTab.exists,
+    totalBandaraDsp: totalBandaraDsp,
+    coveredBandaraDsp: coveredBandaraDsp,
+    missingBandaraDsp: missingBandaraDsp,
+    coveragePercent: coveragePercent,
+    // Alias kompatibilitas mundur — 100% identik dengan tab Bandar Udara & Belum Acceptance DSP
+    totalMasterBandara: totalBandaraDsp,
+    coveredMasterBandara: coveredBandaraDsp,
+    missingMasterBandara: missingBandaraDsp,
+    missingAirports: belumTab.list,
+    dspBandarUdaraList: bandaraTab.list,
+    pengelolaByIata: bandaraTab.pengelolaByIata,
+    pengelolaByName: bandaraTab.pengelolaByName,
+    error: errors.join(' ')
+  };
+}
+
+function computeDspCoverageSummary(dspSs) {
+  return getDspAirportKpi_(dspSs);
+}
+
+function ensureDspSheetForYear(ss, category, year) {
+  const safeCategory = String(category || 'ACCEPTANCE').trim().toUpperCase() === 'ADDENDUM'
+    ? 'ADDENDUM'
+    : 'ACCEPTANCE';
+  const safeYear = resolveYearParam(year);
+  const targetName = safeCategory === 'ADDENDUM'
+    ? 'Acceptance Addendum ' + safeYear
+    : 'Acceptance ' + safeYear;
+
+  let sheet = ss.getSheetByName(targetName);
+  if (sheet) {
+    const resolved = resolveDspHeaderAndColumns(sheet);
+    return {
+      sheet: sheet,
+      sheetName: targetName,
+      headerRow: resolved.headerRow,
+      cols: resolved.cols,
+      totalCols: resolved.totalCols,
+      category: safeCategory,
+      year: safeYear
+    };
+  }
+
+  sheet = ss.insertSheet(targetName);
+  const titleText = safeCategory === 'ADDENDUM'
+    ? 'DAFTAR LEMBAR PENERIMAAN AMANDEMEN DOKUMEN STANDAR PELAYANAN TAHUN ' + safeYear
+    : 'DAFTAR LEMBAR PENERIMAAN DOKUMEN STANDAR PELAYANAN TAHUN ' + safeYear;
+  const headers = safeCategory === 'ADDENDUM' ? DSP_ADDENDUM_HEADERS : DSP_ACCEPTANCE_HEADERS;
+
+  const titleRange = sheet.getRange(1, 1, 1, 1);
+  titleRange.setValues([[titleText]]);
+  if (typeof titleRange.setFontWeight === 'function') titleRange.setFontWeight('bold');
+
+  const headerRange = sheet.getRange(3, 1, 1, DSP_TOTAL_COLS);
+  headerRange.setValues([headers]);
+  if (typeof headerRange.setFontWeight === 'function') headerRange.setFontWeight('bold');
+
+  const resolvedNew = resolveDspHeaderAndColumns(sheet);
+  return {
+    sheet: sheet,
+    sheetName: targetName,
+    headerRow: resolvedNew.headerRow,
+    cols: resolvedNew.cols,
+    totalCols: resolvedNew.totalCols,
+    category: safeCategory,
+    year: safeYear
+  };
+}
+
+function readDspRowsFromSheet(sheet, meta) {
+  const resolved = resolveDspHeaderAndColumns(sheet);
+  const headerRow = resolved.headerRow;
+  const cols = resolved.cols;
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= headerRow) return [];
+
+  const readCols = Math.max(resolved.totalCols, Math.min(12, sheet.getLastColumn()));
+  const numRows = lastRow - headerRow;
+  const values = sheet.getRange(headerRow + 1, 1, numRows, readCols).getValues();
+
+  const records = [];
+  for (let i = 0; i < values.length; i++) {
+    const r = values[i];
+    const bandarUdara = cols.bandarUdara >= 0 ? String(r[cols.bandarUdara] || '').trim() : '';
+    const nomorLembar = cols.nomorLembar >= 0 ? String(r[cols.nomorLembar] || '').trim() : '';
+    if (!bandarUdara && !nomorLembar) continue;
+    if (isDspTemplateRow(bandarUdara, nomorLembar)) continue;
+
+    const noVal = cols.no >= 0 ? r[cols.no] : '';
+    const nomorDsp = cols.nomorDsp >= 0 ? String(r[cols.nomorDsp] || '').trim() : '';
+    const pic = cols.pic >= 0 ? String(r[cols.pic] || '').trim() : '';
+    const tanggal = cols.tanggal >= 0 ? formatDspDateCellIndonesia(r[cols.tanggal]) : '';
+    const wilker = cols.wilker >= 0 ? String(r[cols.wilker] || '').trim() : '';
+    const ket = cols.ket >= 0 ? String(r[cols.ket] || '').trim() : '';
+
+    records.push({
+      rowNumber: headerRow + 1 + i,
+      sheetName: meta.sheetName,
+      category: meta.category,
+      year: meta.year,
+      no: String(noVal === null || noVal === undefined ? '' : noVal).trim(),
+      bandarUdara: bandarUdara,
+      nomorLembar: nomorLembar,
+      nomorDsp: nomorDsp,
+      pic: pic,
+      tanggal: tanggal,
+      wilker: wilker,
+      ket: ket
+    });
+  }
+  return records;
+}
+
+function getNextAcceptanceSequence(dspSpreadsheet) {
+  const ss = dspSpreadsheet || getSpreadsheetBySource('dsp');
+  const sheets = typeof ss.getSheets === 'function' ? ss.getSheets() : [];
+  let maxSeq = 0;
+
+  for (let s = 0; s < sheets.length; s++) {
+    const sh = sheets[s];
+    const name = typeof sh.getName === 'function' ? sh.getName() : '';
+    const meta = classifyDspSheet(name);
+    if (!meta || meta.category !== 'ACCEPTANCE') continue;
+    const rows = readDspRowsFromSheet(sh, meta);
+    for (let i = 0; i < rows.length; i++) {
+      const m = String(rows[i].nomorLembar || '').match(/\/DSP-(\d{4})\//i);
+      if (m) {
+        const seq = parseInt(m[1], 10);
+        if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+      }
+    }
+  }
+  return String(maxSeq + 1).padStart(4, '0');
+}
+
+function getNextAddendumSeq2ForDsp(dspSpreadsheet, dspSeq4) {
+  const ss = dspSpreadsheet || getSpreadsheetBySource('dsp');
+  const cleanSeq4 = String(dspSeq4 || '').replace(/\D/g, '').padStart(4, '0');
+  if (!cleanSeq4 || cleanSeq4 === '0000') return '01';
+  const sheets = typeof ss.getSheets === 'function' ? ss.getSheets() : [];
+  let maxAmend = 0;
+  const rx = new RegExp('/DSP-' + cleanSeq4 + '-(\\d{2})/', 'i');
+
+  for (let s = 0; s < sheets.length; s++) {
+    const sh = sheets[s];
+    const name = typeof sh.getName === 'function' ? sh.getName() : '';
+    const meta = classifyDspSheet(name);
+    if (!meta || meta.category !== 'ADDENDUM') continue;
+    const rows = readDspRowsFromSheet(sh, meta);
+    for (let i = 0; i < rows.length; i++) {
+      const m = String(rows[i].nomorLembar || '').match(rx);
+      if (m) {
+        const seq2 = parseInt(m[1], 10);
+        if (!isNaN(seq2) && seq2 > maxAmend) maxAmend = seq2;
+      }
+    }
+  }
+  return String(maxAmend + 1).padStart(2, '0');
+}
+
+function buildAcceptanceDirectoryFromRows(allAcceptanceRows, allAddendumRows) {
+  const addendumMaxBySeq4 = {};
+  for (let i = 0; i < allAddendumRows.length; i++) {
+    const m = String(allAddendumRows[i].nomorLembar || '').match(/\/DSP-(\d{4})-(\d{2})\//i);
+    if (m) {
+      const seq4 = m[1];
+      const seq2 = parseInt(m[2], 10);
+      if (!isNaN(seq2) && (!addendumMaxBySeq4[seq4] || seq2 > addendumMaxBySeq4[seq4])) {
+        addendumMaxBySeq4[seq4] = seq2;
+      }
+    }
+  }
+
+  // Urutkan Acceptance terbaru ke terlama agar data paling mutakhir dipilih saat deduplikasi
+  const sortedAcc = allAcceptanceRows.slice().sort(function (a, b) {
+    const yDiff = Number(b.year || 0) - Number(a.year || 0);
+    if (yDiff !== 0) return yDiff;
+    return b.rowNumber - a.rowNumber;
+  });
+
+  const seenMap = {};
+  const directory = [];
+  for (let i = 0; i < sortedAcc.length; i++) {
+    const row = sortedAcc[i];
+    const bandarUdara = String(row.bandarUdara || '').trim();
+    if (!bandarUdara) continue;
+    const nomorLembar = String(row.nomorLembar || '').trim();
+    const seqMatch = nomorLembar.match(/\/DSP-(\d{4})\//i);
+    const dspSeq4 = seqMatch ? seqMatch[1] : '';
+    const jenisSertifikat = /^RBU\//i.test(nomorLembar) ? 'RBU' : 'SBU';
+    const dedupKey = dspSeq4 ? ('SEQ:' + dspSeq4) : ('NAME:' + normalizeAirportName(bandarUdara));
+    if (seenMap[dedupKey]) continue;
+    seenMap[dedupKey] = true;
+
+    const nextAmendNum = (dspSeq4 && addendumMaxBySeq4[dspSeq4] ? addendumMaxBySeq4[dspSeq4] : 0) + 1;
+    directory.push({
+      bandarUdara: bandarUdara,
+      wilker: String(row.wilker || '').trim(),
+      jenisSertifikat: jenisSertifikat,
+      dspSeq4: dspSeq4,
+      nomorLembar: nomorLembar,
+      year: String(row.year || ''),
+      nextAmendmentSeq2: String(nextAmendNum).padStart(2, '0')
+    });
+  }
+
+  directory.sort(function (a, b) {
+    return a.bandarUdara.localeCompare(b.bandarUdara, 'id');
+  });
+  return directory;
+}
+
+function resolveDspHeaderAndColumnsFromValues_(allValues) {
+  const defaultCols = {
+    no: 0,
+    bandarUdara: 1,
+    nomorLembar: 2,
+    nomorDsp: 3,
+    pic: 4,
+    tanggal: 5,
+    wilker: 6,
+    ket: 7
+  };
+  if (!Array.isArray(allValues) || allValues.length === 0) {
+    return { headerRow: 3, totalCols: DSP_TOTAL_COLS, cols: defaultCols };
+  }
+  const scanCount = Math.min(6, allValues.length);
+  let maxColsInPreview = 0;
+  for (let r = 0; r < scanCount; r++) {
+    if (Array.isArray(allValues[r]) && allValues[r].length > maxColsInPreview) {
+      maxColsInPreview = allValues[r].length;
+    }
+  }
+  for (let r = 0; r < scanCount; r++) {
+    const row = Array.isArray(allValues[r]) ? allValues[r] : [];
+    let foundBandaraCol = -1;
+    for (let c = 0; c < row.length; c++) {
+      const cellStr = String(row[c] || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (cellStr.indexOf('bandar udara') !== -1) {
+        foundBandaraCol = c;
+        break;
+      }
+    }
+    if (foundBandaraCol !== -1) {
+      const cols = {
+        no: -1,
+        bandarUdara: foundBandaraCol,
+        nomorLembar: -1,
+        nomorDsp: -1,
+        pic: -1,
+        wilker: -1,
+        tanggal: -1,
+        ket: -1
+      };
+      let maxFoundCol = foundBandaraCol;
+      for (let c = 0; c < row.length; c++) {
+        const h = String(row[c] || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        if (!h) continue;
+        if (cols.no === -1 && (h === 'no' || h === 'no.')) {
+          cols.no = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (h.indexOf('bandar udara') !== -1) {
+          cols.bandarUdara = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.nomorLembar === -1 && (h.indexOf('nomor lembar') !== -1 || h.indexOf('no lembar') !== -1 || h.indexOf('no. lembar') !== -1)) {
+          cols.nomorLembar = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.nomorDsp === -1 && (h.indexOf('nomor dokumen') !== -1 || h.indexOf('no dokumen') !== -1 || h.indexOf('no. dokumen') !== -1)) {
+          cols.nomorDsp = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.wilker === -1 && (h.indexOf('wilker') !== -1 || h.indexOf('wilayah kerja') !== -1)) {
+          cols.wilker = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.tanggal === -1 && (h.indexOf('tanggal') !== -1 || h === 'tgl' || h === 'tgl.')) {
+          cols.tanggal = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.ket === -1 && (h === 'ket' || h === 'ket.' || h.indexOf('keterangan') !== -1)) {
+          cols.ket = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        } else if (cols.pic === -1 && (h === 'pic' || h.indexOf('pic') !== -1)) {
+          cols.pic = c;
+          if (c > maxFoundCol) maxFoundCol = c;
+        }
+      }
+      const totalCols = Math.max(maxFoundCol + 1, Math.min(12, maxColsInPreview));
+      return { headerRow: r + 1, totalCols: totalCols, cols: cols };
+    }
+  }
+  return { headerRow: 3, totalCols: Math.max(DSP_TOTAL_COLS, Math.min(12, maxColsInPreview)), cols: defaultCols };
+}
+
+function parseDspRowsFromValues_(allValues, meta) {
+  if (!Array.isArray(allValues) || allValues.length === 0) return [];
+  const resolved = resolveDspHeaderAndColumnsFromValues_(allValues);
+  const headerRow = resolved.headerRow;
+  const cols = resolved.cols;
+  if (allValues.length <= headerRow) return [];
+
+  const records = [];
+  for (let i = headerRow; i < allValues.length; i++) {
+    const r = Array.isArray(allValues[i]) ? allValues[i] : [];
+    const bandarUdara = cols.bandarUdara >= 0 ? String(r[cols.bandarUdara] || '').trim() : '';
+    const nomorLembar = cols.nomorLembar >= 0 ? String(r[cols.nomorLembar] || '').trim() : '';
+    if (!bandarUdara && !nomorLembar) continue;
+    if (isDspTemplateRow(bandarUdara, nomorLembar)) continue;
+
+    const noVal = cols.no >= 0 ? r[cols.no] : '';
+    const nomorDsp = cols.nomorDsp >= 0 ? String(r[cols.nomorDsp] || '').trim() : '';
+    const pic = cols.pic >= 0 ? String(r[cols.pic] || '').trim() : '';
+    const tanggal = cols.tanggal >= 0 ? formatDspDateCellIndonesia(r[cols.tanggal]) : '';
+    const wilker = cols.wilker >= 0 ? String(r[cols.wilker] || '').trim() : '';
+    const ket = cols.ket >= 0 ? String(r[cols.ket] || '').trim() : '';
+
+    records.push({
+      rowNumber: i + 1,
+      sheetName: meta.sheetName,
+      category: meta.category,
+      year: meta.year,
+      no: String(noVal === null || noVal === undefined ? '' : noVal).trim(),
+      bandarUdara: bandarUdara,
+      nomorLembar: nomorLembar,
+      nomorDsp: nomorDsp,
+      pic: pic,
+      tanggal: tanggal,
+      wilker: wilker,
+      ket: ket
+    });
+  }
+  return records;
+}
+
+function detectAirportTabHeaderRowFromValues_(allValues) {
+  if (!Array.isArray(allValues) || allValues.length === 0) {
+    return { headerRow: 1, cols: { no: 0, nama: 1, provinsi: 2, pengelola: 3, kode: -1 }, lastCol: 4 };
+  }
+  const scanRows = Math.min(5, allValues.length);
+  let lastCol = 1;
+  for (let r = 0; r < scanRows; r++) {
+    if (Array.isArray(allValues[r]) && allValues[r].length > lastCol) {
+      lastCol = allValues[r].length;
+    }
+  }
+  lastCol = Math.min(12, Math.max(1, lastCol));
+
+  let headerRow = 1;
+  let bestScore = -1;
+  let bestCols = { no: -1, nama: -1, provinsi: -1, pengelola: -1, kode: -1 };
+
+  for (let r = 0; r < scanRows; r++) {
+    const row = Array.isArray(allValues[r]) ? allValues[r] : [];
+    const cols = { no: -1, nama: -1, provinsi: -1, pengelola: -1, kode: -1 };
+    let score = 0;
+    for (let c = 0; c < row.length; c++) {
+      const h = String(row[c] || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!h) continue;
+      if (cols.no < 0 && (h === 'no' || h === 'no.' || h === 'nomor')) {
+        cols.no = c;
+        score += 1;
+      } else if (cols.kode < 0 && (h === 'kode iata' || h === 'iata' || h === 'kode bandara' || h.indexOf('kode') !== -1 || h.indexOf('iata') !== -1)) {
+        cols.kode = c;
+        score += 2;
+      } else if (cols.nama < 0 && (h === 'nama bandara' || h === 'nama bandar udara' || h === 'bandar udara' || h === 'bandara')) {
+        cols.nama = c;
+        score += 6;
+      } else if (cols.nama < 0 && h.length <= 40 && h.indexOf(' - ') === -1 && (h.indexOf('nama bandara') !== -1 || h.indexOf('nama bandar') !== -1 || h.indexOf('bandar udara') !== -1 || h.indexOf('bandara') !== -1 || h === 'nama')) {
+        cols.nama = c;
+        score += 4;
+      } else if (cols.provinsi < 0 && (h.indexOf('provinsi') !== -1 || h.indexOf('wilayah') !== -1)) {
+        cols.provinsi = c;
+        score += 2;
+      } else if (cols.pengelola < 0 && (h.indexOf('pengelola') !== -1 || h.indexOf('penyelenggara') !== -1 || h.indexOf('operator') !== -1)) {
+        cols.pengelola = c;
+        score += 2;
+      }
+    }
+    if (cols.nama >= 0 && score > bestScore) {
+      bestScore = score;
+      headerRow = r + 1;
+      bestCols = cols;
+    }
+  }
+
+  if (bestCols.nama < 0) {
+    bestCols = {
+      no: lastCol >= 2 ? 0 : -1,
+      nama: lastCol >= 2 ? 1 : 0,
+      provinsi: lastCol >= 3 ? 2 : -1,
+      pengelola: lastCol >= 4 ? 3 : -1,
+      kode: -1
+    };
+  }
+  return { headerRow: headerRow, cols: bestCols, lastCol: lastCol };
+}
+
+function parseDspBandarUdaraFromValues_(allValues, exists) {
+  if (!exists) {
+    return {
+      exists: false,
+      list: [],
+      count: 0,
+      pengelolaByIata: {},
+      pengelolaByName: {},
+      provinsiByIata: {},
+      provinsiByName: {}
+    };
+  }
+  const detected = detectAirportTabHeaderRowFromValues_(allValues);
+  if (!Array.isArray(allValues) || allValues.length <= detected.headerRow) {
+    return {
+      exists: true,
+      list: [],
+      count: 0,
+      pengelolaByIata: {},
+      pengelolaByName: {},
+      provinsiByIata: {},
+      provinsiByName: {}
+    };
+  }
+
+  const cols = detected.cols;
+  const list = [];
+  const pengelolaByIata = {};
+  const pengelolaByName = {};
+  const provinsiByIata = {};
+  const provinsiByName = {};
+
+  for (let i = detected.headerRow; i < allValues.length; i++) {
+    const row = Array.isArray(allValues[i]) ? allValues[i] : [];
+    const noVal = cols.no >= 0 ? row[cols.no] : '';
+    const kodeIata = cols.kode >= 0 ? String(row[cols.kode] || '').trim().toUpperCase() : '';
+    const namaBandara = cols.nama >= 0 ? String(row[cols.nama] || '').trim() : '';
+    if (isDspTotalOrEmptyRow(namaBandara, noVal, kodeIata)) continue;
+
+    const rawProv = cols.provinsi >= 0 ? String(row[cols.provinsi] || '').trim() : '';
+    const pengelola = cols.pengelola >= 0 ? String(row[cols.pengelola] || '').trim() : '';
+    const normProv = normalizeIndonesianProvince(rawProv);
+    const resolvedProv = normProv || rawProv || '';
+
+    list.push({
+      no: list.length + 1,
+      kodeIata: kodeIata,
+      namaBandara: namaBandara,
+      provinsi: resolvedProv,
+      pengelola: pengelola,
+      geoOrder: getProvinceGeoOrder(rawProv)
+    });
+
+    const normFull = normalizeAirportName(namaBandara);
+    const normCore = extractDspAirportCoreKey_(namaBandara);
+
+    if (pengelola && pengelola !== '-') {
+      if (kodeIata && !pengelolaByIata[kodeIata]) pengelolaByIata[kodeIata] = pengelola;
+      if (normFull && !pengelolaByName[normFull]) pengelolaByName[normFull] = pengelola;
+      if (normCore && !pengelolaByName[normCore]) pengelolaByName[normCore] = pengelola;
+    }
+
+    if (resolvedProv && resolvedProv !== '-') {
+      if (kodeIata && !provinsiByIata[kodeIata]) provinsiByIata[kodeIata] = resolvedProv;
+      if (normFull && !provinsiByName[normFull]) provinsiByName[normFull] = resolvedProv;
+      if (normCore && !provinsiByName[normCore]) provinsiByName[normCore] = resolvedProv;
+    }
+  }
+
+  return {
+    exists: true,
+    list: list,
+    count: list.length,
+    pengelolaByIata: pengelolaByIata,
+    pengelolaByName: pengelolaByName,
+    provinsiByIata: provinsiByIata,
+    provinsiByName: provinsiByName
+  };
+}
+
+function parseDspBelumAcceptanceFromValues_(allValues, exists, bandaraTabLookup) {
+  if (!exists) {
+    return { exists: false, list: [], count: 0 };
+  }
+  const detected = detectAirportTabHeaderRowFromValues_(allValues);
+  if (!Array.isArray(allValues) || allValues.length <= detected.headerRow) {
+    return { exists: true, list: [], count: 0 };
+  }
+
+  const cols = detected.cols;
+  const rawList = [];
+  for (let i = detected.headerRow; i < allValues.length; i++) {
+    const row = Array.isArray(allValues[i]) ? allValues[i] : [];
+    const noVal = cols.no >= 0 ? row[cols.no] : '';
+    const kodeIata = cols.kode >= 0 ? String(row[cols.kode] || '').trim().toUpperCase() : '';
+    const namaBandara = cols.nama >= 0 ? String(row[cols.nama] || '').trim() : '';
+    if (isDspTotalOrEmptyRow(namaBandara, noVal, kodeIata)) continue;
+
+    let rawProv = cols.provinsi >= 0 ? String(row[cols.provinsi] || '').trim() : '';
+    if (!rawProv || rawProv === '-') {
+      const lookedUpProv = lookupProvinsiFromDspBandarUdara_(kodeIata, namaBandara, bandaraTabLookup);
+      if (lookedUpProv) rawProv = lookedUpProv;
+    }
+
+    let pengelola = cols.pengelola >= 0 ? String(row[cols.pengelola] || '').trim() : '';
+    if (!pengelola || pengelola === '-') {
+      const lookedUpPengelola = lookupPengelolaFromDspBandarUdara_(kodeIata, namaBandara, bandaraTabLookup);
+      if (lookedUpPengelola) pengelola = lookedUpPengelola;
+    }
+
+    const normProv = normalizeIndonesianProvince(rawProv);
+    rawList.push({
+      kodeIata: kodeIata,
+      namaBandara: namaBandara,
+      provinsi: normProv || rawProv || '-',
+      provinsiRaw: rawProv,
+      pengelola: pengelola || '-',
+      geoOrder: getProvinceGeoOrder(rawProv)
+    });
+  }
+
+  const sorted = sortAirportsByProvinceAcehToPapua(rawList).map(function (item, idx) {
+    return {
+      no: idx + 1,
+      kodeIata: item.kodeIata,
+      namaBandara: item.namaBandara,
+      provinsi: item.provinsi,
+      pengelola: item.pengelola,
+      geoOrder: item.geoOrder
+    };
+  });
+
+  return {
+    exists: true,
+    list: sorted,
+    count: sorted.length
+  };
+}
+
+function buildDspAirportKpiFromTabs_(bandaraTab, belumTab) {
+  const errors = [];
+  if (!bandaraTab || !bandaraTab.exists) {
+    const errMsg = 'Tab "Bandar Udara" tidak ditemukan pada Spreadsheet DSP.';
+    Logger.log('ERROR getDspAirportKpi_: ' + errMsg + ' Denominator KPI DSP dikembalikan 0 (tanpa fallback Master Bandara).');
+    errors.push(errMsg);
+  }
+  if (!belumTab || !belumTab.exists) {
+    const warnMsg = 'Tab "Belum Acceptance" tidak ditemukan pada Spreadsheet DSP.';
+    Logger.log('PERINGATAN getDspAirportKpi_: ' + warnMsg);
+    errors.push(warnMsg);
+  }
+
+  const totalBandaraDsp = bandaraTab && bandaraTab.exists ? bandaraTab.count : 0;
+  const missingBandaraDsp = belumTab && belumTab.exists ? belumTab.count : 0;
+  const coveredBandaraDsp = totalBandaraDsp > 0
+    ? Math.max(0, totalBandaraDsp - missingBandaraDsp)
+    : 0;
+  const coveragePercent = totalBandaraDsp > 0
+    ? Math.round((coveredBandaraDsp / totalBandaraDsp) * 100)
+    : 0;
+
+  return {
+    source: 'dsp_tabs',
+    bandarUdaraExists: Boolean(bandaraTab && bandaraTab.exists),
+    belumAcceptanceExists: Boolean(belumTab && belumTab.exists),
+    totalBandaraDsp: totalBandaraDsp,
+    coveredBandaraDsp: coveredBandaraDsp,
+    missingBandaraDsp: missingBandaraDsp,
+    coveragePercent: coveragePercent,
+    totalMasterBandara: totalBandaraDsp,
+    coveredMasterBandara: coveredBandaraDsp,
+    missingMasterBandara: missingBandaraDsp,
+    missingAirports: belumTab ? belumTab.list : [],
+    dspBandarUdaraList: bandaraTab ? bandaraTab.list : [],
+    error: errors.join(' ')
+  };
+}
+
+/**
+ * Membaca seluruh tab DSP (Acceptance*, Addendum*, Bandar Udara, Belum Acceptance)
+ * dalam 1x SheetsEngine_.batchReadTabs dan menyimpannya ke CacheManager_ (auto-chunked).
+ */
+function readDspBundleCached_(forceRefresh, dspSsOptional) {
+  const cacheKey = 'dsp:bundle';
+  const bypass = Boolean(forceRefresh);
+
+  if (!bypass) {
+    const cached = CacheManager_.getEntry(cacheKey);
+    if (cached && cached.data && typeof cached.data === 'object') {
+      return {
+        bundle: cached.data,
+        cacheInfo: {
+          hit: true,
+          engine: cached.engine || 'spreadsheet_app',
+          syncedAt: cached.savedAt || formatIsoNow()
+        }
+      };
+    }
+  }
+
+  const dspId = resolveSpreadsheetIdForModule_('dsp', dspSsOptional);
+  const titleRes = SheetsEngine_.listSheetTitlesDetailed(dspId, dspSsOptional);
+  const titles = titleRes.titles || [];
+
+  const dspMetas = [];
+  let bandarUdaraTabName = '';
+  let belumAcceptanceTabName = '';
+  const tabsToRead = [];
+
+  for (let i = 0; i < titles.length; i++) {
+    const name = titles[i];
+    const lower = String(name || '').trim().toLowerCase();
+    const meta = classifyDspSheet(name);
+    if (meta) {
+      dspMetas.push(meta);
+      tabsToRead.push(name);
+    } else if (!bandarUdaraTabName && lower === 'bandar udara') {
+      bandarUdaraTabName = name;
+      tabsToRead.push(name);
+    } else if (!belumAcceptanceTabName && lower === 'belum acceptance') {
+      belumAcceptanceTabName = name;
+      tabsToRead.push(name);
+    }
+  }
+
+  const batchRes = SheetsEngine_.batchReadTabsDetailed(dspId, tabsToRead, dspSsOptional);
+  const dataMap = batchRes.data || {};
+  const engineUsed = batchRes.engine || titleRes.engine || 'spreadsheet_app';
+
+  const allAcceptanceRows = [];
+  const allAddendumRows = [];
+  for (let i = 0; i < dspMetas.length; i++) {
+    const meta = dspMetas[i];
+    const sheetRows = parseDspRowsFromValues_(dataMap[meta.sheetName] || [], meta);
+    if (meta.category === 'ACCEPTANCE') {
+      for (let a = 0; a < sheetRows.length; a++) allAcceptanceRows.push(sheetRows[a]);
+    } else if (meta.category === 'ADDENDUM') {
+      for (let d = 0; d < sheetRows.length; d++) allAddendumRows.push(sheetRows[d]);
+    }
+  }
+
+  let maxAccSeq = 0;
+  let allAcceptanceSbu = 0;
+  let allAcceptanceRbu = 0;
+  for (let i = 0; i < allAcceptanceRows.length; i++) {
+    const nl = String(allAcceptanceRows[i].nomorLembar || '').trim();
+    if (/^SBU\//i.test(nl)) allAcceptanceSbu++;
+    else if (/^RBU\//i.test(nl)) allAcceptanceRbu++;
+    const m = nl.match(/\/DSP-(\d{4})\//i);
+    if (m) {
+      const seq = parseInt(m[1], 10);
+      if (!isNaN(seq) && seq > maxAccSeq) maxAccSeq = seq;
+    }
+  }
+  const nextAcceptanceSeq = String(maxAccSeq + 1).padStart(4, '0');
+
+  const bandaraTab = parseDspBandarUdaraFromValues_(
+    bandarUdaraTabName ? (dataMap[bandarUdaraTabName] || []) : [],
+    Boolean(bandarUdaraTabName)
+  );
+  const belumTab = parseDspBelumAcceptanceFromValues_(
+    belumAcceptanceTabName ? (dataMap[belumAcceptanceTabName] || []) : [],
+    Boolean(belumAcceptanceTabName),
+    bandaraTab
+  );
+  const dspKpi = buildDspAirportKpiFromTabs_(bandaraTab, belumTab);
+  const acceptanceDirectory = buildAcceptanceDirectoryFromRows(allAcceptanceRows, allAddendumRows);
+
+  const syncedAt = formatIsoNow();
+  const bundle = {
+    allAcceptanceRows: allAcceptanceRows,
+    allAddendumRows: allAddendumRows,
+    allAcceptanceSbu: allAcceptanceSbu,
+    allAcceptanceRbu: allAcceptanceRbu,
+    nextAcceptanceSeq: nextAcceptanceSeq,
+    dspKpi: dspKpi,
+    acceptanceDirectory: acceptanceDirectory
+  };
+
+  const modCfg = getModuleConfig_('dsp');
+  CacheManager_.set(cacheKey, bundle, modCfg ? modCfg.ttlSeconds : 300, {
+    moduleKey: 'dsp',
+    engine: engineUsed,
+    savedAt: syncedAt
+  });
+
+  return {
+    bundle: bundle,
+    cacheInfo: {
+      hit: false,
+      engine: engineUsed,
+      syncedAt: syncedAt
+    }
+  };
+}
+
+function handleGetDspDataRequest(token, params) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return jsonResponse({
+      status: 'error',
+      code: 401,
+      message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+    });
+  }
+
+  const p = params || {};
+  const filterCat = String(p.category || 'ALL').trim().toUpperCase();
+  const filterYear = String(p.year || 'ALL').trim().toUpperCase();
+  const forceRefresh = isForceRefreshFlag_(p);
+
+  const loaded = readDspBundleCached_(forceRefresh);
+  const bundle = loaded.bundle;
+  const allAcceptanceRows = Array.isArray(bundle.allAcceptanceRows) ? bundle.allAcceptanceRows : [];
+  const allAddendumRows = Array.isArray(bundle.allAddendumRows) ? bundle.allAddendumRows : [];
+  const dspKpi = bundle.dspKpi || buildDspAirportKpiFromTabs_(null, null);
+
+  const sourceRows = filterCat === 'ACCEPTANCE'
+    ? allAcceptanceRows
+    : (filterCat === 'ADDENDUM' ? allAddendumRows : allAcceptanceRows.concat(allAddendumRows));
+
+  const yearsSet = {};
+  const wilkerSet = {};
+  const allRows = [];
+
+  for (let i = 0; i < sourceRows.length; i++) {
+    const row = sourceRows[i];
+    if (row.year) yearsSet[row.year] = true;
+    if (row.wilker) wilkerSet[row.wilker] = true;
+    if (filterYear !== 'ALL' && row.year !== filterYear) continue;
+    allRows.push(row);
+  }
+
+  const availableYears = Object.keys(yearsSet).sort(function (a, b) {
+    return Number(b) - Number(a);
+  });
+  const availableWilker = Object.keys(wilkerSet).sort(function (a, b) {
+    return a.localeCompare(b, 'id');
+  });
+
+  // Urutkan terbaru ke terlama berdasarkan tahun lalu nomor urut
+  allRows.sort(function (a, b) {
+    const yDiff = Number(b.year || 0) - Number(a.year || 0);
+    if (yDiff !== 0) return yDiff;
+    const noA = parseInt(a.no, 10);
+    const noB = parseInt(b.no, 10);
+    if (!isNaN(noA) && !isNaN(noB) && noA !== noB) return noB - noA;
+    return b.rowNumber - a.rowNumber;
+  });
+
+  let filteredSbu = 0;
+  let filteredRbu = 0;
+  for (let i = 0; i < allRows.length; i++) {
+    const nl = String(allRows[i].nomorLembar || '').trim();
+    if (/^SBU\//i.test(nl)) filteredSbu++;
+    else if (/^RBU\//i.test(nl)) filteredRbu++;
+  }
+
+  return jsonResponse({
+    status: 'success',
+    category: filterCat,
+    year: filterYear,
+    availableYears: availableYears,
+    availableWilker: availableWilker,
+    total: allRows.length,
+    dspKpi: {
+      totalBandaraDsp: dspKpi.totalBandaraDsp,
+      coveredBandaraDsp: dspKpi.coveredBandaraDsp,
+      missingBandaraDsp: dspKpi.missingBandaraDsp,
+      coveragePercent: dspKpi.coveragePercent,
+      error: dspKpi.error || ''
+    },
+    kpi: {
+      totalBandaraDsp: dspKpi.totalBandaraDsp,
+      coveredBandaraDsp: dspKpi.coveredBandaraDsp,
+      missingBandaraDsp: dspKpi.missingBandaraDsp,
+      coveragePercent: dspKpi.coveragePercent,
+      // Alias kompatibilitas mundur (dikunci ke tab Bandar Udara & Belum Acceptance DSP)
+      totalMasterBandara: dspKpi.totalBandaraDsp,
+      coveredMasterBandara: dspKpi.coveredBandaraDsp,
+      missingMasterBandara: dspKpi.missingBandaraDsp,
+      filteredTotal: allRows.length,
+      filteredSbu: filteredSbu,
+      filteredRbu: filteredRbu,
+      allAcceptanceSbu: Number(bundle.allAcceptanceSbu || 0),
+      allAcceptanceRbu: Number(bundle.allAcceptanceRbu || 0),
+      error: dspKpi.error || ''
+    },
+    missingAirports: dspKpi.missingAirports || [],
+    nextAcceptanceSeq: bundle.nextAcceptanceSeq || '0001',
+    acceptanceDirectory: bundle.acceptanceDirectory || [],
+    dspBandarUdaraList: dspKpi.dspBandarUdaraList || [],
+    masterAirports: dspKpi.dspBandarUdaraList || [],
+    data: allRows,
+    cacheInfo: loaded.cacheInfo
+  });
+}
+
+function handleCreateDspRecord(token, payload) {
+  const auth = requireModuleMutation(token, 'DSP', 'CREATE');
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
+
+  const p = payload || {};
+  const category = String(p.category || 'ACCEPTANCE').trim().toUpperCase() === 'ADDENDUM' ? 'ADDENDUM' : 'ACCEPTANCE';
+  const year = resolveYearParam(p.year, p.tanggal);
+  const bandarUdara = String(p.bandarUdara || '').trim();
+  const rawNomorLembar = String(p.nomorLembar || '').trim();
+  const nomorDsp = String(p.nomorDsp || '').trim();
+  const pic = String(p.pic || '').trim();
+  const rawTanggal = String(p.tanggal || '').trim();
+  const tanggalFormatted = formatDspDateCellIndonesia(rawTanggal);
+  const wilker = String(p.wilker || '').trim();
+  const ket = String(p.ket || '').trim();
+
+  if (!bandarUdara && !rawNomorLembar) {
+    return jsonResponse({
+      status: 'error',
+      code: 400,
+      message: 'Bandar Udara atau Nomor Lembar Penerimaan wajib diisi.'
+    });
+  }
+
+  return withScriptLock(function () {
+    const ss = getSpreadsheetBySource('dsp');
+    const info = ensureDspSheetForYear(ss, category, year);
+    const sheet = info.sheet;
+    const headerRow = info.headerRow;
+    const cols = info.cols;
+
+    // Susun Nomor Lembar otomatis di dalam ScriptLock untuk mencegah duplikasi lintas pengguna
+    let finalNomorLembar = rawNomorLembar;
+    const dateParts = extractDspRomanMonthAndYear(rawTanggal || tanggalFormatted, year);
+    const isPlaceholderNomor = isDspTemplateRow(bandarUdara, rawNomorLembar);
+    const shouldAutoNumber = !finalNomorLembar || isPlaceholderNomor || p.autoGenerateNumber === true || (p.isManualNomor === false);
+
+    if (category === 'ACCEPTANCE' && shouldAutoNumber) {
+      const nextSeq4 = getNextAcceptanceSequence(ss);
+      const jenisRaw = String(p.jenisSertifikat || '').trim().toUpperCase();
+      const jenis = (jenisRaw === 'RBU' || (!jenisRaw && /^RBU\//i.test(rawNomorLembar))) ? 'RBU' : 'SBU';
+      finalNomorLembar = jenis + '/DSP-' + nextSeq4 + '/' + dateParts.romanMonth + '/' + dateParts.year;
+    } else if (category === 'ADDENDUM' && shouldAutoNumber) {
+      const jenisRaw = String(p.jenisSertifikat || '').trim().toUpperCase();
+      const jenis = (jenisRaw === 'RBU' || (!jenisRaw && /^RBU\//i.test(rawNomorLembar))) ? 'RBU' : 'SBU';
+      let dspSeq4 = String(p.dspSeq4 || '').replace(/\D/g, '');
+      if (!dspSeq4) {
+        const parsedAdd = rawNomorLembar.match(/\/DSP-(\d{4})(?:-\d{2})?\//i);
+        if (parsedAdd) dspSeq4 = parsedAdd[1];
+      }
+      if (dspSeq4) {
+        const paddedSeq4 = dspSeq4.padStart(4, '0');
+        let seq2 = String(p.amendmentSeq || '').replace(/\D/g, '');
+        if (seq2) {
+          seq2 = seq2.padStart(2, '0');
+        } else {
+          seq2 = getNextAddendumSeq2ForDsp(ss, paddedSeq4);
+        }
+        finalNomorLembar = jenis + '/DSP-' + paddedSeq4 + '-' + seq2 + '/' + dateParts.romanMonth + '/' + dateParts.year;
+      }
+    }
+
+    const lastRow = sheet.getLastRow();
+    const scanCols = Math.max(info.totalCols, Math.min(12, sheet.getLastColumn() || DSP_TOTAL_COLS));
+    let maxValidNo = 0;
+    let lastValidDataRow = headerRow;
+    let templateRow = -1;
+
+    if (lastRow > headerRow) {
+      const numRows = lastRow - headerRow;
+      const existing = sheet.getRange(headerRow + 1, 1, numRows, scanCols).getValues();
+      for (let i = 0; i < existing.length; i++) {
+        const rowArr = existing[i];
+        const b = cols.bandarUdara >= 0 ? String(rowArr[cols.bandarUdara] || '').trim() : '';
+        const c = cols.nomorLembar >= 0 ? String(rowArr[cols.nomorLembar] || '').trim() : '';
+        const absRow = headerRow + 1 + i;
+
+        if (isDspTemplateRow(b, c)) {
+          if (templateRow === -1) templateRow = absRow;
+          continue;
+        }
+        if (b || c) {
+          if (templateRow === -1) {
+            lastValidDataRow = absRow;
+          }
+          const rawNo = cols.no >= 0 ? String(rowArr[cols.no] || '').trim() : '';
+          const n = parseInt(rawNo, 10);
+          if (!isNaN(n) && n > maxValidNo) maxValidNo = n;
+        }
+      }
+    }
+
+    let targetRow = lastValidDataRow + 1;
+    if (templateRow !== -1) {
+      if (lastValidDataRow + 1 < templateRow) {
+        // Sudah ada baris kosong tepat di atas baris template
+        targetRow = lastValidDataRow + 1;
+      } else {
+        // Sisipkan baris baru tepat di atas baris template agar template tetap utuh di bawah
+        if (typeof sheet.insertRowBefore === 'function') {
+          sheet.insertRowBefore(templateRow);
+        }
+        targetRow = templateRow;
+      }
+    }
+
+    const nextNo = maxValidNo + 1;
+    let maxColIdx = 0;
+    Object.keys(cols).forEach(function (k) {
+      if (cols[k] > maxColIdx) maxColIdx = cols[k];
+    });
+    const writeCols = Math.max(maxColIdx + 1, 1);
+    const outRow = [];
+    for (let c = 0; c < writeCols; c++) outRow.push('');
+
+    if (cols.no >= 0) outRow[cols.no] = nextNo;
+    if (cols.bandarUdara >= 0) outRow[cols.bandarUdara] = bandarUdara;
+    if (cols.nomorLembar >= 0) outRow[cols.nomorLembar] = finalNomorLembar;
+    if (cols.nomorDsp >= 0) outRow[cols.nomorDsp] = nomorDsp;
+    if (cols.pic >= 0) outRow[cols.pic] = pic;
+    if (cols.tanggal >= 0) {
+      const tanggalCell = sheet.getRange(targetRow, cols.tanggal + 1);
+      if (typeof tanggalCell.setNumberFormat === 'function') {
+        tanggalCell.setNumberFormat('@');
+      }
+      outRow[cols.tanggal] = tanggalFormatted;
+    }
+    if (cols.wilker >= 0) outRow[cols.wilker] = wilker;
+    if (cols.ket >= 0) outRow[cols.ket] = ket;
+
+    sheet.getRange(targetRow, 1, 1, writeCols).setValues([outRow]);
+    CacheManager_.invalidateModule('dsp');
+
+    const modulLabel = category === 'ADDENDUM' ? 'DSP - Amandemen' : 'DSP - Lembar Penerimaan';
+    appendActivityLog(
+      user,
+      modulLabel,
+      'TAMBAH',
+      finalNomorLembar || bandarUdara,
+      'Tambah data pada ' + info.sheetName + ' — Bandara: ' + (bandarUdara || '-') + '; WILKER: ' + (wilker || '-')
+    );
+
+    return jsonResponse({
+      status: 'success',
+      message: 'Data ' + modulLabel + ' berhasil disimpan.',
+      sheetName: info.sheetName,
+      rowNumber: targetRow,
+      record: {
+        rowNumber: targetRow,
+        sheetName: info.sheetName,
+        category: category,
+        year: year,
+        no: String(nextNo),
+        bandarUdara: bandarUdara,
+        nomorLembar: finalNomorLembar,
+        nomorDsp: nomorDsp,
+        pic: pic,
+        tanggal: tanggalFormatted,
+        wilker: wilker,
+        ket: ket
+      }
+    });
+  });
+}
+
+function handleUpdateDspRecord(token, payload) {
+  const auth = requireModuleMutation(token, 'DSP', 'UPDATE');
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
+
+  const p = payload || {};
+  const sheetName = String(p.sheetName || '').trim();
+  const rowNumber = parseInt(String(p.rowNumber || ''), 10);
+  const meta = classifyDspSheet(sheetName);
+  if (!meta || isNaN(rowNumber) || rowNumber < 2) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Parameter tab atau baris DSP tidak valid.' });
+  }
+
+  return withScriptLock(function () {
+    const ss = getSpreadsheetBySource('dsp');
+    const sheet = ss.getSheetByName(sheetName);
+    if (!sheet) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Tab DSP "' + sheetName + '" tidak ditemukan.' });
+    }
+    const resolved = resolveDspHeaderAndColumns(sheet);
+    const headerRow = resolved.headerRow;
+    const cols = resolved.cols;
+    if (rowNumber <= headerRow || rowNumber > sheet.getLastRow()) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Baris data DSP tidak ditemukan.' });
+    }
+
+    const readCols = Math.max(resolved.totalCols, Math.min(12, sheet.getLastColumn()));
+    const oldRow = sheet.getRange(rowNumber, 1, 1, readCols).getValues()[0];
+    const oldVals = {
+      bandarUdara: cols.bandarUdara >= 0 ? String(oldRow[cols.bandarUdara] || '').trim() : '',
+      nomorLembar: cols.nomorLembar >= 0 ? String(oldRow[cols.nomorLembar] || '').trim() : '',
+      nomorDsp: cols.nomorDsp >= 0 ? String(oldRow[cols.nomorDsp] || '').trim() : '',
+      pic: cols.pic >= 0 ? String(oldRow[cols.pic] || '').trim() : '',
+      tanggal: cols.tanggal >= 0 ? formatDspDateCellIndonesia(oldRow[cols.tanggal]) : '',
+      wilker: cols.wilker >= 0 ? String(oldRow[cols.wilker] || '').trim() : '',
+      ket: cols.ket >= 0 ? String(oldRow[cols.ket] || '').trim() : ''
+    };
+
+    if (isDspTemplateRow(oldVals.bandarUdara, oldVals.nomorLembar)) {
+      return jsonResponse({ status: 'error', code: 400, message: 'Baris template penomoran tidak dapat diubah.' });
+    }
+
+    const newVals = {
+      bandarUdara: String(p.bandarUdara !== undefined ? p.bandarUdara : oldVals.bandarUdara).trim(),
+      nomorLembar: String(p.nomorLembar !== undefined ? p.nomorLembar : oldVals.nomorLembar).trim(),
+      nomorDsp: String(p.nomorDsp !== undefined ? p.nomorDsp : oldVals.nomorDsp).trim(),
+      pic: String(p.pic !== undefined ? p.pic : oldVals.pic).trim(),
+      tanggal: p.tanggal !== undefined ? formatDspDateCellIndonesia(p.tanggal) : oldVals.tanggal,
+      wilker: String(p.wilker !== undefined ? p.wilker : oldVals.wilker).trim(),
+      ket: String(p.ket !== undefined ? p.ket : oldVals.ket).trim()
+    };
+
+    if (!newVals.bandarUdara && !newVals.nomorLembar) {
+      return jsonResponse({ status: 'error', code: 400, message: 'Bandar Udara atau Nomor Lembar Penerimaan wajib diisi.' });
+    }
+
+    const updatedRow = oldRow.slice();
+    if (cols.bandarUdara >= 0) updatedRow[cols.bandarUdara] = newVals.bandarUdara;
+    if (cols.nomorLembar >= 0) updatedRow[cols.nomorLembar] = newVals.nomorLembar;
+    if (cols.nomorDsp >= 0) updatedRow[cols.nomorDsp] = newVals.nomorDsp;
+    if (cols.pic >= 0) updatedRow[cols.pic] = newVals.pic;
+    if (cols.tanggal >= 0) {
+      const tanggalCell = sheet.getRange(rowNumber, cols.tanggal + 1);
+      if (typeof tanggalCell.setNumberFormat === 'function') tanggalCell.setNumberFormat('@');
+      updatedRow[cols.tanggal] = newVals.tanggal;
+    }
+    if (cols.wilker >= 0) updatedRow[cols.wilker] = newVals.wilker;
+    if (cols.ket >= 0) updatedRow[cols.ket] = newVals.ket;
+
+    sheet.getRange(rowNumber, 1, 1, readCols).setValues([updatedRow]);
+    CacheManager_.invalidateModule('dsp');
+
+    const fieldLabels = {
+      bandarUdara: 'Bandar Udara',
+      nomorLembar: 'Nomor Lembar',
+      nomorDsp: 'Nomor DSP',
+      pic: 'PIC',
+      tanggal: 'Tanggal',
+      wilker: 'WILKER',
+      ket: 'Ket'
+    };
+    const diffs = [];
+    Object.keys(fieldLabels).forEach(function (k) {
+      if (oldVals[k] !== newVals[k]) {
+        diffs.push(fieldLabels[k] + ': ' + (oldVals[k] || '-') + ' -> ' + (newVals[k] || '-'));
+      }
+    });
+
+    const modulLabel = meta.category === 'ADDENDUM' ? 'DSP - Amandemen' : 'DSP - Lembar Penerimaan';
+    appendActivityLog(
+      user,
+      modulLabel,
+      'EDIT',
+      newVals.nomorLembar || newVals.bandarUdara,
+      diffs.length > 0 ? diffs.join('; ') : 'Pembaruan baris ' + rowNumber + ' pada ' + sheetName
+    );
+
+    return jsonResponse({
+      status: 'success',
+      message: 'Data ' + modulLabel + ' berhasil diperbarui.',
+      record: {
+        rowNumber: rowNumber,
+        sheetName: sheetName,
+        category: meta.category,
+        year: meta.year,
+        no: cols.no >= 0 ? String(oldRow[cols.no] || '').trim() : '',
+        bandarUdara: newVals.bandarUdara,
+        nomorLembar: newVals.nomorLembar,
+        nomorDsp: newVals.nomorDsp,
+        pic: newVals.pic,
+        tanggal: newVals.tanggal,
+        wilker: newVals.wilker,
+        ket: newVals.ket
+      }
+    });
+  });
+}
+
+function handleDeleteDspRecord(token, payload) {
+  const auth = requireModuleMutation(token, 'DSP', 'DELETE');
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
+
+  const p = payload || {};
+  const sheetName = String(p.sheetName || '').trim();
+  const rowNumber = parseInt(String(p.rowNumber || ''), 10);
+  const meta = classifyDspSheet(sheetName);
+  if (!meta || isNaN(rowNumber) || rowNumber < 2) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Parameter tab atau baris DSP tidak valid.' });
+  }
+
+  return withScriptLock(function () {
+    const ss = getSpreadsheetBySource('dsp');
+    const sheet = ss.getSheetByName(sheetName);
+    if (!sheet) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Tab DSP "' + sheetName + '" tidak ditemukan.' });
+    }
+    const resolved = resolveDspHeaderAndColumns(sheet);
+    const headerRow = resolved.headerRow;
+    const cols = resolved.cols;
+    if (rowNumber <= headerRow || rowNumber > sheet.getLastRow()) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Baris data DSP tidak ditemukan.' });
+    }
+
+    const readCols = Math.max(resolved.totalCols, Math.min(12, sheet.getLastColumn()));
+    const rowValues = sheet.getRange(rowNumber, 1, 1, readCols).getValues()[0];
+    const snapshot = {
+      sheetName: sheetName,
+      no: cols.no >= 0 ? String(rowValues[cols.no] || '').trim() : '',
+      bandarUdara: cols.bandarUdara >= 0 ? String(rowValues[cols.bandarUdara] || '').trim() : '',
+      nomorLembar: cols.nomorLembar >= 0 ? String(rowValues[cols.nomorLembar] || '').trim() : '',
+      nomorDsp: cols.nomorDsp >= 0 ? String(rowValues[cols.nomorDsp] || '').trim() : '',
+      pic: cols.pic >= 0 ? String(rowValues[cols.pic] || '').trim() : '',
+      tanggal: cols.tanggal >= 0 ? formatDspDateCellIndonesia(rowValues[cols.tanggal]) : '',
+      wilker: cols.wilker >= 0 ? String(rowValues[cols.wilker] || '').trim() : '',
+      ket: cols.ket >= 0 ? String(rowValues[cols.ket] || '').trim() : ''
+    };
+
+    if (isDspTemplateRow(snapshot.bandarUdara, snapshot.nomorLembar)) {
+      return jsonResponse({ status: 'error', code: 400, message: 'Baris template penomoran tidak dapat dihapus.' });
+    }
+
+    if (p.expectedBandarUdara && snapshot.bandarUdara && String(p.expectedBandarUdara).trim() !== snapshot.bandarUdara) {
+      return jsonResponse({
+        status: 'error',
+        code: 409,
+        message: 'Data pada baris tersebut telah berubah. Muat ulang halaman sebelum menghapus.'
+      });
+    }
+
+    const modulLabel = meta.category === 'ADDENDUM' ? 'DSP - Amandemen' : 'DSP - Lembar Penerimaan';
+    logBeforeDelete(user, modulLabel, snapshot.nomorLembar || snapshot.bandarUdara || (sheetName + '#' + rowNumber), snapshot);
+
+    sheet.deleteRow(rowNumber);
+    CacheManager_.invalidateModule('dsp');
+
+    return jsonResponse({
+      status: 'success',
+      message: 'Data ' + modulLabel + ' berhasil dihapus dan dicatat ke Log Aktivitas.',
+      sheetName: sheetName,
+      deletedRow: rowNumber
+    });
+  });
+}
+
+/* ==================== MODUL AGENDA KEGIATAN (FLAT 2027+ & ARSIP LEGACY 4-BARIS) ==================== */
+
+function getIndonesiaDayName(dateStr) {
+  const m = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  const d = new Date(Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)));
+  if (isNaN(d.getTime())) return '';
+  const names = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  return names[d.getUTCDay()] || '';
+}
+
+function isAgendaSheetFlatFormat(sheet) {
+  if (!sheet || sheet.getLastRow() < 1 || sheet.getLastColumn() < 1) return false;
+  const firstCell = String(sheet.getRange(1, 1).getValue() || '').trim();
+  return firstCell === 'AgendaID';
+}
+
+function ensureAgendaFlatSheet(ss, tabName) {
+  const targetTab = String(tabName || AGENDA_DEFAULT_TAB).trim() || AGENDA_DEFAULT_TAB;
+  let sheet = ss.getSheetByName(targetTab);
+  if (!sheet) {
+    sheet = ss.insertSheet(targetTab);
+  }
+  const lastRow = sheet.getLastRow();
+  const firstCell = lastRow >= 1 ? String(sheet.getRange(1, 1).getValue() || '').trim() : '';
+  if (lastRow === 0 || !firstCell) {
+    const headerRange = sheet.getRange(1, 1, 1, AGENDA_FLAT_TOTAL_COLS);
+    headerRange.setValues([AGENDA_FLAT_HEADERS]);
+    if (typeof headerRange.setFontWeight === 'function') headerRange.setFontWeight('bold');
+    if (typeof headerRange.setBackground === 'function') headerRange.setBackground('#1e293b');
+    if (typeof headerRange.setFontColor === 'function') headerRange.setFontColor('#ffffff');
+    if (typeof sheet.setFrozenRows === 'function') sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+const INDONESIAN_MONTH_MAP = {
+  januari: 0, jan: 0,
+  februari: 1, pebruari: 1, feb: 1,
+  maret: 2, mar: 2,
+  april: 3, apr: 3,
+  mei: 4,
+  juni: 5, jun: 5,
+  juli: 6, jul: 6,
+  agustus: 7, agust: 7, agu: 7, agt: 7,
+  september: 8, sept: 8, sep: 8,
+  oktober: 9, okt: 9,
+  november: 10, nopember: 10, nov: 10, nop: 10,
+  desember: 11, des: 11
+};
+
+function extractAgendaStartTimeParts(waktuTeks) {
+  const raw = String(waktuTeks || '').trim();
+  if (!raw) return { hh: 0, mm: 0, normalized: '' };
+  const m = raw.match(/(\d{1,2})\s*[:.]\s*(\d{2})/);
+  if (!m) return { hh: 0, mm: 0, normalized: '' };
+  const hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  if (isNaN(hh) || isNaN(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+    return { hh: 0, mm: 0, normalized: '' };
+  }
+  return {
+    hh: hh,
+    mm: mm,
+    normalized: String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0')
+  };
+}
+
+function parseIndonesianDateTimeToSortKey(tanggalTeks, waktuTeks) {
+  const cleanDate = String(tanggalTeks || '').replace(/\s+/g, ' ').trim();
+  if (!cleanDate) return 0;
+
+  const timeParts = extractAgendaStartTimeParts(waktuTeks);
+  let year = 0;
+  let monthIdx = -1;
+  let day = 0;
+
+  // 1. Format ISO YYYY-MM-DD (atau YYYY/MM/DD)
+  const isoMatch = cleanDate.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (isoMatch) {
+    year = parseInt(isoMatch[1], 10);
+    monthIdx = parseInt(isoMatch[2], 10) - 1;
+    day = parseInt(isoMatch[3], 10);
+  } else {
+    // 2. Format teks Indonesia: "19 Januari 2026", "5  Februari 2026", "19-21 Januari 2026", "19 s.d. 21 Maret 2026"
+    const idMatch = cleanDate.match(/(\d{1,2})(?:\s*(?:-|–|—|s\.?d\.?|sampai)\s*\d{1,2})?\s+([A-Za-z]+)\.?\s+(\d{4})/i);
+    if (idMatch) {
+      day = parseInt(idMatch[1], 10);
+      const monthKey = String(idMatch[2] || '').toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(INDONESIAN_MONTH_MAP, monthKey)) {
+        monthIdx = INDONESIAN_MONTH_MAP[monthKey];
+      }
+      year = parseInt(idMatch[3], 10);
+    } else {
+      // 3. Format numerik DD/MM/YYYY atau DD-MM-YYYY
+      const dmyMatch = cleanDate.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+      if (dmyMatch) {
+        day = parseInt(dmyMatch[1], 10);
+        monthIdx = parseInt(dmyMatch[2], 10) - 1;
+        year = parseInt(dmyMatch[3], 10);
+      }
+    }
+  }
+
+  if (!year || monthIdx < 0 || monthIdx > 11 || !day || day < 1 || day > 31) {
+    return 0;
+  }
+
+  const ts = Date.UTC(year, monthIdx, day, timeParts.hh, timeParts.mm, 0, 0);
+  return isNaN(ts) ? 0 : ts;
+}
+
+function parseFlatAgendaSheet(sheet, tabName) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const numRows = lastRow - 1;
+  const values = sheet.getRange(2, 1, numRows, AGENDA_FLAT_TOTAL_COLS).getValues();
+  const items = [];
+  for (let i = 0; i < values.length; i++) {
+    const r = values[i];
+    const agendaId = String(r[0] || '').trim();
+    const acara = String(r[7] || '').trim();
+    if (!agendaId && !acara) continue;
+
+    const tanggal = formatDspDateCell(r[2]);
+    const hari = String(r[3] || '').trim() || getIndonesiaDayName(tanggal);
+    const jamMulai = String(r[4] || '').trim();
+    const jamSelesai = String(r[5] || '').trim() || 'selesai';
+    const pesertaNipRaw = String(r[8] || '').trim();
+    const pesertaNips = pesertaNipRaw
+      ? pesertaNipRaw.split(',').map(function (n) { return normalizeNipString(n); }).filter(Boolean)
+      : [];
+    const pesertaNamaRaw = String(r[9] || '').trim();
+    const pesertaNames = pesertaNamaRaw
+      ? pesertaNamaRaw.split(',').map(function (s) { return String(s || '').trim(); }).filter(Boolean)
+      : [];
+    const createdAtStr = r[13] && Object.prototype.toString.call(r[13]) === '[object Date]'
+      ? formatJakartaTimestamp(r[13])
+      : String(r[13] || '').trim();
+    const updatedAtStr = r[14] && Object.prototype.toString.call(r[14]) === '[object Date]'
+      ? formatJakartaTimestamp(r[14])
+      : String(r[14] || '').trim();
+    const sortKey = parseIndonesianDateTimeToSortKey(tanggal, jamMulai);
+
+    items.push({
+      rowNumber: 2 + i,
+      tabName: tabName,
+      isArchive: false,
+      agendaId: agendaId,
+      no: String(r[1] === null || r[1] === undefined ? '' : r[1]).trim(),
+      tanggal: tanggal,
+      tanggalTeks: tanggal,
+      hari: hari,
+      jamMulai: jamMulai,
+      jamSelesai: jamSelesai,
+      waktuTeks: jamMulai ? (jamMulai + (jamMulai.toUpperCase().indexOf('WIB') === -1 ? ' WIB' : '') + ' - ' + jamSelesai) : '-',
+      tempat: String(r[6] || '').trim(),
+      acara: acara,
+      pesertaNip: pesertaNips.join(','),
+      pesertaNips: pesertaNips,
+      pesertaNama: pesertaNamaRaw,
+      pesertaNames: pesertaNames,
+      keterangan: String(r[10] || 'Offline').trim() || 'Offline',
+      linkRapat: String(r[11] || '').trim(),
+      createdBy: String(r[12] || '').trim(),
+      createdAt: createdAtStr,
+      updatedAt: updatedAtStr,
+      sortKey: sortKey
+    });
+  }
+
+  // Urutkan format modern DESCENDING: Tanggal terbaru -> JamMulai terbaru -> CreatedAt terbaru -> rowNumber terbesar
+  items.sort(function (a, b) {
+    const dateCmp = String(b.tanggal || '').localeCompare(String(a.tanggal || ''));
+    if (dateCmp !== 0) return dateCmp;
+    const timeA = extractAgendaStartTimeParts(a.jamMulai).normalized || String(a.jamMulai || '');
+    const timeB = extractAgendaStartTimeParts(b.jamMulai).normalized || String(b.jamMulai || '');
+    const timeCmp = timeB.localeCompare(timeA);
+    if (timeCmp !== 0) return timeCmp;
+    const createdCmp = String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    if (createdCmp !== 0) return createdCmp;
+    return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0);
+  });
+  return items;
+}
+
+function parseLegacyAgendaSheet(sheet, tabName) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 1) return [];
+  const lastCol = Math.max(5, Math.min(8, sheet.getLastColumn()));
+  const values = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  const items = [];
+
+  for (let i = 0; i < values.length; i++) {
+    const r = values[i];
+    const colA = String(r[0] || '').trim();
+    const colB = String(r[1] || '').trim();
+    const colC = String(r[2] || '').trim();
+    const colD = String(r[3] || '').trim();
+    const colE = String(r[4] || '').trim();
+
+    const rowJoined = (colA + ' ' + colB + ' ' + colC).toUpperCase();
+    // Lewati baris pemisah mingguan & header berulang
+    if (rowJoined.indexOf('AGENDA KEGIATAN MINGGU') !== -1) continue;
+    if (
+      colA.toUpperCase() === 'NO' ||
+      colA.toUpperCase() === 'NO.' ||
+      (colB.toUpperCase().indexOf('TANGGAL') !== -1 && (colB.toUpperCase().indexOf('TEMPAT') !== -1 || colC.toUpperCase().indexOf('ACARA') !== -1))
+    ) {
+      continue;
+    }
+
+    const hasNumericNo = /^\d+\.?$/.test(colA);
+    if (!hasNumericNo && !colC) continue;
+
+    // Gabungkan 4 baris Kolom B berurutan (+0 tanggalTeks, +1 hari, +2 waktuTeks, +3 tempat)
+    const tanggalTeks = colB;
+    const next1 = i + 1 < values.length ? values[i + 1] : [];
+    const next2 = i + 2 < values.length ? values[i + 2] : [];
+    const next3 = i + 3 < values.length ? values[i + 3] : [];
+
+    const isContinuationRow = function (rowArr) {
+      if (!rowArr || rowArr.length === 0) return false;
+      const a = String(rowArr[0] || '').trim();
+      const c = String(rowArr[2] || '').trim();
+      const bUpper = String(rowArr[1] || '').trim().toUpperCase();
+      if (bUpper.indexOf('AGENDA KEGIATAN MINGGU') !== -1) return false;
+      if (a.toUpperCase() === 'NO' || a.toUpperCase() === 'NO.') return false;
+      if (/^\d+\.?$/.test(a)) return false;
+      if (c && !a) return false;
+      return true;
+    };
+
+    let consumedExtra = 0;
+    let hari = '';
+    let waktuTeks = '';
+    let tempat = '';
+
+    if (isContinuationRow(next1)) {
+      hari = String(next1[1] || '').trim().replace(/^\(|\)$/g, '');
+      consumedExtra = 1;
+      if (isContinuationRow(next2)) {
+        waktuTeks = String(next2[1] || '').trim();
+        consumedExtra = 2;
+        if (isContinuationRow(next3)) {
+          tempat = String(next3[1] || '').trim();
+          consumedExtra = 3;
+        }
+      }
+    }
+
+    const pesertaNames = colD
+      ? colD.split(/[\n,;]+/).map(function (s) { return String(s || '').replace(/^\d+[\.\)]\s*/, '').trim(); }).filter(Boolean)
+      : [];
+
+    const ketLower = colE.toLowerCase();
+    const normalizedKet = ketLower.indexOf('hybrid') !== -1
+      ? 'Hybrid'
+      : (ketLower.indexOf('online') !== -1 || ketLower.indexOf('zoom') !== -1 || ketLower.indexOf('daring') !== -1)
+        ? 'Online'
+        : (colE || 'Offline');
+
+    const sortKey = parseIndonesianDateTimeToSortKey(tanggalTeks, waktuTeks);
+
+    items.push({
+      rowNumber: i + 1,
+      tabName: tabName,
+      isArchive: true,
+      agendaId: 'ARCHIVE-' + tabName.replace(/\s+/g, '_') + '-' + (i + 1),
+      no: colA.replace(/\.$/, ''),
+      tanggal: '',
+      tanggalTeks: tanggalTeks || '-',
+      hari: hari,
+      jamMulai: '',
+      jamSelesai: '',
+      waktuTeks: waktuTeks || '-',
+      tempat: tempat || '-',
+      acara: colC || '-',
+      pesertaNip: '',
+      pesertaNips: [],
+      pesertaNama: colD,
+      pesertaNames: pesertaNames,
+      keterangan: normalizedKet,
+      linkRapat: '',
+      createdBy: '',
+      createdAt: '',
+      updatedAt: '',
+      sortKey: sortKey
+    });
+
+    i += consumedExtra;
+  }
+
+  // Urutkan arsip legacy DESCENDING berdasarkan sortKey (timestamp); fallback rowNumber DESCENDING
+  items.sort(function (a, b) {
+    const keyA = Number(a.sortKey) || 0;
+    const keyB = Number(b.sortKey) || 0;
+    if (keyA > 0 && keyB > 0) {
+      if (keyB !== keyA) return keyB - keyA;
+      return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0);
+    }
+    if (keyA > 0 && keyB === 0) return -1;
+    if (keyA === 0 && keyB > 0) return 1;
+    return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0);
+  });
+
+  return items;
+}
+
+function isAgendaValuesFlatFormat_(allValues) {
+  if (!Array.isArray(allValues) || allValues.length < 1) return false;
+  const firstRow = Array.isArray(allValues[0]) ? allValues[0] : [];
+  return String(firstRow[0] || '').trim() === 'AgendaID';
+}
+
+function parseFlatAgendaValues_(allValues, tabName) {
+  if (!Array.isArray(allValues) || allValues.length < 2) return [];
+  const items = [];
+  for (let i = 1; i < allValues.length; i++) {
+    const r = Array.isArray(allValues[i]) ? allValues[i] : [];
+    const agendaId = String(r[0] || '').trim();
+    const acara = String(r[7] || '').trim();
+    if (!agendaId && !acara) continue;
+
+    const tanggal = formatDspDateCell(r[2]);
+    const hari = String(r[3] || '').trim() || getIndonesiaDayName(tanggal);
+    const jamMulai = String(r[4] || '').trim();
+    const jamSelesai = String(r[5] || '').trim() || 'selesai';
+    const pesertaNipRaw = String(r[8] || '').trim();
+    const pesertaNips = pesertaNipRaw
+      ? pesertaNipRaw.split(',').map(function (n) { return normalizeNipString(n); }).filter(Boolean)
+      : [];
+    const pesertaNamaRaw = String(r[9] || '').trim();
+    const pesertaNames = pesertaNamaRaw
+      ? pesertaNamaRaw.split(',').map(function (s) { return String(s || '').trim(); }).filter(Boolean)
+      : [];
+    const createdAtStr = r[13] && Object.prototype.toString.call(r[13]) === '[object Date]'
+      ? formatJakartaTimestamp(r[13])
+      : String(r[13] || '').trim();
+    const updatedAtStr = r[14] && Object.prototype.toString.call(r[14]) === '[object Date]'
+      ? formatJakartaTimestamp(r[14])
+      : String(r[14] || '').trim();
+    const sortKey = parseIndonesianDateTimeToSortKey(tanggal, jamMulai);
+
+    items.push({
+      rowNumber: i + 1,
+      tabName: tabName,
+      isArchive: false,
+      agendaId: agendaId,
+      no: String(r[1] === null || r[1] === undefined ? '' : r[1]).trim(),
+      tanggal: tanggal,
+      tanggalTeks: tanggal,
+      hari: hari,
+      jamMulai: jamMulai,
+      jamSelesai: jamSelesai,
+      waktuTeks: jamMulai ? (jamMulai + (jamMulai.toUpperCase().indexOf('WIB') === -1 ? ' WIB' : '') + ' - ' + jamSelesai) : '-',
+      tempat: String(r[6] || '').trim(),
+      acara: acara,
+      pesertaNip: pesertaNips.join(','),
+      pesertaNips: pesertaNips,
+      pesertaNama: pesertaNamaRaw,
+      pesertaNames: pesertaNames,
+      keterangan: String(r[10] || 'Offline').trim() || 'Offline',
+      linkRapat: String(r[11] || '').trim(),
+      createdBy: String(r[12] || '').trim(),
+      createdAt: createdAtStr,
+      updatedAt: updatedAtStr,
+      sortKey: sortKey
+    });
+  }
+
+  items.sort(function (a, b) {
+    const dateCmp = String(b.tanggal || '').localeCompare(String(a.tanggal || ''));
+    if (dateCmp !== 0) return dateCmp;
+    const timeA = extractAgendaStartTimeParts(a.jamMulai).normalized || String(a.jamMulai || '');
+    const timeB = extractAgendaStartTimeParts(b.jamMulai).normalized || String(b.jamMulai || '');
+    const timeCmp = timeB.localeCompare(timeA);
+    if (timeCmp !== 0) return timeCmp;
+    const createdCmp = String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    if (createdCmp !== 0) return createdCmp;
+    return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0);
+  });
+  return items;
+}
+
+function parseLegacyAgendaValues_(allValues, tabName) {
+  if (!Array.isArray(allValues) || allValues.length < 1) return [];
+  const items = [];
+  for (let i = 0; i < allValues.length; i++) {
+    const r = Array.isArray(allValues[i]) ? allValues[i] : [];
+    const colA = String(r[0] || '').trim();
+    const colB = String(r[1] || '').trim();
+    const colC = String(r[2] || '').trim();
+    const colD = String(r[3] || '').trim();
+    const colE = String(r[4] || '').trim();
+
+    const rowJoined = (colA + ' ' + colB + ' ' + colC).toUpperCase();
+    if (rowJoined.indexOf('AGENDA KEGIATAN MINGGU') !== -1) continue;
+    if (
+      colA.toUpperCase() === 'NO' ||
+      colA.toUpperCase() === 'NO.' ||
+      (colB.toUpperCase().indexOf('TANGGAL') !== -1 && (colB.toUpperCase().indexOf('TEMPAT') !== -1 || colC.toUpperCase().indexOf('ACARA') !== -1))
+    ) {
+      continue;
+    }
+
+    const hasNumericNo = /^\d+\.?$/.test(colA);
+    if (!hasNumericNo && !colC) continue;
+
+    const tanggalTeks = colB;
+    const next1 = i + 1 < allValues.length && Array.isArray(allValues[i + 1]) ? allValues[i + 1] : [];
+    const next2 = i + 2 < allValues.length && Array.isArray(allValues[i + 2]) ? allValues[i + 2] : [];
+    const next3 = i + 3 < allValues.length && Array.isArray(allValues[i + 3]) ? allValues[i + 3] : [];
+
+    const isContinuationRow = function (rowArr) {
+      if (!rowArr || rowArr.length === 0) return false;
+      const a = String(rowArr[0] || '').trim();
+      const c = String(rowArr[2] || '').trim();
+      const bUpper = String(rowArr[1] || '').trim().toUpperCase();
+      if (bUpper.indexOf('AGENDA KEGIATAN MINGGU') !== -1) return false;
+      if (a.toUpperCase() === 'NO' || a.toUpperCase() === 'NO.') return false;
+      if (/^\d+\.?$/.test(a)) return false;
+      if (c && !a) return false;
+      return true;
+    };
+
+    let consumedExtra = 0;
+    let hari = '';
+    let waktuTeks = '';
+    let tempat = '';
+
+    if (isContinuationRow(next1)) {
+      hari = String(next1[1] || '').trim().replace(/^\(|\)$/g, '');
+      consumedExtra = 1;
+      if (isContinuationRow(next2)) {
+        waktuTeks = String(next2[1] || '').trim();
+        consumedExtra = 2;
+        if (isContinuationRow(next3)) {
+          tempat = String(next3[1] || '').trim();
+          consumedExtra = 3;
+        }
+      }
+    }
+
+    const pesertaNames = colD
+      ? colD.split(/[\n,;]+/).map(function (s) { return String(s || '').replace(/^\d+[\.\)]\s*/, '').trim(); }).filter(Boolean)
+      : [];
+
+    const ketLower = colE.toLowerCase();
+    const normalizedKet = ketLower.indexOf('hybrid') !== -1
+      ? 'Hybrid'
+      : (ketLower.indexOf('online') !== -1 || ketLower.indexOf('zoom') !== -1 || ketLower.indexOf('daring') !== -1)
+        ? 'Online'
+        : (colE || 'Offline');
+
+    const sortKey = parseIndonesianDateTimeToSortKey(tanggalTeks, waktuTeks);
+
+    items.push({
+      rowNumber: i + 1,
+      tabName: tabName,
+      isArchive: true,
+      agendaId: 'ARCHIVE-' + tabName.replace(/\s+/g, '_') + '-' + (i + 1),
+      no: colA.replace(/\.$/, ''),
+      tanggal: '',
+      tanggalTeks: tanggalTeks || '-',
+      hari: hari,
+      jamMulai: '',
+      jamSelesai: '',
+      waktuTeks: waktuTeks || '-',
+      tempat: tempat || '-',
+      acara: colC || '-',
+      pesertaNip: '',
+      pesertaNips: [],
+      pesertaNama: colD,
+      pesertaNames: pesertaNames,
+      keterangan: normalizedKet,
+      linkRapat: '',
+      createdBy: '',
+      createdAt: '',
+      updatedAt: '',
+      sortKey: sortKey
+    });
+
+    i += consumedExtra;
+  }
+
+  items.sort(function (a, b) {
+    const keyA = Number(a.sortKey) || 0;
+    const keyB = Number(b.sortKey) || 0;
+    if (keyA > 0 && keyB > 0) {
+      if (keyB !== keyA) return keyB - keyA;
+      return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0);
+    }
+    if (keyA > 0 && keyB === 0) return -1;
+    if (keyA === 0 && keyB > 0) return 1;
+    return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0);
+  });
+
+  return items;
+}
+
+function handleGetAgendaListRequest(token, params) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return jsonResponse({
+      status: 'error',
+      code: 401,
+      message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+    });
+  }
+
+  const p = params || {};
+  const requestedTab = String(p.tabName || AGENDA_DEFAULT_TAB).trim() || AGENDA_DEFAULT_TAB;
+  const forceRefresh = isForceRefreshFlag_(p);
+  const cacheKey = 'agenda:tab:' + requestedTab;
+
+  if (!forceRefresh) {
+    const cached = CacheManager_.getEntry(cacheKey);
+    if (cached && cached.data && typeof cached.data === 'object') {
+      return jsonResponse({
+        status: 'success',
+        tabName: cached.data.tabName || requestedTab,
+        availableTabs: cached.data.availableTabs || [requestedTab],
+        isReadOnlyArchive: Boolean(cached.data.isReadOnlyArchive),
+        total: Array.isArray(cached.data.data) ? cached.data.data.length : 0,
+        data: Array.isArray(cached.data.data) ? cached.data.data : [],
+        cacheInfo: {
+          hit: true,
+          engine: cached.engine || 'spreadsheet_app',
+          syncedAt: cached.savedAt || formatIsoNow()
+        }
+      });
+    }
+  }
+
+  const agendaId = resolveSpreadsheetIdForModule_('agenda');
+  const titleRes = SheetsEngine_.listSheetTitlesDetailed(agendaId);
+  let titles = titleRes.titles || [];
+
+  // Pastikan tab Agenda 2027 selalu siap dengan header datar aman bila belum terbentuk
+  if (requestedTab === AGENDA_DEFAULT_TAB && titles.indexOf(AGENDA_DEFAULT_TAB) === -1) {
+    const ss = getSpreadsheetBySource('agenda');
+    ensureAgendaFlatSheet(ss, AGENDA_DEFAULT_TAB);
+    titles = titles.concat([AGENDA_DEFAULT_TAB]);
+  }
+
+  const availableTabs = [];
+  for (let i = 0; i < titles.length; i++) {
+    const nm = String(titles[i] || '').trim();
+    if (nm && /^agenda/i.test(nm) && availableTabs.indexOf(nm) === -1) {
+      availableTabs.push(nm);
+    }
+  }
+  if (availableTabs.indexOf(AGENDA_DEFAULT_TAB) === -1) {
+    availableTabs.unshift(AGENDA_DEFAULT_TAB);
+  }
+  // Urutkan tab terbaru ke terlama (2027, 2026, 2025, 2023-2024)
+  availableTabs.sort(function (a, b) {
+    const ya = (a.match(/20\d{2}/g) || ['0']).slice(-1)[0];
+    const yb = (b.match(/20\d{2}/g) || ['0']).slice(-1)[0];
+    return Number(yb) - Number(ya);
+  });
+
+  const syncedAt = formatIsoNow();
+  if (titles.indexOf(requestedTab) === -1) {
+    const emptyPayload = {
+      tabName: requestedTab,
+      availableTabs: availableTabs,
+      isReadOnlyArchive: requestedTab !== AGENDA_DEFAULT_TAB,
+      data: []
+    };
+    const modCfg = getModuleConfig_('agenda');
+    CacheManager_.set(cacheKey, emptyPayload, modCfg ? modCfg.ttlSeconds : 300, {
+      moduleKey: 'agenda',
+      engine: titleRes.engine,
+      savedAt: syncedAt
+    });
+    return jsonResponse({
+      status: 'success',
+      tabName: requestedTab,
+      availableTabs: availableTabs,
+      isReadOnlyArchive: requestedTab !== AGENDA_DEFAULT_TAB,
+      total: 0,
+      data: [],
+      cacheInfo: {
+        hit: false,
+        engine: titleRes.engine,
+        syncedAt: syncedAt
+      }
+    });
+  }
+
+  const batchRes = SheetsEngine_.batchReadTabsDetailed(agendaId, [requestedTab]);
+  const rawValues = batchRes.data[requestedTab] || [];
+  let isFlat = isAgendaValuesFlatFormat_(rawValues);
+  // Jika tab Agenda 2027 ada tetapi header belum terbentuk, bentuk header datar
+  if (requestedTab === AGENDA_DEFAULT_TAB && rawValues.length === 0) {
+    const ss = getSpreadsheetBySource('agenda');
+    ensureAgendaFlatSheet(ss, AGENDA_DEFAULT_TAB);
+    isFlat = true;
+  }
+
+  const items = isFlat
+    ? parseFlatAgendaValues_(rawValues, requestedTab)
+    : parseLegacyAgendaValues_(rawValues, requestedTab);
+
+  const payloadToCache = {
+    tabName: requestedTab,
+    availableTabs: availableTabs,
+    isReadOnlyArchive: !isFlat,
+    data: items
+  };
+  const modCfg = getModuleConfig_('agenda');
+  CacheManager_.set(cacheKey, payloadToCache, modCfg ? modCfg.ttlSeconds : 300, {
+    moduleKey: 'agenda',
+    engine: batchRes.engine,
+    savedAt: syncedAt
+  });
+
+  return jsonResponse({
+    status: 'success',
+    tabName: requestedTab,
+    availableTabs: availableTabs,
+    isReadOnlyArchive: !isFlat,
+    total: items.length,
+    data: items,
+    cacheInfo: {
+      hit: false,
+      engine: batchRes.engine,
+      syncedAt: syncedAt
+    }
+  });
+}
+
+function handleGetActiveUsersForAgendaRequest(token) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return jsonResponse({
+      status: 'error',
+      code: 401,
+      message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+    });
+  }
+
+  const { users } = readAllMasterUsers(getAuthSpreadsheet());
+  const activeUsers = users
+    .filter(function (u) { return u.status === 'AKTIF' && u.nip; })
+    .map(function (u) {
+      return {
+        nip: u.nip,
+        nama: u.nama
+      };
+    });
+
+  return jsonResponse({
+    status: 'success',
+    users: activeUsers
+  });
+}
+
+function resolvePesertaListFromPayload(payload, activeUsersMap) {
+  const rawNips = Array.isArray(payload.pesertaNips)
+    ? payload.pesertaNips
+    : String(payload.pesertaNip || '').split(',');
+  const seen = {};
+  const cleanNips = [];
+  const cleanNames = [];
+
+  for (let i = 0; i < rawNips.length; i++) {
+    const nip = normalizeNipString(rawNips[i]);
+    if (!nip || seen[nip]) continue;
+    seen[nip] = true;
+    cleanNips.push(nip);
+    cleanNames.push(activeUsersMap[nip] || nip);
+  }
+
+  // Jika pesertaNama dikirim eksplisit tanpa NIP (fallback aman), tetap terima nama bersih
+  if (cleanNips.length === 0 && payload.pesertaNama) {
+    const fallbackNames = String(payload.pesertaNama).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    return { nips: [], names: fallbackNames };
+  }
+
+  return { nips: cleanNips, names: cleanNames };
+}
+
+function normalizeAgendaTimeStr(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const m = s.match(/^(\d{1,2})[:.](\d{2})/);
+  if (!m) return s;
+  return String(m[1]).padStart(2, '0') + ':' + String(m[2]).padStart(2, '0');
+}
+
+function handleCreateAgenda(token, payload) {
+  const auth = requireAuthorizedRole(token, ['OWNER', 'ADMIN']);
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
+
+  const p = payload || {};
+  const tabName = String(p.tabName || AGENDA_DEFAULT_TAB).trim() || AGENDA_DEFAULT_TAB;
+  const tanggal = String(p.tanggal || '').trim();
+  const jamMulai = normalizeAgendaTimeStr(p.jamMulai);
+  const jamSelesaiRaw = normalizeAgendaTimeStr(p.jamSelesai);
+  const jamSelesai = jamSelesaiRaw || 'selesai';
+  const tempat = String(p.tempat || '').trim();
+  const acara = String(p.acara || '').trim();
+  const rawKet = String(p.keterangan || 'Offline').trim();
+  const keterangan = ['Online', 'Offline', 'Hybrid'].indexOf(rawKet) !== -1 ? rawKet : 'Offline';
+  const linkRapat = String(p.linkRapat || '').trim();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Format tanggal wajib YYYY-MM-DD.' });
+  }
+  if (!jamMulai) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Jam mulai agenda wajib diisi.' });
+  }
+  if (!acara) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Nama acara wajib diisi.' });
+  }
+  if (linkRapat && !/^https?:\/\//i.test(linkRapat)) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Link Rapat harus diawali http:// atau https://.' });
+  }
+
+  return withScriptLock(function () {
+    const ss = getSpreadsheetBySource('agenda');
+    let sheet = ss.getSheetByName(tabName);
+    if (sheet && sheet.getLastRow() > 0 && !isAgendaSheetFlatFormat(sheet)) {
+      return jsonResponse({
+        status: 'error',
+        code: 403,
+        message: 'Tab "' + tabName + '" merupakan arsip format lama (hanya baca) dan tidak dapat diubah.'
+      });
+    }
+    sheet = ensureAgendaFlatSheet(ss, tabName);
+
+    const { users } = readAllMasterUsers(getAuthSpreadsheet());
+    const activeMap = {};
+    users.forEach(function (u) {
+      if (u.nip) activeMap[u.nip] = u.nama;
+    });
+    const peserta = resolvePesertaListFromPayload(p, activeMap);
+
+    const lastRow = sheet.getLastRow();
+    let maxNo = 0;
+    if (lastRow >= 2) {
+      const noVals = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
+      for (let i = 0; i < noVals.length; i++) {
+        const n = parseInt(String(noVals[i][0] || '').trim(), 10);
+        if (!isNaN(n) && n > maxNo) maxNo = n;
+      }
+    }
+
+    const now = new Date();
+    const nowStr = formatJakartaTimestamp(now);
+    const agendaId = 'AGD-' + tanggal.replace(/-/g, '') + '-' + String(Math.floor(1000 + Math.random() * 9000));
+    const nextNo = maxNo + 1;
+    const hari = getIndonesiaDayName(tanggal);
+    const targetRow = lastRow + 1;
+
+    const textCols = [3, 5, 6, 9]; // Tanggal, JamMulai, JamSelesai, PesertaNIP
+    for (let c = 0; c < textCols.length; c++) {
+      const cell = sheet.getRange(targetRow, textCols[c]);
+      if (typeof cell.setNumberFormat === 'function') cell.setNumberFormat('@');
+    }
+
+    sheet.getRange(targetRow, 1, 1, AGENDA_FLAT_TOTAL_COLS).setValues([[
+      agendaId,
+      nextNo,
+      tanggal,
+      hari,
+      jamMulai,
+      jamSelesai,
+      tempat,
+      acara,
+      peserta.nips.join(','),
+      peserta.names.join(', '),
+      keterangan,
+      linkRapat,
+      user.nama + ' (' + user.nip + ')',
+      nowStr,
+      nowStr
+    ]]);
+
+    appendActivityLog(
+      user,
+      'Agenda Kegiatan',
+      'TAMBAH',
+      agendaId,
+      'Tambah agenda "' + acara + '" pada ' + tanggal + ' ' + jamMulai + ' WIB (' + keterangan + ')'
+    );
+
+    if (peserta.nips.length > 0) {
+      insertAgendaAssignedNotifs(
+        agendaId,
+        peserta.nips,
+        acara,
+        tanggal,
+        jamMulai,
+        tempat,
+        user.nama
+      );
+    }
+
+    const createdAgendaObj = {
+      rowNumber: targetRow,
+      tabName: tabName,
+      agendaId: agendaId,
+      no: String(nextNo),
+      tanggal: tanggal,
+      hari: hari,
+      jamMulai: jamMulai,
+      jamSelesai: jamSelesai,
+      tempat: tempat,
+      acara: acara,
+      pesertaNip: peserta.nips.join(','),
+      pesertaNips: peserta.nips,
+      pesertaNama: peserta.names.join(', '),
+      pesertaNames: peserta.names,
+      keterangan: keterangan,
+      linkRapat: linkRapat
+    };
+
+    CacheManager_.invalidateModule('agenda');
+
+    return jsonResponse({
+      status: 'success',
+      message: 'Agenda kegiatan berhasil ditambahkan.',
+      agendaId: agendaId,
+      agenda: createdAgendaObj,
+      data: createdAgendaObj
+    });
+  });
+}
+
+function handleUpdateAgenda(token, payload) {
+  const auth = requireAuthorizedRole(token, ['OWNER', 'ADMIN']);
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
+
+  const p = payload || {};
+  const tabName = String(p.tabName || AGENDA_DEFAULT_TAB).trim() || AGENDA_DEFAULT_TAB;
+  const agendaId = String(p.agendaId || '').trim();
+  const rowNumber = parseInt(String(p.rowNumber || ''), 10);
+
+  if (!agendaId && (isNaN(rowNumber) || rowNumber < 2)) {
+    return jsonResponse({ status: 'error', code: 400, message: 'ID atau baris agenda wajib diisi.' });
+  }
+
+  return withScriptLock(function () {
+    const ss = getSpreadsheetBySource('agenda');
+    const sheet = ss.getSheetByName(tabName);
+    if (!sheet) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Tab "' + tabName + '" tidak ditemukan.' });
+    }
+    if (!isAgendaSheetFlatFormat(sheet)) {
+      return jsonResponse({
+        status: 'error',
+        code: 403,
+        message: 'Tab "' + tabName + '" merupakan arsip format lama (hanya baca) dan tidak dapat diubah.'
+      });
+    }
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Agenda tidak ditemukan.' });
+    }
+
+    const allRows = sheet.getRange(2, 1, lastRow - 1, AGENDA_FLAT_TOTAL_COLS).getValues();
+    let targetIdx = -1;
+    if (agendaId) {
+      for (let i = 0; i < allRows.length; i++) {
+        if (String(allRows[i][0] || '').trim() === agendaId) {
+          targetIdx = i;
+          break;
+        }
+      }
+    } else if (!isNaN(rowNumber) && rowNumber >= 2 && rowNumber <= lastRow) {
+      targetIdx = rowNumber - 2;
+    }
+
+    if (targetIdx === -1) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Agenda tidak ditemukan.' });
+    }
+
+    const actualRowNumber = targetIdx + 2;
+    const oldRow = allRows[targetIdx];
+    const existingAgendaId = String(oldRow[0] || '').trim();
+    const oldTanggal = formatDspDateCell(oldRow[2]);
+    const oldJamMulai = String(oldRow[4] || '').trim();
+    const oldJamSelesai = String(oldRow[5] || '').trim() || 'selesai';
+    const oldTempat = String(oldRow[6] || '').trim();
+    const oldAcara = String(oldRow[7] || '').trim();
+    const oldPesertaNips = String(oldRow[8] || '').trim()
+      ? String(oldRow[8]).split(',').map(function (n) { return normalizeNipString(n); }).filter(Boolean)
+      : [];
+    const oldKet = String(oldRow[10] || 'Offline').trim();
+    const oldLink = String(oldRow[11] || '').trim();
+
+    const newTanggal = p.tanggal !== undefined ? String(p.tanggal).trim() : oldTanggal;
+    const newJamMulai = p.jamMulai !== undefined ? normalizeAgendaTimeStr(p.jamMulai) : oldJamMulai;
+    const newJamSelesai = p.jamSelesai !== undefined ? (normalizeAgendaTimeStr(p.jamSelesai) || 'selesai') : oldJamSelesai;
+    const newTempat = p.tempat !== undefined ? String(p.tempat).trim() : oldTempat;
+    const newAcara = p.acara !== undefined ? String(p.acara).trim() : oldAcara;
+    const rawKet = p.keterangan !== undefined ? String(p.keterangan).trim() : oldKet;
+    const newKet = ['Online', 'Offline', 'Hybrid'].indexOf(rawKet) !== -1 ? rawKet : oldKet;
+    const newLink = p.linkRapat !== undefined ? String(p.linkRapat).trim() : oldLink;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newTanggal)) {
+      return jsonResponse({ status: 'error', code: 400, message: 'Format tanggal wajib YYYY-MM-DD.' });
+    }
+    if (!newJamMulai || !newAcara) {
+      return jsonResponse({ status: 'error', code: 400, message: 'Jam mulai dan nama acara wajib diisi.' });
+    }
+    if (newLink && !/^https?:\/\//i.test(newLink)) {
+      return jsonResponse({ status: 'error', code: 400, message: 'Link Rapat harus diawali http:// atau https://.' });
+    }
+
+    const { users } = readAllMasterUsers(getAuthSpreadsheet());
+    const activeMap = {};
+    users.forEach(function (u) {
+      if (u.nip) activeMap[u.nip] = u.nama;
+    });
+    const peserta = (p.pesertaNips !== undefined || p.pesertaNip !== undefined)
+      ? resolvePesertaListFromPayload(p, activeMap)
+      : {
+        nips: oldPesertaNips,
+        names: String(oldRow[9] || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean)
+      };
+
+    const newHari = getIndonesiaDayName(newTanggal);
+    const nowStr = formatJakartaTimestamp(new Date());
+
+    const textCols = [3, 5, 6, 9];
+    for (let c = 0; c < textCols.length; c++) {
+      const cell = sheet.getRange(actualRowNumber, textCols[c]);
+      if (typeof cell.setNumberFormat === 'function') cell.setNumberFormat('@');
+    }
+
+    sheet.getRange(actualRowNumber, 3, 1, 10).setValues([[
+      newTanggal,
+      newHari,
+      newJamMulai,
+      newJamSelesai,
+      newTempat,
+      newAcara,
+      peserta.nips.join(','),
+      peserta.names.join(', '),
+      newKet,
+      newLink
+    ]]);
+    sheet.getRange(actualRowNumber, 15).setValue(nowStr);
+
+    const diffs = [];
+    if (oldTanggal !== newTanggal) diffs.push('Tanggal: ' + oldTanggal + ' -> ' + newTanggal);
+    if (oldJamMulai !== newJamMulai) diffs.push('JamMulai: ' + oldJamMulai + ' -> ' + newJamMulai);
+    if (oldJamSelesai !== newJamSelesai) diffs.push('JamSelesai: ' + oldJamSelesai + ' -> ' + newJamSelesai);
+    if (oldTempat !== newTempat) diffs.push('Tempat: ' + (oldTempat || '-') + ' -> ' + (newTempat || '-'));
+    if (oldAcara !== newAcara) diffs.push('Acara: ' + oldAcara + ' -> ' + newAcara);
+    if (oldKet !== newKet) diffs.push('Keterangan: ' + oldKet + ' -> ' + newKet);
+    if (oldPesertaNips.join(',') !== peserta.nips.join(',')) diffs.push('Peserta diperbarui (' + peserta.nips.length + ' pegawai)');
+
+    appendActivityLog(
+      user,
+      'Agenda Kegiatan',
+      'EDIT',
+      existingAgendaId,
+      diffs.length > 0 ? diffs.join('; ') : 'Pembaruan agenda ' + existingAgendaId
+    );
+
+    // Kirim notifikasi AGENDA_ASSIGNED HANYA untuk NIP peserta yang baru ditambahkan
+    const oldSet = {};
+    oldPesertaNips.forEach(function (n) { oldSet[n] = true; });
+    const newlyAddedNips = peserta.nips.filter(function (n) { return !oldSet[n]; });
+    if (newlyAddedNips.length > 0) {
+      insertAgendaAssignedNotifs(
+        existingAgendaId,
+        newlyAddedNips,
+        newAcara,
+        newTanggal,
+        newJamMulai,
+        newTempat,
+        user.nama
+      );
+    }
+
+    const updatedAgendaObj = {
+      rowNumber: actualRowNumber,
+      tabName: tabName,
+      agendaId: existingAgendaId,
+      tanggal: newTanggal,
+      hari: newHari,
+      jamMulai: newJamMulai,
+      jamSelesai: newJamSelesai,
+      tempat: newTempat,
+      acara: newAcara,
+      pesertaNip: peserta.nips.join(','),
+      pesertaNips: peserta.nips,
+      pesertaNama: peserta.names.join(', '),
+      pesertaNames: peserta.names,
+      keterangan: newKet,
+      linkRapat: newLink
+    };
+
+    CacheManager_.invalidateModule('agenda');
+
+    return jsonResponse({
+      status: 'success',
+      message: 'Agenda kegiatan berhasil diperbarui.',
+      agendaId: existingAgendaId,
+      newlyNotifiedNips: newlyAddedNips,
+      agenda: updatedAgendaObj,
+      data: updatedAgendaObj
+    });
+  });
+}
+
+function handleDeleteAgenda(token, payload) {
+  const auth = requireAuthorizedRole(token, ['OWNER', 'ADMIN']);
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
+
+  const p = payload || {};
+  const tabName = String(p.tabName || AGENDA_DEFAULT_TAB).trim() || AGENDA_DEFAULT_TAB;
+  const agendaId = String(p.agendaId || '').trim();
+  const rowNumber = parseInt(String(p.rowNumber || ''), 10);
+
+  return withScriptLock(function () {
+    const ss = getSpreadsheetBySource('agenda');
+    const sheet = ss.getSheetByName(tabName);
+    if (!sheet) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Tab "' + tabName + '" tidak ditemukan.' });
+    }
+    if (!isAgendaSheetFlatFormat(sheet)) {
+      return jsonResponse({
+        status: 'error',
+        code: 403,
+        message: 'Tab "' + tabName + '" merupakan arsip format lama (hanya baca) dan tidak dapat dihapus.'
+      });
+    }
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Agenda tidak ditemukan.' });
+    }
+
+    const allRows = sheet.getRange(2, 1, lastRow - 1, AGENDA_FLAT_TOTAL_COLS).getValues();
+    let targetIdx = -1;
+    if (agendaId) {
+      for (let i = 0; i < allRows.length; i++) {
+        if (String(allRows[i][0] || '').trim() === agendaId) {
+          targetIdx = i;
+          break;
+        }
+      }
+    } else if (!isNaN(rowNumber) && rowNumber >= 2 && rowNumber <= lastRow) {
+      targetIdx = rowNumber - 2;
+    }
+
+    if (targetIdx === -1) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Agenda tidak ditemukan.' });
+    }
+
+    const actualRowNumber = targetIdx + 2;
+    const row = allRows[targetIdx];
+    const targetId = String(row[0] || '').trim();
+    const snapshot = {
+      agendaId: targetId,
+      tanggal: formatDspDateCell(row[2]),
+      jamMulai: String(row[4] || '').trim(),
+      tempat: String(row[6] || '').trim(),
+      acara: String(row[7] || '').trim(),
+      pesertaNama: String(row[9] || '').trim()
+    };
+
+    logBeforeDelete(user, 'Agenda Kegiatan', targetId || snapshot.acara, snapshot);
+    sheet.deleteRow(actualRowNumber);
+    if (targetId) {
+      deleteAgendaNotifsByAgendaId(targetId);
+    }
+    CacheManager_.invalidateModule('agenda');
+
+    return jsonResponse({
+      status: 'success',
+      message: 'Agenda kegiatan berhasil dihapus.',
+      agendaId: targetId
+    });
+  });
+}
+
+/* ==================== TAB NOTIFIKASI AGENDA (DB_Auth_Subdit5) & 3 PEMICU WIB ==================== */
+
+function ensureAgendaNotifSheet(authSsArg) {
+  const authSs = authSsArg || getAuthSpreadsheet();
+  let sheet = authSs.getSheetByName(SHEET_AGENDA_NOTIF);
+  if (!sheet) {
+    sheet = authSs.insertSheet(SHEET_AGENDA_NOTIF);
+  }
+  const lastRow = sheet.getLastRow();
+  const firstVal = lastRow >= 1 ? String(sheet.getRange(1, 1).getValue() || '').trim() : '';
+  if (lastRow === 0 || firstVal !== AGENDA_NOTIF_HEADERS[0]) {
+    const headerRange = sheet.getRange(1, 1, 1, AGENDA_NOTIF_TOTAL_COLS);
+    headerRange.setValues([AGENDA_NOTIF_HEADERS]);
+    if (typeof headerRange.setFontWeight === 'function') headerRange.setFontWeight('bold');
+  }
+  return sheet;
+}
+
+function insertAgendaAssignedNotifs(agendaId, targetNips, acara, eventDate, eventTime, tempat, assignedByName) {
+  if (!agendaId || !Array.isArray(targetNips) || targetNips.length === 0) return 0;
+  try {
+    const sheet = ensureAgendaNotifSheet(getAuthSpreadsheet());
+    const now = new Date();
+    const ts = formatJakartaTimestamp(now);
+    const rowsToWrite = [];
+    for (let i = 0; i < targetNips.length; i++) {
+      const nip = normalizeNipString(targetNips[i]);
+      if (!nip) continue;
+      const notifId = generateCompactId('NTF-AGD', now) + '-' + i;
+      const msg = 'Anda dijadwalkan mengikuti "' + acara + '" pada ' + eventDate + ' pukul ' + eventTime + ' WIB' + (tempat ? ' di ' + tempat : '') + (assignedByName ? ' (dijadwalkan oleh ' + assignedByName + ').' : '.');
+      rowsToWrite.push([
+        notifId,
+        ts,
+        agendaId,
+        nip,
+        'AGENDA_ASSIGNED',
+        'Penugasan Agenda Kegiatan Baru',
+        msg,
+        eventDate,
+        eventTime
+      ]);
+    }
+    if (rowsToWrite.length === 0) return 0;
+    const startRow = sheet.getLastRow() + 1;
+    const nipRange = sheet.getRange(startRow, 4, rowsToWrite.length, 1);
+    if (typeof nipRange.setNumberFormat === 'function') nipRange.setNumberFormat('@');
+    const dateRange = sheet.getRange(startRow, 8, rowsToWrite.length, 2);
+    if (typeof dateRange.setNumberFormat === 'function') dateRange.setNumberFormat('@');
+    sheet.getRange(startRow, 1, rowsToWrite.length, AGENDA_NOTIF_TOTAL_COLS).setValues(rowsToWrite);
+    return rowsToWrite.length;
+  } catch (err) {
+    Logger.log('Peringatan insertAgendaAssignedNotifs: ' + err.toString());
+    return 0;
+  }
+}
+
+function deleteAgendaNotifsByAgendaId(agendaId) {
+  const cleanId = String(agendaId || '').trim();
+  if (!cleanId) return 0;
+  try {
+    const sheet = ensureAgendaNotifSheet(getAuthSpreadsheet());
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return 0;
+    const vals = sheet.getRange(2, 3, lastRow - 1, 1).getValues();
+    let deleted = 0;
+    for (let i = vals.length - 1; i >= 0; i--) {
+      if (String(vals[i][0] || '').trim() === cleanId) {
+        sheet.deleteRow(i + 2);
+        deleted++;
+      }
+    }
+    return deleted;
+  } catch (err) {
+    Logger.log('Peringatan deleteAgendaNotifsByAgendaId: ' + err.toString());
+    return 0;
+  }
+}
+
+function getJakartaDateParts(dateObj) {
+  const isValidDate = dateObj && Object.prototype.toString.call(dateObj) === '[object Date]' && !isNaN(dateObj.getTime());
+  const d = isValidDate ? dateObj : new Date();
+  const ts = formatJakartaTimestamp(d); // yyyy-MM-dd HH:mm:ss
+  const m = ts.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/);
+  if (!m) {
+    return { dateStr: '', yearStr: DEFAULT_YEAR, hours: 0, minutes: 0, totalMinutes: 0, fullTs: ts };
+  }
+  const hh = parseInt(m[2], 10);
+  const mm = parseInt(m[3], 10);
+  return {
+    dateStr: m[1],
+    yearStr: m[1].slice(0, 4),
+    hours: hh,
+    minutes: mm,
+    totalMinutes: hh * 60 + mm,
+    fullTs: ts
+  };
+}
+
+/**
+ * Mengembalikan tahun berjalan dalam zona waktu WIB (Asia/Jakarta), misal '2026' atau '2027'.
+ */
+function getCurrentJakartaYear(dateObj) {
+  const isValidDate = dateObj && Object.prototype.toString.call(dateObj) === '[object Date]' && !isNaN(dateObj.getTime());
+  const d = isValidDate ? dateObj : new Date();
+  try {
+    if (typeof Utilities !== 'undefined' && typeof Utilities.formatDate === 'function') {
+      const y = String(Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy') || '').trim();
+      if (/^\d{4}$/.test(y)) return y;
+    }
+  } catch (err) {
+    Logger.log('Peringatan getCurrentJakartaYear: ' + err.toString());
+  }
+  const parts = getJakartaDateParts(d);
+  return /^\d{4}$/.test(parts.yearStr) ? parts.yearStr : DEFAULT_YEAR;
+}
+
+/**
+ * Mengembalikan tanggal hari ini format YYYY-MM-DD dalam zona waktu WIB (Asia/Jakarta).
+ */
+function getTodayJakartaDateString(dateObj) {
+  const isValidDate = dateObj && Object.prototype.toString.call(dateObj) === '[object Date]' && !isNaN(dateObj.getTime());
+  const d = isValidDate ? dateObj : new Date();
+  try {
+    if (typeof Utilities !== 'undefined' && typeof Utilities.formatDate === 'function') {
+      const ds = String(Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM-dd') || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) return ds;
+    }
+  } catch (err) {
+    Logger.log('Peringatan getTodayJakartaDateString: ' + err.toString());
+  }
+  return getJakartaDateParts(d).dateStr;
+}
+
+/**
+ * Parser baris Surat Keluar dari array 2D hasil SheetsEngine_.
+ */
+function parseSuratKeluarFromValues_(ss, sheetName, allValues) {
+  if (!Array.isArray(allValues) || allValues.length < START_ROW_TRANSAKSI) {
+    return [];
+  }
+  const dataValues = allValues.slice(START_ROW_TRANSAKSI - 1);
+  const numRows = dataValues.length;
+  if (numRows < 1) return [];
+
+  // Cek apakah ada kolom link (H:K) berisi teks non-URL yang butuh resolusi RichText/Formula/SmartChip
+  let needsLinkMeta = false;
+  for (let i = 0; i < dataValues.length && !needsLinkMeta; i++) {
+    const row = Array.isArray(dataValues[i]) ? dataValues[i] : [];
+    for (let c = 7; c <= 10; c++) {
+      const val = String(row[c] || '').trim();
+      if (val && !/^https?:\/\//i.test(val)) {
+        needsLinkMeta = true;
+        break;
+      }
+    }
+  }
+
+  let richTexts = null;
+  let formulas = null;
+  let smartChipResolver = null;
+  if (needsLinkMeta && ss && typeof ss.getSheetByName === 'function') {
+    const sheet = ss.getSheetByName(sheetName);
+    if (sheet && sheet.getLastRow() >= START_ROW_TRANSAKSI) {
+      const sheetNumRows = Math.min(numRows, sheet.getLastRow() - START_ROW_TRANSAKSI + 1);
+      if (sheetNumRows > 0) {
+        const linkRange = sheet.getRange(START_ROW_TRANSAKSI, 8, sheetNumRows, 4);
+        richTexts = typeof linkRange.getRichTextValues === 'function' ? linkRange.getRichTextValues() : null;
+        formulas = typeof linkRange.getFormulas === 'function' ? linkRange.getFormulas() : null;
+        const ssId = typeof ss.getId === 'function' ? ss.getId() : '';
+        const sheetsChipMap = ssId
+          ? buildSheetsApiChipUrlMap(ssId, sheetName, START_ROW_TRANSAKSI, 'H', 'K', sheetNumRows)
+          : {};
+        smartChipResolver = createSmartChipResolver(
+          [PARENT_FOLDER_ND_ID, PARENT_FOLDER_SURAT_ID],
+          'DRIVE_INDEX_SURAT_V1',
+          sheetsChipMap
+        );
+      }
+    }
+  }
+
+  const rows = [];
+  for (let i = 0; i < dataValues.length; i++) {
+    const row = Array.isArray(dataValues[i]) ? dataValues[i] : [];
+    const colC = String(row[2] || '').trim();
+    const colD = String(row[3] || '').trim();
+    if (!colC && !colD) continue;
+
+    const rtRow = richTexts && richTexts[i] ? richTexts[i] : [null, null, null, null];
+    const fmRow = formulas && formulas[i] ? formulas[i] : ['', '', '', ''];
+    const actualRowNumber = START_ROW_TRANSAKSI + i;
+    rows.push([
+      row[0] !== undefined ? row[0] : '',
+      row[1] !== undefined ? row[1] : '',
+      colC,
+      colD,
+      String(row[4] || 'Kasubdit 5').trim(),
+      String(row[5] || 'Dir Bandara').trim(),
+      String(row[6] || '').trim(),
+      extractCellUrl(row[7], rtRow[0], fmRow[0], smartChipResolver, i, 0),
+      extractCellUrl(row[8], rtRow[1], fmRow[1], smartChipResolver, i, 1),
+      extractCellUrl(row[9], rtRow[2], fmRow[2], smartChipResolver, i, 2),
+      extractCellUrl(row[10], rtRow[3], fmRow[3], smartChipResolver, i, 3),
+      actualRowNumber // indeks 11: rowNumber aktual 1-based
+    ]);
+  }
+  if (smartChipResolver && typeof smartChipResolver.flush === 'function') {
+    smartChipResolver.flush();
+  }
+  return rows;
+}
+
+/**
+ * Membaca seluruh baris Surat Keluar untuk satu tahun tertentu dengan SheetsEngine_ + CacheManager_.
+ */
+function readSuratKeluarCached_(ss, year, forceRefresh) {
+  const resolvedYear = resolveYearParam(year);
+  const cacheKey = 'surat_keluar:' + resolvedYear;
+  const bypass = Boolean(forceRefresh);
+
+  if (!bypass) {
+    const cached = CacheManager_.getEntry(cacheKey);
+    if (cached && Array.isArray(cached.data)) {
+      return {
+        year: resolvedYear,
+        data: cached.data,
+        cacheInfo: {
+          hit: true,
+          engine: cached.engine || 'spreadsheet_app',
+          syncedAt: cached.savedAt || formatIsoNow()
+        }
+      };
+    }
+  }
+
+  const sheetName = getYearlySheetName('surat', resolvedYear);
+  const ssId = resolveSpreadsheetIdForModule_('surat_keluar', ss);
+  const titleRes = SheetsEngine_.listSheetTitlesDetailed(ssId, ss);
+  const syncedAt = formatIsoNow();
+  let rows = [];
+  let engineUsed = titleRes.engine;
+
+  if ((titleRes.titles || []).indexOf(sheetName) !== -1) {
+    const batchRes = SheetsEngine_.batchReadTabsDetailed(ssId, [sheetName], ss);
+    engineUsed = batchRes.engine;
+    rows = parseSuratKeluarFromValues_(ss, sheetName, batchRes.data[sheetName] || []);
+  }
+
+  const modCfg = getModuleConfig_('surat_keluar');
+  CacheManager_.set(cacheKey, rows, modCfg ? modCfg.ttlSeconds : 300, {
+    moduleKey: 'surat_keluar',
+    engine: engineUsed,
+    savedAt: syncedAt
+  });
+
+  return {
+    year: resolvedYear,
+    data: rows,
+    cacheInfo: {
+      hit: false,
+      engine: engineUsed,
+      syncedAt: syncedAt
+    }
+  };
+}
+
+/**
+ * Membaca seluruh baris Surat Keluar untuk satu tahun tertentu.
+ * Mengembalikan array kosong tanpa error apabila tab tahun belum tersedia.
+ */
+function readSuratKeluarRowsForYear(ss, year) {
+  return readSuratKeluarCached_(ss, year, false).data;
+}
+
+function extractBAYearsFromTitles_(titles) {
+  const yearsMap = {};
+  const list = Array.isArray(titles) ? titles : [];
+  for (let i = 0; i < list.length; i++) {
+    const nm = String(list[i] || '').trim();
+    const m = nm.match(/^BA\s+DOC\s+Jasa\s+Terkait\s+(\d{4})$/i);
+    if (m && m[1]) {
+      yearsMap[m[1]] = true;
+    }
+  }
+  return Object.keys(yearsMap).sort(function (a, b) {
+    return Number(b) - Number(a);
+  });
+}
+
+/**
+ * Mengambil daftar tahun tersedia dari seluruh tab "BA DOC Jasa Terkait YYYY" (descending).
+ */
+function listAvailableBAYears(ss) {
+  const ssId = resolveSpreadsheetIdForModule_('ba_jaster', ss);
+  const titleRes = SheetsEngine_.listSheetTitlesDetailed(ssId, ss);
+  return extractBAYearsFromTitles_(titleRes.titles || []);
+}
+
+function parseBAJasaTerkaitFromValues_(ss, sheetName, resolvedYear, allValues) {
+  if (!Array.isArray(allValues) || allValues.length < START_ROW_TRANSAKSI) {
+    return [];
+  }
+  const dataValues = allValues.slice(START_ROW_TRANSAKSI - 1);
+  const numRows = dataValues.length;
+  if (numRows < 1) return [];
+
+  let needsLinkMeta = false;
+  for (let i = 0; i < dataValues.length; i++) {
+    const row = Array.isArray(dataValues[i]) ? dataValues[i] : [];
+    const val = String(row[5] || '').trim();
+    if (val && !/^https?:\/\//i.test(val)) {
+      needsLinkMeta = true;
+      break;
+    }
+  }
+
+  let richTexts = null;
+  let formulas = null;
+  let smartChipResolver = null;
+  if (needsLinkMeta && ss && typeof ss.getSheetByName === 'function') {
+    const sheet = ss.getSheetByName(sheetName);
+    if (sheet && sheet.getLastRow() >= START_ROW_TRANSAKSI) {
+      const sheetNumRows = Math.min(numRows, sheet.getLastRow() - START_ROW_TRANSAKSI + 1);
+      if (sheetNumRows > 0) {
+        const docRange = sheet.getRange(START_ROW_TRANSAKSI, 6, sheetNumRows, 1);
+        richTexts = typeof docRange.getRichTextValues === 'function' ? docRange.getRichTextValues() : null;
+        formulas = typeof docRange.getFormulas === 'function' ? docRange.getFormulas() : null;
+        const ssId = typeof ss.getId === 'function' ? ss.getId() : '';
+        const sheetsChipMap = ssId
+          ? buildSheetsApiChipUrlMap(ssId, sheetName, START_ROW_TRANSAKSI, 'F', 'F', sheetNumRows)
+          : {};
+        smartChipResolver = createSmartChipResolver(
+          [PARENT_FOLDER_BA_ID],
+          'DRIVE_INDEX_BA_V1',
+          sheetsChipMap
+        );
+      }
+    }
+  }
+
+  const rows = [];
+  for (let i = 0; i < dataValues.length; i++) {
+    const row = Array.isArray(dataValues[i]) ? dataValues[i] : [];
+    const colC = String(row[2] || '').trim();
+    const colD = String(row[3] || '').trim();
+    const colE = String(row[4] || '').trim();
+    if (!colC && !colD && !colE) continue;
+
+    const rtCell = richTexts && richTexts[i] ? richTexts[i][0] : null;
+    const fmCell = formulas && formulas[i] ? formulas[i][0] : '';
+    const actualRowNumber = START_ROW_TRANSAKSI + i;
+    rows.push([
+      row[0] !== undefined ? row[0] : '',
+      row[1] !== undefined ? row[1] : '',
+      colC,
+      colD,
+      colE ? cleanNamaBandara(colE) : '',
+      extractCellUrl(row[5], rtCell, fmCell, smartChipResolver, i, 0),
+      String(row[6] || '').trim(),
+      actualRowNumber, // indeks 7: rowNumber aktual 1-based
+      resolvedYear     // indeks 8: tahun tab sumber
+    ]);
+  }
+  if (smartChipResolver && typeof smartChipResolver.flush === 'function') {
+    smartChipResolver.flush();
+  }
+  return rows;
+}
+
+/**
+ * Membaca BA DOC Jasa Terkait (satu tahun atau ALL akumulatif dalam 1x batchGet) dengan CacheManager_.
+ */
+function readBAJasaTerkaitCached_(ss, rawYear, forceRefresh) {
+  const yearStr = String(rawYear || '').trim();
+  const isAll = yearStr.toUpperCase() === 'ALL';
+  const resolvedYear = isAll
+    ? 'ALL'
+    : (yearStr.toUpperCase() === 'CURRENT' ? getCurrentJakartaYear() : resolveYearParam(yearStr));
+  const cacheKey = 'ba_jaster:' + resolvedYear;
+  const bypass = Boolean(forceRefresh);
+
+  if (!bypass) {
+    const cached = CacheManager_.getEntry(cacheKey);
+    if (cached && cached.data && typeof cached.data === 'object') {
+      return {
+        year: resolvedYear,
+        availableYears: Array.isArray(cached.data.availableYears) ? cached.data.availableYears : [],
+        data: Array.isArray(cached.data.data) ? cached.data.data : [],
+        cacheInfo: {
+          hit: true,
+          engine: cached.engine || 'spreadsheet_app',
+          syncedAt: cached.savedAt || formatIsoNow()
+        }
+      };
+    }
+  }
+
+  const ssId = resolveSpreadsheetIdForModule_('ba_jaster', ss);
+  const titleRes = SheetsEngine_.listSheetTitlesDetailed(ssId, ss);
+  const titles = titleRes.titles || [];
+  const availableYears = extractBAYearsFromTitles_(titles);
+  const syncedAt = formatIsoNow();
+  let engineUsed = titleRes.engine;
+  const combined = [];
+
+  if (isAll) {
+    const yearsToScan = availableYears.length > 0 ? availableYears : [getCurrentJakartaYear()];
+    const tabEntries = [];
+    for (let i = 0; i < yearsToScan.length; i++) {
+      const y = yearsToScan[i];
+      const nm = getYearlySheetName('ba', y);
+      if (titles.indexOf(nm) !== -1) {
+        tabEntries.push({ year: y, sheetName: nm });
+      }
+    }
+    if (tabEntries.length > 0) {
+      const batchRes = SheetsEngine_.batchReadTabsDetailed(
+        ssId,
+        tabEntries.map(function (t) { return t.sheetName; }),
+        ss
+      );
+      engineUsed = batchRes.engine;
+      for (let i = 0; i < tabEntries.length; i++) {
+        const entry = tabEntries[i];
+        const parsed = parseBAJasaTerkaitFromValues_(ss, entry.sheetName, entry.year, batchRes.data[entry.sheetName] || []);
+        for (let r = 0; r < parsed.length; r++) combined.push(parsed[r]);
+      }
+    }
+  } else {
+    const sheetName = getYearlySheetName('ba', resolvedYear);
+    if (titles.indexOf(sheetName) !== -1) {
+      const batchRes = SheetsEngine_.batchReadTabsDetailed(ssId, [sheetName], ss);
+      engineUsed = batchRes.engine;
+      const parsed = parseBAJasaTerkaitFromValues_(ss, sheetName, resolvedYear, batchRes.data[sheetName] || []);
+      for (let r = 0; r < parsed.length; r++) combined.push(parsed[r]);
+    }
+  }
+
+  const bundleToStore = {
+    availableYears: availableYears,
+    data: combined
+  };
+  const modCfg = getModuleConfig_('ba_jaster');
+  CacheManager_.set(cacheKey, bundleToStore, modCfg ? modCfg.ttlSeconds : 300, {
+    moduleKey: 'ba_jaster',
+    engine: engineUsed,
+    savedAt: syncedAt
+  });
+
+  return {
+    year: resolvedYear,
+    availableYears: availableYears,
+    data: combined,
+    cacheInfo: {
+      hit: false,
+      engine: engineUsed,
+      syncedAt: syncedAt
+    }
+  };
+}
+
+/**
+ * Membaca seluruh baris BA DOC Jasa Terkait untuk satu tahun tertentu.
+ * Indeks 0..7 tetap kompatibel 100%, indeks 8 berisi string tahun sumber.
+ */
+function readBAJasaTerkaitRowsForYear(ss, year) {
+  return readBAJasaTerkaitCached_(ss, year, false).data;
+}
+
+/**
+ * Membaca seluruh BA DOC Jasa Terkait lintas semua tab tahun (akumulatif).
+ */
+function readBAJasaTerkaitAllYears(ss) {
+  const res = readBAJasaTerkaitCached_(ss, 'ALL', false);
+  return {
+    availableYears: res.availableYears,
+    data: res.data
+  };
+}
+
+function listAgendaTabs(agendaSs) {
+  if (!agendaSs || typeof agendaSs.getSheets !== 'function') return [];
+  const sheets = agendaSs.getSheets();
+  const availableTabs = [];
+  for (let i = 0; i < sheets.length; i++) {
+    const nm = typeof sheets[i].getName === 'function' ? String(sheets[i].getName() || '').trim() : '';
+    if (nm && /^agenda/i.test(nm)) {
+      availableTabs.push(nm);
+    }
+  }
+  availableTabs.sort(function (a, b) {
+    const ya = (a.match(/20\d{2}/g) || ['0']).slice(-1)[0];
+    const yb = (b.match(/20\d{2}/g) || ['0']).slice(-1)[0];
+    return Number(yb) - Number(ya);
+  });
+  return availableTabs;
+}
+
+/**
+ * Mengumpulkan ringkasan Agenda Hari Ini & Mendatang berdasarkan tanggal WIB (Asia/Jakarta)
+ * menggunakan 1x SheetsEngine_.batchReadTabs lintas tab relevan.
+ */
+function buildDashboardAgendaSummary(todayWib, currentYear) {
+  const result = {
+    todayItems: [],
+    upcomingItems: [],
+    allItems: [],
+    availableTabs: [],
+    totalToday: 0,
+    totalUpcoming: 0,
+    error: ''
+  };
+
+  try {
+    const agendaId = resolveSpreadsheetIdForModule_('agenda');
+    const titleRes = SheetsEngine_.listSheetTitlesDetailed(agendaId);
+    const titles = titleRes.titles || [];
+    const tabs = [];
+    for (let i = 0; i < titles.length; i++) {
+      const nm = String(titles[i] || '').trim();
+      if (nm && /^agenda/i.test(nm) && tabs.indexOf(nm) === -1) {
+        tabs.push(nm);
+      }
+    }
+    tabs.sort(function (a, b) {
+      const ya = (a.match(/20\d{2}/g) || ['0']).slice(-1)[0];
+      const yb = (b.match(/20\d{2}/g) || ['0']).slice(-1)[0];
+      return Number(yb) - Number(ya);
+    });
+    result.availableTabs = tabs;
+
+    const currentYearNum = parseInt(currentYear, 10) || Number(DEFAULT_YEAR);
+    const tabsToRead = [];
+    for (let t = 0; t < tabs.length; t++) {
+      const tabName = tabs[t];
+      const yearMatches = tabName.match(/20\d{2}/g) || [];
+      const maxTabYear = yearMatches.length ? Math.max.apply(null, yearMatches.map(Number)) : currentYearNum;
+      if (maxTabYear < currentYearNum && t > 1) continue;
+      tabsToRead.push(tabName);
+    }
+
+    const batchRes = SheetsEngine_.batchReadTabsDetailed(agendaId, tabsToRead);
+    const dataMap = batchRes.data || {};
+    const seen = {};
+    const combined = [];
+
+    for (let t = 0; t < tabsToRead.length; t++) {
+      const tabName = tabsToRead[t];
+      const rawValues = dataMap[tabName] || [];
+      const isFlat = isAgendaValuesFlatFormat_(rawValues);
+      const parsed = isFlat
+        ? parseFlatAgendaValues_(rawValues, tabName)
+        : parseLegacyAgendaValues_(rawValues, tabName);
+      for (let i = 0; i < parsed.length; i++) {
+        const item = parsed[i];
+        const key = String(item.agendaId || (tabName + '#' + item.rowNumber));
+        if (seen[key]) continue;
+        seen[key] = true;
+        combined.push(item);
+      }
+    }
+
+    const todayItems = [];
+    const upcomingItems = [];
+    for (let i = 0; i < combined.length; i++) {
+      const item = combined[i];
+      const evDate = String(item.tanggal || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(evDate)) continue;
+      if (evDate === todayWib) {
+        todayItems.push(item);
+      } else if (evDate > todayWib) {
+        upcomingItems.push(item);
+      }
+    }
+
+    const sortChronoAsc = function (a, b) {
+      const dCmp = String(a.tanggal || '').localeCompare(String(b.tanggal || ''));
+      if (dCmp !== 0) return dCmp;
+      const mA = parseMinutesFromTimeStr(a.jamMulai);
+      const mB = parseMinutesFromTimeStr(b.jamMulai);
+      if (mA >= 0 && mB >= 0 && mA !== mB) return mA - mB;
+      return String(a.acara || '').localeCompare(String(b.acara || ''), 'id');
+    };
+    todayItems.sort(sortChronoAsc);
+    upcomingItems.sort(sortChronoAsc);
+
+    result.todayItems = todayItems;
+    result.upcomingItems = upcomingItems;
+    result.allItems = combined.slice(0, 150);
+    result.totalToday = todayItems.length;
+    result.totalUpcoming = upcomingItems.length;
+  } catch (err) {
+    result.error = err && err.message ? err.message : String(err);
+  }
+  return result;
+}
+
+/**
+ * Mengumpulkan ringkasan akumulatif DSP (lintas seluruh tahun) untuk Dashboard, Export PDF, & Global Search.
+ * Memakai ulang readDspBundleCached_ (SheetsEngine_.batchReadTabs + CacheManager_).
+ * Penyebut KPI dibaca langsung dari tab "Bandar Udara" dan daftar belum acceptance dari tab "Belum Acceptance" (read-only).
+ */
+function buildDashboardDspSummary(forceRefresh) {
+  const result = {
+    totalAcceptance: 0,
+    totalAddendum: 0,
+    totalDocuments: 0,
+    sbuCount: 0,
+    rbuCount: 0,
+    totalBandaraDsp: 0,
+    coveredBandaraDsp: 0,
+    missingBandaraDsp: 0,
+    coveragePercent: 0,
+    totalMasterBandara: 0,
+    coveredMasterBandara: 0,
+    missingMasterBandara: 0,
+    dspKpi: {
+      totalBandaraDsp: 0,
+      coveredBandaraDsp: 0,
+      missingBandaraDsp: 0,
+      coveragePercent: 0,
+      error: ''
+    },
+    availableYears: [],
+    dspBandarUdaraList: [],
+    missingAirports: [],
+    records: [],
+    error: ''
+  };
+
+  try {
+    const loaded = readDspBundleCached_(Boolean(forceRefresh));
+    const bundle = loaded.bundle || {};
+    const acceptanceRows = Array.isArray(bundle.allAcceptanceRows) ? bundle.allAcceptanceRows : [];
+    const addendumRows = Array.isArray(bundle.allAddendumRows) ? bundle.allAddendumRows : [];
+    const dspKpi = bundle.dspKpi || buildDspAirportKpiFromTabs_(null, null);
+
+    const yearsSet = {};
+    for (let i = 0; i < acceptanceRows.length; i++) {
+      if (acceptanceRows[i].year) yearsSet[acceptanceRows[i].year] = true;
+    }
+    for (let i = 0; i < addendumRows.length; i++) {
+      if (addendumRows[i].year) yearsSet[addendumRows[i].year] = true;
+    }
+
+    result.totalAcceptance = acceptanceRows.length;
+    result.totalAddendum = addendumRows.length;
+    result.totalDocuments = acceptanceRows.length + addendumRows.length;
+    result.sbuCount = Number(bundle.allAcceptanceSbu || 0);
+    result.rbuCount = Number(bundle.allAcceptanceRbu || 0);
+    result.totalBandaraDsp = dspKpi.totalBandaraDsp;
+    result.coveredBandaraDsp = dspKpi.coveredBandaraDsp;
+    result.missingBandaraDsp = dspKpi.missingBandaraDsp;
+    result.coveragePercent = dspKpi.coveragePercent;
+    result.totalMasterBandara = dspKpi.totalBandaraDsp;
+    result.coveredMasterBandara = dspKpi.coveredBandaraDsp;
+    result.missingMasterBandara = dspKpi.missingBandaraDsp;
+    result.dspKpi = {
+      totalBandaraDsp: dspKpi.totalBandaraDsp,
+      coveredBandaraDsp: dspKpi.coveredBandaraDsp,
+      missingBandaraDsp: dspKpi.missingBandaraDsp,
+      coveragePercent: dspKpi.coveragePercent,
+      error: dspKpi.error || ''
+    };
+    result.dspBandarUdaraList = dspKpi.dspBandarUdaraList || [];
+    result.missingAirports = dspKpi.missingAirports || [];
+    result.availableYears = Object.keys(yearsSet).sort(function (a, b) {
+      return Number(b) - Number(a);
+    });
+    result.records = acceptanceRows.concat(addendumRows);
+    if (dspKpi.error) {
+      result.error = dspKpi.error;
+    }
+  } catch (err) {
+    result.error = err && err.message ? err.message : String(err);
+    result.dspKpi.error = result.error;
+  }
+  return result;
+}
+
+/**
+ * Endpoint terpadu Dashboard berbasis waktu WIB (Asia/Jakarta):
+ * - Surat Keluar: otomatis tahun berjalan WIB (kosong tanpa error jika tab belum ada)
+ * - BA Jasa Terkait: akumulatif lintas seluruh tab tahun
+ * - Agenda Kegiatan: Hari Ini & Mendatang berdasarkan tanggal WIB
+ * - DSP: akumulatif lintas seluruh tahun (KPI 100% dari tab Bandar Udara & Belum Acceptance DSP)
+ */
+function handleGetDashboardSummaryRequest(token, params) {
+  const p = params || {};
+  const isValidNow = p._nowDate && Object.prototype.toString.call(p._nowDate) === '[object Date]' && !isNaN(p._nowDate.getTime());
+  const nowArg = isValidNow ? p._nowDate : new Date();
+  const currentYear = getCurrentJakartaYear(nowArg);
+  const todayWib = getTodayJakartaDateString(nowArg);
+  const forceRefresh = isForceRefreshFlag_(p);
+
+  const user = token ? resolveActiveSessionUser(token) : null;
+  const scopeKey = user ? 'auth' : 'public';
+  const cacheKey = 'dashboard_summary:' + scopeKey + ':' + todayWib;
+
+  if (!forceRefresh) {
+    const cached = CacheManager_.getEntry(cacheKey);
+    if (cached && cached.data && typeof cached.data === 'object') {
+      const cachedResp = Object.assign({}, cached.data, {
+        status: 'success',
+        cacheInfo: {
+          hit: true,
+          engine: cached.engine || 'spreadsheet_app',
+          syncedAt: cached.savedAt || formatIsoNow()
+        }
+      });
+      return jsonResponse(cachedResp);
+    }
+  }
+
+  const ss = getOperationalSpreadsheet();
+  const suratRes = readSuratKeluarCached_(ss, currentYear, forceRefresh);
+  const baRes = readBAJasaTerkaitCached_(ss, 'ALL', forceRefresh);
+
+  const agendaSummary = user
+    ? buildDashboardAgendaSummary(todayWib, currentYear)
+    : { todayItems: [], upcomingItems: [], allItems: [], availableTabs: [], totalToday: 0, totalUpcoming: 0, error: '' };
+  const dspSummary = user
+    ? buildDashboardDspSummary(forceRefresh)
+    : {
+      totalAcceptance: 0,
+      totalAddendum: 0,
+      totalDocuments: 0,
+      sbuCount: 0,
+      rbuCount: 0,
+      totalBandaraDsp: 0,
+      coveredBandaraDsp: 0,
+      missingBandaraDsp: 0,
+      coveragePercent: 0,
+      totalMasterBandara: 0,
+      coveredMasterBandara: 0,
+      missingMasterBandara: 0,
+      dspKpi: {
+        totalBandaraDsp: 0,
+        coveredBandaraDsp: 0,
+        missingBandaraDsp: 0,
+        coveragePercent: 0,
+        error: ''
+      },
+      availableYears: [],
+      dspBandarUdaraList: [],
+      missingAirports: [],
+      records: [],
+      error: ''
+    };
+
+  const syncedAt = formatIsoNow();
+  const engineUsed = (suratRes.cacheInfo && suratRes.cacheInfo.engine === 'sheets_api') ||
+    (baRes.cacheInfo && baRes.cacheInfo.engine === 'sheets_api') ||
+    SheetsEngine_.getLastEngine() === 'sheets_api'
+    ? 'sheets_api'
+    : 'spreadsheet_app';
+
+  const summaryPayload = {
+    currentYear: currentYear,
+    todayDateWib: todayWib,
+    suratKeluarCurrentYear: suratRes.data,
+    baAllYears: baRes.data,
+    baAvailableYears: baRes.availableYears,
+    agenda: agendaSummary,
+    dsp: dspSummary,
+    dspKpi: dspSummary.dspKpi
+  };
+
+  const modCfg = getModuleConfig_('dashboard_summary');
+  CacheManager_.set(cacheKey, summaryPayload, modCfg ? modCfg.ttlSeconds : 300, {
+    moduleKey: 'dashboard_summary',
+    engine: engineUsed,
+    savedAt: syncedAt
+  });
+
+  return jsonResponse(Object.assign({ status: 'success' }, summaryPayload, {
+    cacheInfo: {
+      hit: false,
+      engine: engineUsed,
+      syncedAt: syncedAt
+    }
+  }));
+}
+
+function parseMinutesFromTimeStr(timeStr) {
+  const m = String(timeStr || '').trim().match(/^(\d{1,2})[:.](\d{2})/);
+  if (!m) return -1;
+  const hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return -1;
+  return hh * 60 + mm;
+}
+
+function buildAgendaNotificationsForUser(user, nowDateArg) {
+  const out = [];
+  if (!user || !user.nip) return out;
+  const isValidArg = nowDateArg && Object.prototype.toString.call(nowDateArg) === '[object Date]' && !isNaN(nowDateArg.getTime());
+  const nowDate = isValidArg ? nowDateArg : new Date();
+  const nowMs = nowDate.getTime();
+  const wib = getJakartaDateParts(nowDate);
+  const todayWib = wib.dateStr;
+  const last14DaysMs = 14 * 24 * 60 * 60 * 1000;
+
+  // 1. AGENDA_ASSIGNED dari tab Notifikasi Agenda di DB_Auth_Subdit5
+  try {
+    const notifSheet = ensureAgendaNotifSheet(getAuthSpreadsheet());
+    const lastRow = notifSheet.getLastRow();
+    if (lastRow >= 2) {
+      const rows = notifSheet.getRange(2, 1, lastRow - 1, AGENDA_NOTIF_TOTAL_COLS).getValues();
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const r = rows[i];
+        const notifId = String(r[0] || '').trim();
+        const tsVal = r[1] instanceof Date ? formatJakartaTimestamp(r[1]) : String(r[1] || '').trim();
+        const agendaId = String(r[2] || '').trim();
+        const targetNip = normalizeNipString(r[3]);
+        const evDate = formatDspDateCell(r[7]);
+        const evTime = String(r[8] || '').trim();
+        if (!notifId || targetNip !== user.nip) continue;
+
+        const tsMs = parseJakartaTimestampMs(tsVal);
+        const within14Days = tsMs > 0 && (nowMs - tsMs) <= last14DaysMs;
+        const isUpcomingOrToday = evDate && todayWib && evDate >= todayWib;
+        if (!within14Days && !isUpcomingOrToday) continue;
+
+        out.push({
+          id: 'agenda-assigned-' + notifId,
+          type: 'AGENDA_ASSIGNED',
+          title: String(r[5] || 'Penugasan Agenda Kegiatan Baru').trim(),
+          message: String(r[6] || '').trim(),
+          timestamp: tsVal,
+          actionRequired: false,
+          statusLabel: 'Agenda Baru',
+          targetMenu: 'agenda',
+          meta: {
+            agendaId: agendaId,
+            eventDate: evDate,
+            eventTime: evTime,
+            tabName: AGENDA_DEFAULT_TAB
+          }
+        });
+      }
+    }
+  } catch (err) {
+    Logger.log('Peringatan baca Notifikasi Agenda: ' + err.toString());
+  }
+
+  // 2 & 3. AGENDA_0800 & AGENDA_1H dari tab Agenda flat (Agenda <TahunBerjalan> dan Agenda 2027)
+  try {
+    const agendaSs = getSpreadsheetBySource('agenda');
+    const candidateTabs = [];
+    const currentYearTab = 'Agenda ' + wib.yearStr;
+    candidateTabs.push(currentYearTab);
+    if (candidateTabs.indexOf(AGENDA_DEFAULT_TAB) === -1) {
+      candidateTabs.push(AGENDA_DEFAULT_TAB);
+    }
+
+    const seenAgendaIds = {};
+    for (let t = 0; t < candidateTabs.length; t++) {
+      const tabName = candidateTabs[t];
+      const sh = agendaSs.getSheetByName(tabName);
+      if (!sh || !isAgendaSheetFlatFormat(sh)) continue;
+      const items = parseFlatAgendaSheet(sh, tabName);
+      for (let i = 0; i < items.length; i++) {
+        const ag = items[i];
+        if (!ag.agendaId || seenAgendaIds[ag.agendaId]) continue;
+        if (ag.tanggal !== todayWib) continue;
+        if (!ag.pesertaNips || ag.pesertaNips.indexOf(user.nip) === -1) continue;
+        seenAgendaIds[ag.agendaId] = true;
+
+        // Pemicu 2: AGENDA_0800 (setiap pukul >= 08:00 WIB pada hari H)
+        if (wib.totalMinutes >= 8 * 60) {
+          out.push({
+            id: 'agenda-0800-' + ag.agendaId + '-' + user.nip,
+            type: 'AGENDA_0800',
+            title: 'Pengingat Agenda Hari Ini (08.00 WIB)',
+            message: ag.acara + ' — pukul ' + ag.jamMulai + ' WIB' + (ag.tempat ? ' di ' + ag.tempat : '') + '.',
+            timestamp: todayWib + ' 08:00:00',
+            actionRequired: false,
+            statusLabel: 'Hari Ini 08.00 WIB',
+            targetMenu: 'agenda',
+            meta: {
+              agendaId: ag.agendaId,
+              eventDate: ag.tanggal,
+              eventTime: ag.jamMulai,
+              tempat: ag.tempat,
+              linkRapat: ag.linkRapat,
+              tabName: tabName
+            }
+          });
+        }
+
+        // Pemicu 3: AGENDA_1H (H-1 jam hingga +15 menit toleransi catch-up)
+        const startMins = parseMinutesFromTimeStr(ag.jamMulai);
+        if (startMins >= 0) {
+          const diffMinutes = startMins - wib.totalMinutes;
+          if (diffMinutes <= 60 && diffMinutes >= -15) {
+            const locSuffix = ag.tempat
+              ? ' di ' + ag.tempat
+              : (ag.linkRapat ? ' (tautan rapat tersedia)' : '');
+            out.push({
+              id: 'agenda-1h-' + ag.agendaId + '-' + user.nip,
+              type: 'AGENDA_1H',
+              title: 'Agenda Dimulai Kurang dari 1 Jam',
+              message: ag.acara + ' dimulai pukul ' + ag.jamMulai + ' WIB' + locSuffix + '.',
+              timestamp: wib.fullTs,
+              actionRequired: true,
+              statusLabel: 'Segera Dimulai',
+              targetMenu: 'agenda',
+              meta: {
+                agendaId: ag.agendaId,
+                eventDate: ag.tanggal,
+                eventTime: ag.jamMulai,
+                diffMinutes: diffMinutes,
+                tempat: ag.tempat,
+                linkRapat: ag.linkRapat,
+                tabName: tabName
+              }
+            });
+          }
+        }
+      }
+    }
+  } catch (err) {
+    Logger.log('Peringatan evaluasi pengingat Agenda 08:00 / H-1 jam: ' + err.toString());
+  }
+
+  return out;
+}
+
+/**
+ * Endpoint Pusat Notifikasi (In-App + Browser Notification):
+ * HANYA mengembalikan notifikasi Approval Tarif BUBU (Tahap 1) & 3 pemicu Agenda Kegiatan (Tahap 2).
+ * Notifikasi ringkasan Berkas Pending dihapus sepenuhnya dari daftar notifikasi & unreadCount.
+ */
+function handleGetNotificationsRequest(token, params) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return jsonResponse({
+      status: 'error',
+      code: 401,
+      message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+    });
+  }
+
+  const p = params || {};
+  const isValidNowParam = p._nowDate && Object.prototype.toString.call(p._nowDate) === '[object Date]' && !isNaN(p._nowDate.getTime());
+  const nowDate = isValidNowParam ? p._nowDate : new Date();
+  const notifications = [];
+  const nowMs = nowDate.getTime();
+  const last24hMs = 24 * 60 * 60 * 1000;
+  const isApprover = isBubuApproverNip(user.nip);
+
+  const { requests } = readAllBubuAccessRequests(getAuthSpreadsheet());
+
+  if (isApprover) {
+    const pendingReqs = requests.filter(function (r) {
+      if (r.status !== 'PENDING') return false;
+      return r.expiresAtMs === 0 || nowMs <= r.expiresAtMs;
+    });
+    pendingReqs.sort(function (a, b) {
+      return parseJakartaTimestampMs(b.timestamp) - parseJakartaTimestampMs(a.timestamp);
+    });
+    pendingReqs.forEach(function (r) {
+      notifications.push({
+        id: 'BUBU-REQ-' + r.requestId,
+        type: 'BUBU_ACCESS_REQUEST',
+        title: 'Permintaan Akses Tarif BUBU',
+        message: r.nama + ' (' + r.nip + ') meminta akses tab Tarif Jasa Kebandarudaraan (BUBU).',
+        timestamp: r.timestamp,
+        actionRequired: true,
+        statusLabel: 'Menunggu Persetujuan',
+        targetMenu: 'tarif-bubu',
+        meta: {
+          canProcess: true,
+          requestId: r.requestId,
+          requesterNip: r.nip,
+          requesterName: r.nama,
+          expiresAt: r.expiresAt
+        }
+      });
+    });
+
+    const processedRecent = requests.filter(function (r) {
+      if (r.status !== 'APPROVED' && r.status !== 'REJECTED') return false;
+      const procMs = parseJakartaTimestampMs(r.processedAt || r.timestamp);
+      return procMs > 0 && (nowMs - procMs) <= last24hMs;
+    });
+    processedRecent.sort(function (a, b) {
+      return parseJakartaTimestampMs(b.processedAt || b.timestamp) - parseJakartaTimestampMs(a.processedAt || a.timestamp);
+    });
+    processedRecent.slice(0, 15).forEach(function (r) {
+      notifications.push({
+        id: 'BUBU-PROC-' + r.requestId,
+        type: 'BUBU_ACCESS_PROCESSED',
+        title: 'Permintaan Akses Tarif BUBU',
+        message: r.nama + ' (' + r.nip + ') - permintaan akses tab Tarif BUBU telah ditindaklanjuti.',
+        timestamp: r.processedAt || r.timestamp,
+        actionRequired: false,
+        statusLabel: 'Sudah diproses oleh Admin',
+        targetMenu: 'tarif-bubu',
+        meta: {
+          canProcess: false,
+          requestId: r.requestId,
+          decision: r.status,
+          requesterNip: r.nip,
+          requesterName: r.nama,
+          expiresAt: r.expiresAt
+        }
+      });
+    });
+  }
+
+  // Status persetujuan BUBU untuk USER berdasarkan NIP dalam 24 jam terakhir (tidak dibatasi SessionTokenHash)
+  const bubuAccess = evaluateBubuAccessForUser(user, token, { _nowDate: nowDate });
+  if (user.role === 'USER' && !isApprover) {
+    const userRecentDecisions = requests.filter(function (r) {
+      if (r.nip !== user.nip) return false;
+      if (r.status !== 'APPROVED' && r.status !== 'REJECTED') return false;
+      const refMs = parseJakartaTimestampMs(r.processedAt || r.timestamp);
+      if (refMs <= 0 || (nowMs - refMs) > last24hMs) return false;
+      if (r.status === 'APPROVED' && r.expiresAtMs > 0 && nowMs > r.expiresAtMs) return false;
+      return true;
+    });
+    if (userRecentDecisions.length > 0) {
+      userRecentDecisions.sort(function (a, b) {
+        return parseJakartaTimestampMs(b.processedAt || b.timestamp) - parseJakartaTimestampMs(a.processedAt || a.timestamp);
+      });
+      const latestReq = userRecentDecisions[0];
+      if (latestReq.status === 'APPROVED') {
+        notifications.push({
+          id: 'BUBU-USER-APPROVED-' + latestReq.requestId,
+          type: 'BUBU_ACCESS_APPROVED',
+          title: 'Akses Tarif BUBU Disetujui',
+          message: latestReq.expiresAt
+            ? 'Permintaan akses Anda ke tab Tarif Jasa Kebandarudaraan (BUBU) telah disetujui Admin dan berlaku hingga ' + latestReq.expiresAt + ' WIB.'
+            : 'Permintaan akses Anda ke tab Tarif Jasa Kebandarudaraan (BUBU) telah disetujui Admin selama 24 jam sejak permintaan.',
+          timestamp: latestReq.processedAt || latestReq.timestamp,
+          actionRequired: false,
+          statusLabel: 'Disetujui',
+          targetMenu: 'tarif-bubu',
+          meta: {
+            requestId: latestReq.requestId,
+            decision: 'APPROVED',
+            hasAccess: true,
+            expiresAt: latestReq.expiresAt
+          }
+        });
+      } else if (latestReq.status === 'REJECTED') {
+        notifications.push({
+          id: 'BUBU-USER-REJECTED-' + latestReq.requestId,
+          type: 'BUBU_ACCESS_REJECTED',
+          title: 'Akses Tarif BUBU Ditolak',
+          message: 'Permintaan akses Anda ke tab Tarif Jasa Kebandarudaraan (BUBU) ditolak Admin. Anda dapat mengajukan ulang bila diperlukan.',
+          timestamp: latestReq.processedAt || latestReq.timestamp,
+          actionRequired: false,
+          statusLabel: 'Ditolak',
+          targetMenu: 'tarif-bubu',
+          meta: {
+            requestId: latestReq.requestId,
+            decision: 'REJECTED',
+            hasAccess: false,
+            expiresAt: latestReq.expiresAt
+          }
+        });
+      }
+    }
+  }
+
+  // 3 Pemicu Notifikasi Pengingat Agenda (AGENDA_1H, AGENDA_0800, AGENDA_ASSIGNED)
+  const agendaNotifs = buildAgendaNotificationsForUser(user, nowDate);
+  // Prioritaskan AGENDA_1H di bagian atas daftar notifikasi
+  const priorityOrder = {
+    BUBU_ACCESS_REQUEST: 1,
+    AGENDA_1H: 2,
+    AGENDA_0800: 3,
+    AGENDA_ASSIGNED: 4,
+    BUBU_ACCESS_APPROVED: 5,
+    BUBU_ACCESS_REJECTED: 6,
+    BUBU_ACCESS_PROCESSED: 7
+  };
+  agendaNotifs.forEach(function (an) {
+    notifications.push(an);
+  });
+  notifications.sort(function (a, b) {
+    const pa = priorityOrder[a.type] || 99;
+    const pb = priorityOrder[b.type] || 99;
+    if (pa !== pb) return pa - pb;
+    return parseJakartaTimestampMs(b.timestamp) - parseJakartaTimestampMs(a.timestamp);
+  });
+
+  const unreadCount = notifications.filter(function (n) {
+    return (
+      n.actionRequired ||
+      n.type === 'BUBU_ACCESS_APPROVED' ||
+      n.type === 'BUBU_ACCESS_REJECTED' ||
+      n.type === 'AGENDA_ASSIGNED' ||
+      n.type === 'AGENDA_0800' ||
+      n.type === 'AGENDA_1H'
+    );
+  }).length;
+
+  return jsonResponse({
+    status: 'success',
+    unreadCount: unreadCount,
+    isBubuApprover: isApprover,
+    bubuAccess: bubuAccess,
+    notifications: notifications
+  });
+}
+
+/**
+ * Endpoint GET: Mengambil data Surat Keluar 2026, BA DOC Jasa Terkait 2026, Master Bandara,
+ * Verifikasi Sesi, Log Aktivitas, Akses Tarif BUBU, dan Pusat Notifikasi
  */
 function doGet(e) {
   const action = e && e.parameter ? e.parameter.action : '';
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
 
   try {
+    if (action === 'verifySession') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      return handleVerifySessionRequest(token);
+    }
+
+    if (action === 'getUsers') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      return handleGetUsersRequest(token);
+    }
+
+    if (action === 'getActivityLogs') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      return handleGetActivityLogsRequest(token, e ? e.parameter : {});
+    }
+
+    if (action === 'checkBubuAccess') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      return handleCheckBubuAccessRequest(token);
+    }
+
+    if (action === 'getTarifBubu') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      const guard = requireBubuTabAccess(token);
+      if (!guard.ok) return guard.response;
+      return jsonResponse({
+        status: 'success',
+        accessStatus: guard.accessStatus,
+        requestedAt: guard.requestedAt || '',
+        expiresAt: guard.expiresAt || '',
+        remainingSeconds: Number(guard.remainingSeconds || 0),
+        data: []
+      });
+    }
+
+    if (action === 'getNotifications') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      return handleGetNotificationsRequest(token, e ? e.parameter : {});
+    }
+
+    if (action === 'getDspData') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      return handleGetDspDataRequest(token, e ? e.parameter : {});
+    }
+
+    if (action === 'getAgendaList') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      return handleGetAgendaListRequest(token, e ? e.parameter : {});
+    }
+
+    if (action === 'getActiveUsersForAgenda') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      return handleGetActiveUsersForAgendaRequest(token);
+    }
+
+    if (action === 'getDashboardSummary') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      return handleGetDashboardSummaryRequest(token, e ? e.parameter : {});
+    }
+
+    const ss = getOperationalSpreadsheet();
+    const forceRefresh = isForceRefreshFlag_(e ? e.parameter : {});
+
     if (action === 'getSuratKeluar') {
-      const sheet = ss.getSheetByName(SHEET_SURAT_KELUAR);
-      if (!sheet || sheet.getLastRow() < START_ROW_TRANSAKSI) {
-        return jsonResponse({ status: 'success', data: [] });
-      }
-
-      const numRows = sheet.getLastRow() - START_ROW_TRANSAKSI + 1;
-      const range = sheet.getRange(START_ROW_TRANSAKSI, 1, numRows, SURAT_TOTAL_COLS);
-      const values = range.getValues();
-      const linkRange = sheet.getRange(START_ROW_TRANSAKSI, 8, numRows, 4); // Kolom H:K
-      const richTexts = linkRange.getRichTextValues();
-      const formulas = linkRange.getFormulas();
-      const ssId = typeof ss.getId === 'function' ? ss.getId() : '';
-      const sheetsChipMap = ssId
-        ? buildSheetsApiChipUrlMap(ssId, SHEET_SURAT_KELUAR, START_ROW_TRANSAKSI, 'H', 'K', numRows)
-        : {};
-      const smartChipResolver = createSmartChipResolver(
-        [PARENT_FOLDER_ND_ID, PARENT_FOLDER_SURAT_ID],
-        'DRIVE_INDEX_SURAT_V1',
-        sheetsChipMap
-      );
-
-      const rows = [];
-      for (let i = 0; i < values.length; i++) {
-        const row = values[i];
-        const colC = String(row[2] || '').trim();
-        const colD = String(row[3] || '').trim();
-        if (!colC && !colD) continue;
-
-        const actualRowNumber = START_ROW_TRANSAKSI + i;
-        const normalizedRow = [
-          row[0],
-          row[1],
-          colC,
-          colD,
-          String(row[4] || 'Kasubdit 5').trim(),
-          String(row[5] || 'Dir Bandara').trim(),
-          String(row[6] || '').trim(),
-          extractCellUrl(row[7], richTexts[i][0], formulas[i][0], smartChipResolver, i, 0),
-          extractCellUrl(row[8], richTexts[i][1], formulas[i][1], smartChipResolver, i, 1),
-          extractCellUrl(row[9], richTexts[i][2], formulas[i][2], smartChipResolver, i, 2),
-          extractCellUrl(row[10], richTexts[i][3], formulas[i][3], smartChipResolver, i, 3),
-          actualRowNumber // indeks 11: rowNumber aktual 1-based (tidak menggeser indeks 0)
-        ];
-        rows.push(normalizedRow);
-      }
-      smartChipResolver.flush();
-
-      return jsonResponse({ status: 'success', data: rows });
+      const rawYear = e && e.parameter ? String(e.parameter.year || '').trim() : '';
+      const year = rawYear.toUpperCase() === 'CURRENT'
+        ? getCurrentJakartaYear()
+        : resolveYearParam(rawYear);
+      const res = readSuratKeluarCached_(ss, year, forceRefresh);
+      return jsonResponse({
+        status: 'success',
+        year: res.year,
+        data: res.data,
+        cacheInfo: res.cacheInfo
+      });
     }
 
-    if (action === 'getBAJasaTerkait') {
-      const sheet = ss.getSheetByName(SHEET_BA_JASA);
-      if (!sheet || sheet.getLastRow() < START_ROW_TRANSAKSI) {
-        return jsonResponse({ status: 'success', data: [] });
-      }
-
-      const numRows = sheet.getLastRow() - START_ROW_TRANSAKSI + 1;
-      const range = sheet.getRange(START_ROW_TRANSAKSI, 1, numRows, BA_TOTAL_COLS);
-      const values = range.getValues();
-      const docRange = sheet.getRange(START_ROW_TRANSAKSI, 6, numRows, 1); // Kolom F
-      const richTexts = docRange.getRichTextValues();
-      const formulas = docRange.getFormulas();
-      const ssId = typeof ss.getId === 'function' ? ss.getId() : '';
-      const sheetsChipMap = ssId
-        ? buildSheetsApiChipUrlMap(ssId, SHEET_BA_JASA, START_ROW_TRANSAKSI, 'F', 'F', numRows)
-        : {};
-      const smartChipResolver = createSmartChipResolver(
-        [PARENT_FOLDER_BA_ID],
-        'DRIVE_INDEX_BA_V1',
-        sheetsChipMap
-      );
-
-      const rows = [];
-      for (let i = 0; i < values.length; i++) {
-        const row = values[i];
-        const colC = String(row[2] || '').trim();
-        const colD = String(row[3] || '').trim();
-        const colE = String(row[4] || '').trim();
-        if (!colC && !colD && !colE) continue;
-
-        const actualRowNumber = START_ROW_TRANSAKSI + i;
-        const normalizedRow = [
-          row[0],
-          row[1],
-          colC,
-          colD,
-          colE ? cleanNamaBandara(colE) : '',
-          extractCellUrl(row[5], richTexts[i][0], formulas[i][0], smartChipResolver, i, 0),
-          String(row[6] || '').trim(),
-          actualRowNumber // indeks 7: rowNumber aktual 1-based (tidak menggeser indeks 0)
-        ];
-        rows.push(normalizedRow);
-      }
-      smartChipResolver.flush();
-
-      return jsonResponse({ status: 'success', data: rows });
+    if (action === 'getBAJasaTerkait' || action === 'getBaData') {
+      const rawYear = e && e.parameter ? String(e.parameter.year || '').trim() : '';
+      const res = readBAJasaTerkaitCached_(ss, rawYear, forceRefresh);
+      return jsonResponse({
+        status: 'success',
+        year: res.year,
+        availableYears: res.availableYears,
+        data: res.data,
+        cacheInfo: res.cacheInfo
+      });
     }
 
-    if (action === 'getBandara') {
-      const sheet = getOrCreateMasterBandaraSheet(ss);
-      const lastRow = sheet.getLastRow();
-      if (lastRow < START_ROW_MASTER) {
-        return jsonResponse({ status: 'success', data: [] });
+    if (action === 'getMasterBandaraList' || action === 'getBandara') {
+      const res = getMasterBandaraListWithMeta_(ss, forceRefresh);
+      return jsonResponse({
+        status: 'success',
+        total: res.data.length,
+        data: res.data,
+        cacheInfo: res.cacheInfo
+      });
+    }
+
+    if (action === 'getAllData') {
+      const rawYear = e && e.parameter ? String(e.parameter.year || '').trim() : '';
+      const year = rawYear.toUpperCase() === 'CURRENT'
+        ? getCurrentJakartaYear()
+        : resolveYearParam(rawYear);
+      const suratRes = readSuratKeluarCached_(ss, year, forceRefresh);
+      const baRes = readBAJasaTerkaitCached_(ss, year, forceRefresh);
+      const masterRes = getMasterBandaraListWithMeta_(ss, forceRefresh);
+      return jsonResponse({
+        status: 'success',
+        year: year,
+        suratKeluar: suratRes.data,
+        baJasaTerkait: baRes.data,
+        baAvailableYears: baRes.availableYears,
+        masterBandara: masterRes.data,
+        cacheInfo: {
+          hit: Boolean(suratRes.cacheInfo.hit && baRes.cacheInfo.hit && masterRes.cacheInfo.hit),
+          engine: suratRes.cacheInfo.engine || baRes.cacheInfo.engine || 'spreadsheet_app',
+          syncedAt: suratRes.cacheInfo.syncedAt || formatIsoNow()
+        }
+      });
+    }
+
+    if (action === 'getAirportProfiles') {
+      const year = resolveYearParam(e.parameter.year);
+      const masterList = getMasterBandaraList(ss);
+      const profiles = {};
+      const catalog = [];
+
+      for (let i = 0; i < masterList.length; i++) {
+        const m = masterList[i];
+        const entry = {
+          kode: m.kodeIata,
+          kodeIata: m.kodeIata,
+          nama: m.namaBandara,
+          namaBandara: m.namaBandara,
+          lat: m.latitude,
+          lng: m.longitude,
+          latitude: m.latitude,
+          longitude: m.longitude,
+          provinsi: m.provinsi,
+          pengelola: m.pengelola,
+          modules: {
+            jasaTerkait: [],
+            standarPelayanan: [],
+            los: [],
+            konsesi: []
+          }
+        };
+        catalog.push(entry);
+        if (m.kodeIata) profiles[m.kodeIata] = entry;
       }
 
-      const numRows = lastRow - START_ROW_MASTER + 1;
-      const colCount = Math.max(2, Math.min(sheet.getLastColumn(), MASTER_TOTAL_COLS));
-      const values = sheet.getRange(START_ROW_MASTER, 1, numRows, colCount).getValues();
-      const list = [];
+      const baSheet = ss.getSheetByName(getYearlySheetName('ba', year));
+      if (baSheet && baSheet.getLastRow() >= START_ROW_TRANSAKSI) {
+        const lastRow = baSheet.getLastRow();
+        const numRows = lastRow - START_ROW_TRANSAKSI + 1;
+        const range = baSheet.getRange(START_ROW_TRANSAKSI, 1, numRows, BA_TOTAL_COLS);
+        const vals = range.getValues();
+        const richTexts = range.getRichTextValues();
+        const formulas = range.getFormulas();
+        const resolver = createSmartChipResolver([PARENT_FOLDER_BA_ID]);
 
-      for (let i = 0; i < values.length; i++) {
-        const kode = String(values[i][0] || '').trim().toUpperCase();
-        const rawNama = String(values[i][1] || '').trim();
-        if (!kode && !rawNama) continue;
+        for (let i = 0; i < vals.length; i++) {
+          const r = vals[i];
+          const nomorBA = String(r[2] || '').trim();
+          const namaPT = String(r[3] || '').trim();
+          const rawBandara = String(r[4] || '').trim();
+          if (!nomorBA && !namaPT && !rawBandara) continue;
 
-        const ref = lookupMasterCoords(kode, rawNama);
-        const lat = colCount >= 3 && parseCoordValue(values[i][2]) !== '' ? parseCoordValue(values[i][2]) : (ref ? ref.lat : null);
-        const lng = colCount >= 4 && parseCoordValue(values[i][3]) !== '' ? parseCoordValue(values[i][3]) : (ref ? ref.lng : null);
-        const provinsi = colCount >= 5 && String(values[i][4] || '').trim() ? String(values[i][4]).trim() : (ref ? ref.provinsi : '');
+          const codeMatch = nomorBA.match(/DOK-([A-Z0-9]{3,4})\//i) || nomorBA.match(/PBU-JASTER\/([A-Z0-9]{3,4})\//i);
+          let targetKode = codeMatch ? codeMatch[1].toUpperCase() : '';
+          if (!targetKode || !profiles[targetKode]) {
+            const normTarget = normalizeAirportKey(rawBandara);
+            const found = catalog.find((c) => {
+              const normC = normalizeAirportKey(c.nama);
+              return normTarget && normC && (normC === normTarget || normC.includes(normTarget) || normTarget.includes(normC));
+            });
+            if (found) targetKode = found.kode;
+          }
 
-        list.push({
-          kode: kode,
-          nama: rawNama ? cleanNamaBandara(rawNama) : (ref ? ref.nama : `Bandar Udara ${kode}`),
-          lat: lat === '' ? null : lat,
-          lng: lng === '' ? null : lng,
-          provinsi: provinsi
-        });
+          if (targetKode && profiles[targetKode]) {
+            const docUrl = extractCellUrl(r[5], richTexts[i][5], formulas[i][5], resolver);
+            profiles[targetKode].modules.jasaTerkait.push({
+              noUrut: r[0] === '' ? i + 1 : r[0],
+              tanggal: r[1] instanceof Date ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[1] || ''),
+              nomorBA: nomorBA,
+              namaPT: namaPT,
+              lokasiBandara: cleanNamaBandara(rawBandara),
+              fileUrl: docUrl,
+              picList: String(r[6] || ''),
+              rowNumber: START_ROW_TRANSAKSI + i
+            });
+          }
+        }
+        resolver.flush();
       }
 
-      return jsonResponse({ status: 'success', data: list });
+      return jsonResponse({ status: 'success', year: year, airportProfiles: profiles });
     }
 
     return jsonResponse({ status: 'error', message: 'Aksi GET tidak valid' });
@@ -946,17 +7604,579 @@ function doPost(e) {
         message: 'Server sedang sibuk memproses antrean penyimpanan lain. Silakan coba beberapa detik lagi.'
       });
     }
+    __activeScriptLockDepth++;
 
     const payload = JSON.parse(e.postData.contents);
     const action = String(payload.action || '').trim();
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const token = String(payload.token || '').trim();
 
-    // 1. Tambah Surat Keluar 2026 (A:K = 11 kolom, mulai Baris 5)
-    if (action === 'addSuratKeluar') {
-      const sheet = ss.getSheetByName(SHEET_SURAT_KELUAR);
-      if (!sheet) {
-        return jsonResponse({ status: 'error', message: `Tab '${SHEET_SURAT_KELUAR}' tidak ditemukan.` });
+    // ==================== AUTH & SESSION ENDPOINTS (ISOLATED AUTH SPREADSHEET) ====================
+    if (action === 'login') {
+      const nipInput = normalizeNipString(payload.nip);
+      const passwordInput = String(payload.password === null || payload.password === undefined ? '' : payload.password);
+
+      if (!nipInput || !passwordInput) {
+        return jsonResponse({
+          status: 'error',
+          code: 400,
+          message: 'NIP dan password wajib diisi.'
+        });
       }
+
+      // Rate limiting percobaan login per NIP (maksimal 5 gagal dalam 5 menit)
+      if (getLoginFailCount(nipInput) >= AUTH_LOGIN_MAX_ATTEMPTS) {
+        return jsonResponse({
+          status: 'error',
+          code: 429,
+          message: 'Terlalu banyak percobaan gagal. Coba lagi dalam 5 menit.'
+        });
+      }
+
+      const authSs = getAuthSpreadsheet();
+      const { users } = readAllMasterUsers(authSs);
+      const matched = users.find(function (u) {
+        return u.nip === nipInput;
+      });
+
+      if (!matched || !verifyPasswordHash(passwordInput, matched.passwordHash)) {
+        const failCount = incrementLoginFailCount(nipInput);
+        if (failCount >= AUTH_LOGIN_MAX_ATTEMPTS) {
+          return jsonResponse({
+            status: 'error',
+            code: 429,
+            message: 'Terlalu banyak percobaan gagal. Coba lagi dalam 5 menit.'
+          });
+        }
+        return jsonResponse({
+          status: 'error',
+          code: 401,
+          message: 'NIP atau password tidak sesuai.'
+        });
+      }
+
+      if (matched.status !== 'AKTIF') {
+        return jsonResponse({
+          status: 'error',
+          code: 403,
+          message: 'Akun Anda sedang nonaktif. Hubungi Owner Subdit 5.'
+        });
+      }
+
+      clearLoginFailCount(nipInput);
+      const newToken = Utilities.getUuid() + '-' + Utilities.getUuid() + '-' + Date.now();
+      saveAuthSessionToCache(newToken, matched);
+
+      return jsonResponse({
+        status: 'success',
+        token: newToken,
+        user: {
+          nip: matched.nip,
+          nama: matched.nama,
+          pangkat: matched.pangkat,
+          role: matched.role,
+          status: matched.status
+        }
+      });
+    }
+
+    if (action === 'verifySession') {
+      return handleVerifySessionRequest(token);
+    }
+
+    if (action === 'logout') {
+      // Logout hanya menghapus sesi auth di CacheService; tidak mengubah status akses Tarif BUBU (persisten 24 jam)
+      deleteAuthSessionFromCache(token);
+      return jsonResponse({
+        status: 'success',
+        message: 'Berhasil keluar dari sesi.'
+      });
+    }
+
+    // ==================== LOG AKTIVITAS, AKSES TARIF BUBU & PUSAT NOTIFIKASI ====================
+    if (action === 'getDashboardSummary') {
+      return handleGetDashboardSummaryRequest(token, payload);
+    }
+
+    if (action === 'getActivityLogs') {
+      return handleGetActivityLogsRequest(token, payload);
+    }
+
+    if (action === 'checkBubuAccess') {
+      return handleCheckBubuAccessRequest(token, payload);
+    }
+
+    if (action === 'requestBubuAccess') {
+      return handleRequestBubuAccess(token, payload);
+    }
+
+    if (action === 'processBubuAccess') {
+      return handleProcessBubuAccess(token, payload);
+    }
+
+    if (action === 'getTarifBubu') {
+      const guard = requireBubuTabAccess(token, payload);
+      if (!guard.ok) return guard.response;
+      return jsonResponse({
+        status: 'success',
+        accessStatus: guard.accessStatus,
+        requestedAt: guard.requestedAt || '',
+        expiresAt: guard.expiresAt || '',
+        remainingSeconds: Number(guard.remainingSeconds || 0),
+        data: []
+      });
+    }
+
+    if (action === 'getNotifications') {
+      return handleGetNotificationsRequest(token, payload);
+    }
+
+    // ==================== MODUL DSP (SPREADSHEET TERPISAH, FULL ACCESS USER/ADMIN/OWNER) ====================
+    if (action === 'getDspData') {
+      return handleGetDspDataRequest(token, payload);
+    }
+
+    if (action === 'createDspRecord') {
+      return handleCreateDspRecord(token, payload);
+    }
+
+    if (action === 'updateDspRecord') {
+      return handleUpdateDspRecord(token, payload);
+    }
+
+    if (action === 'uploadDspFile') {
+      return jsonResponse({
+        status: 'error',
+        code: 410,
+        message: 'Fitur unggah berkas pada modul DSP telah dinonaktifkan.'
+      });
+    }
+
+    if (action === 'deleteDspRecord') {
+      return handleDeleteDspRecord(token, payload);
+    }
+
+    // ==================== MODUL AGENDA KEGIATAN (SPREADSHEET TERPISAH) ====================
+    if (action === 'getAgendaList') {
+      return handleGetAgendaListRequest(token, payload);
+    }
+
+    if (action === 'getActiveUsersForAgenda') {
+      return handleGetActiveUsersForAgendaRequest(token);
+    }
+
+    if (action === 'createAgenda') {
+      return handleCreateAgenda(token, payload);
+    }
+
+    if (action === 'updateAgenda') {
+      return handleUpdateAgenda(token, payload);
+    }
+
+    if (action === 'deleteAgenda') {
+      return handleDeleteAgenda(token, payload);
+    }
+
+    if (action === 'getMasterBandaraList' || action === 'getBandara') {
+      const ssOp = getOperationalSpreadsheet();
+      const res = getMasterBandaraListWithMeta_(ssOp, isForceRefreshFlag_(payload));
+      return jsonResponse({
+        status: 'success',
+        total: res.data.length,
+        data: res.data,
+        cacheInfo: res.cacheInfo
+      });
+    }
+
+    if (action === 'getSuratKeluar') {
+      const ssOp = getOperationalSpreadsheet();
+      const rawYear = String(payload.year || '').trim();
+      const year = rawYear.toUpperCase() === 'CURRENT'
+        ? getCurrentJakartaYear()
+        : resolveYearParam(rawYear);
+      const res = readSuratKeluarCached_(ssOp, year, isForceRefreshFlag_(payload));
+      return jsonResponse({
+        status: 'success',
+        year: res.year,
+        data: res.data,
+        cacheInfo: res.cacheInfo
+      });
+    }
+
+    if (action === 'getBAJasaTerkait' || action === 'getBaData') {
+      const ssOp = getOperationalSpreadsheet();
+      const rawYear = String(payload.year || '').trim();
+      const res = readBAJasaTerkaitCached_(ssOp, rawYear, isForceRefreshFlag_(payload));
+      return jsonResponse({
+        status: 'success',
+        year: res.year,
+        availableYears: res.availableYears,
+        data: res.data,
+        cacheInfo: res.cacheInfo
+      });
+    }
+
+    if (action === 'getAllData') {
+      const ssOp = getOperationalSpreadsheet();
+      const forceRefresh = isForceRefreshFlag_(payload);
+      const rawYear = String(payload.year || '').trim();
+      const year = rawYear.toUpperCase() === 'CURRENT'
+        ? getCurrentJakartaYear()
+        : resolveYearParam(rawYear);
+      const suratRes = readSuratKeluarCached_(ssOp, year, forceRefresh);
+      const baRes = readBAJasaTerkaitCached_(ssOp, year, forceRefresh);
+      const masterRes = getMasterBandaraListWithMeta_(ssOp, forceRefresh);
+      return jsonResponse({
+        status: 'success',
+        year: year,
+        suratKeluar: suratRes.data,
+        baJasaTerkait: baRes.data,
+        baAvailableYears: baRes.availableYears,
+        masterBandara: masterRes.data,
+        cacheInfo: {
+          hit: Boolean(suratRes.cacheInfo.hit && baRes.cacheInfo.hit && masterRes.cacheInfo.hit),
+          engine: suratRes.cacheInfo.engine || baRes.cacheInfo.engine || 'spreadsheet_app',
+          syncedAt: suratRes.cacheInfo.syncedAt || formatIsoNow()
+        }
+      });
+    }
+
+    if (action === 'changePassword') {
+      const auth = requireAuthorizedRole(token, ['OWNER', 'ADMIN', 'USER']);
+      if (!auth.ok) return auth.response;
+
+      const oldPassword = String(payload.oldPassword === null || payload.oldPassword === undefined ? '' : payload.oldPassword);
+      const newPassword = String(payload.newPassword === null || payload.newPassword === undefined ? '' : payload.newPassword);
+
+      if (!oldPassword || !newPassword) {
+        return jsonResponse({ status: 'error', code: 400, message: 'Password lama dan password baru wajib diisi.' });
+      }
+      if (newPassword.length < 6) {
+        return jsonResponse({ status: 'error', code: 400, message: 'Password baru minimal terdiri dari 6 karakter.' });
+      }
+
+      if (!verifyPasswordHash(oldPassword, auth.user.passwordHash)) {
+        return jsonResponse({ status: 'error', code: 400, message: 'Password lama tidak sesuai.' });
+      }
+
+      const sheet = ensureMasterUserSheet(getAuthSpreadsheet());
+      const newHash = computePasswordHash(newPassword);
+      const nowIso = formatIsoNow();
+      sheet.getRange(auth.user.rowNumber, 5).setValue(newHash);
+      sheet.getRange(auth.user.rowNumber, 7).setValue(nowIso);
+
+      return jsonResponse({
+        status: 'success',
+        message: 'Password berhasil diperbarui.'
+      });
+    }
+
+    // ==================== OWNER-ONLY USER MANAGEMENT ENDPOINTS (ISOLATED AUTH SPREADSHEET) ====================
+    if (action === 'getUsers') {
+      return handleGetUsersRequest(token);
+    }
+
+    if (action === 'saveUser') {
+      const auth = requireAuthorizedRole(token, ['OWNER']);
+      if (!auth.ok) return auth.response;
+
+      const nama = String(payload.nama || '').trim();
+      const nip = normalizeNipString(payload.nip);
+      const pangkat = String(payload.pangkat || '').trim();
+      const requestedRole = String(payload.role || 'USER').trim().toUpperCase();
+      const rowNumber = parseInt(String(payload.rowNumber || ''), 10);
+
+      if (!nama) {
+        return jsonResponse({ status: 'error', code: 400, message: 'Nama pegawai wajib diisi.' });
+      }
+      if (nip && !/^\d{8,20}$/.test(nip)) {
+        return jsonResponse({ status: 'error', code: 400, message: 'Format NIP harus berupa angka (8–20 digit).' });
+      }
+
+      const { sheet, users } = readAllMasterUsers(getAuthSpreadsheet());
+      const nowIso = formatIsoNow();
+
+      // Mode Edit jika rowNumber valid
+      if (!isNaN(rowNumber) && rowNumber >= START_ROW_MASTER) {
+        const existing = users.find(function (u) {
+          return u.rowNumber === rowNumber;
+        });
+        if (!existing) {
+          return jsonResponse({ status: 'error', code: 404, message: 'Data pegawai tidak ditemukan.' });
+        }
+
+        const isOwnerRow = existing.nip === OWNER_LOCKED_NIP;
+        const finalNip = isOwnerRow ? OWNER_LOCKED_NIP : nip;
+
+        if (finalNip) {
+          const duplicate = users.find(function (u) {
+            return u.nip === finalNip && u.rowNumber !== existing.rowNumber;
+          });
+          if (duplicate) {
+            return jsonResponse({ status: 'error', code: 409, message: 'NIP tersebut sudah digunakan oleh pegawai lain.' });
+          }
+        }
+
+        const finalRole = isOwnerRow ? 'OWNER' : (requestedRole === 'ADMIN' ? 'ADMIN' : (existing.role === 'ADMIN' && !payload.role ? 'ADMIN' : 'USER'));
+        const finalStatus = isOwnerRow ? 'AKTIF' : (!finalNip ? 'NONAKTIF' : existing.status);
+
+        const nipCell = sheet.getRange(existing.rowNumber, 1);
+        if (typeof nipCell.setNumberFormat === 'function') {
+          nipCell.setNumberFormat('@');
+        }
+        sheet.getRange(existing.rowNumber, 1, 1, 4).setValues([[finalNip, nama, pangkat, finalRole]]);
+        sheet.getRange(existing.rowNumber, 6).setValue(finalStatus);
+        sheet.getRange(existing.rowNumber, 7).setValue(nowIso);
+
+        const diffParts = [];
+        if (existing.nama !== nama) diffParts.push('Nama: ' + existing.nama + ' -> ' + nama);
+        if (existing.nip !== finalNip) diffParts.push('NIP: ' + (existing.nip || '-') + ' -> ' + (finalNip || '-'));
+        if (existing.pangkat !== pangkat) diffParts.push('Pangkat: ' + (existing.pangkat || '-') + ' -> ' + (pangkat || '-'));
+        if (existing.role !== finalRole) diffParts.push('Role: ' + existing.role + ' -> ' + finalRole);
+        if (existing.status !== finalStatus) diffParts.push('Status: ' + existing.status + ' -> ' + finalStatus);
+        appendActivityLog(
+          auth.user,
+          'Manajemen Pegawai',
+          'EDIT_USER',
+          finalNip || nama,
+          diffParts.length > 0 ? diffParts.join('; ') : 'Memperbarui profil pegawai ' + nama
+        );
+
+        return jsonResponse({
+          status: 'success',
+          message: `Data pegawai ${nama} berhasil diperbarui.`,
+          user: {
+            rowNumber: existing.rowNumber,
+            nip: finalNip,
+            nama: nama,
+            pangkat: pangkat,
+            role: finalRole,
+            status: finalStatus,
+            updatedAt: nowIso
+          }
+        });
+      }
+
+      // Mode Tambah Pegawai Baru
+      if (nip) {
+        const duplicateNew = users.find(function (u) {
+          return u.nip === nip;
+        });
+        if (duplicateNew) {
+          return jsonResponse({ status: 'error', code: 409, message: 'NIP tersebut sudah terdaftar pada Master User.' });
+        }
+      }
+
+      const safeRole = requestedRole === 'ADMIN' ? 'ADMIN' : 'USER';
+      const initialStatus = nip ? 'AKTIF' : 'NONAKTIF';
+      const defaultHash = computePasswordHash(DEFAULT_USER_PASSWORD);
+      const nextRow = findNextWriteRow(sheet, START_ROW_MASTER, [0, 1]);
+      const nipCellNew = sheet.getRange(nextRow, 1);
+      if (typeof nipCellNew.setNumberFormat === 'function') {
+        nipCellNew.setNumberFormat('@');
+      }
+      sheet.getRange(nextRow, 1, 1, MASTER_USER_TOTAL_COLS).setValues([[
+        nip,
+        nama,
+        pangkat,
+        safeRole,
+        defaultHash,
+        initialStatus,
+        nowIso
+      ]]);
+
+      appendActivityLog(
+        auth.user,
+        'Manajemen Pegawai',
+        'TAMBAH_USER',
+        nip || nama,
+        'Menambahkan pegawai ' + nama + ' (Role: ' + safeRole + ', Status: ' + initialStatus + ')'
+      );
+
+      return jsonResponse({
+        status: 'success',
+        message: `Pegawai ${nama} berhasil ditambahkan.`,
+        user: {
+          rowNumber: nextRow,
+          nip: nip,
+          nama: nama,
+          pangkat: pangkat,
+          role: safeRole,
+          status: initialStatus,
+          updatedAt: nowIso
+        }
+      });
+    }
+
+    if (action === 'updateUserRole') {
+      const auth = requireAuthorizedRole(token, ['OWNER']);
+      if (!auth.ok) return auth.response;
+
+      const targetNip = normalizeNipString(payload.nip || payload.targetNip);
+      const rowNumber = parseInt(String(payload.rowNumber || payload.targetRowNumber || ''), 10);
+      const nextRole = String(payload.role || payload.newRole || '').trim().toUpperCase();
+
+      if (nextRole !== 'ADMIN' && nextRole !== 'USER') {
+        return jsonResponse({ status: 'error', code: 400, message: 'Peran yang diizinkan hanya ADMIN atau USER.' });
+      }
+
+      const { sheet, users } = readAllMasterUsers(getAuthSpreadsheet());
+      const target = users.find(function (u) {
+        return (!isNaN(rowNumber) && u.rowNumber === rowNumber) || (targetNip && u.nip === targetNip);
+      });
+
+      if (!target) {
+        return jsonResponse({ status: 'error', code: 404, message: 'Data pegawai tidak ditemukan.' });
+      }
+      if (target.nip === OWNER_LOCKED_NIP) {
+        return jsonResponse({ status: 'error', code: 403, message: 'Peran akun OWNER terkunci dan tidak dapat diubah.' });
+      }
+
+      const nowIso = formatIsoNow();
+      sheet.getRange(target.rowNumber, 4).setValue(nextRole);
+      sheet.getRange(target.rowNumber, 7).setValue(nowIso);
+
+      appendActivityLog(
+        auth.user,
+        'Manajemen Pegawai',
+        'UBAH_ROLE',
+        target.nip || target.nama,
+        target.nama + ' — Role: ' + target.role + ' -> ' + nextRole
+      );
+
+      return jsonResponse({
+        status: 'success',
+        message: `Peran ${target.nama} berhasil diubah menjadi ${nextRole}.`,
+        user: {
+          rowNumber: target.rowNumber,
+          nip: target.nip,
+          nama: target.nama,
+          pangkat: target.pangkat,
+          role: nextRole,
+          status: target.status,
+          updatedAt: nowIso
+        }
+      });
+    }
+
+    if (action === 'toggleUserStatus') {
+      const auth = requireAuthorizedRole(token, ['OWNER']);
+      if (!auth.ok) return auth.response;
+
+      const targetNip = normalizeNipString(payload.nip || payload.targetNip);
+      const rowNumber = parseInt(String(payload.rowNumber || payload.targetRowNumber || ''), 10);
+      const { sheet, users } = readAllMasterUsers(getAuthSpreadsheet());
+      const target = users.find(function (u) {
+        return (!isNaN(rowNumber) && u.rowNumber === rowNumber) || (targetNip && u.nip === targetNip);
+      });
+
+      if (!target) {
+        return jsonResponse({ status: 'error', code: 404, message: 'Data pegawai tidak ditemukan.' });
+      }
+      if (target.nip === OWNER_LOCKED_NIP) {
+        return jsonResponse({ status: 'error', code: 403, message: 'Status akun OWNER terkunci dan tidak dapat dinonaktifkan.' });
+      }
+
+      const requestedStatus = String(payload.status || '').trim().toUpperCase();
+      const nextStatus = (requestedStatus === 'AKTIF' || requestedStatus === 'NONAKTIF')
+        ? requestedStatus
+        : (target.status === 'AKTIF' ? 'NONAKTIF' : 'AKTIF');
+
+      if (nextStatus === 'AKTIF' && !target.nip) {
+        return jsonResponse({ status: 'error', code: 400, message: 'Lengkapi NIP pegawai terlebih dahulu sebelum mengaktifkan akun.' });
+      }
+
+      const nowIso = formatIsoNow();
+      sheet.getRange(target.rowNumber, 6).setValue(nextStatus);
+      sheet.getRange(target.rowNumber, 7).setValue(nowIso);
+
+      appendActivityLog(
+        auth.user,
+        'Manajemen Pegawai',
+        'TOGGLE_STATUS',
+        target.nip || target.nama,
+        target.nama + ' — Status: ' + target.status + ' -> ' + nextStatus
+      );
+
+      return jsonResponse({
+        status: 'success',
+        message: `Status akun ${target.nama} berhasil diubah menjadi ${nextStatus}.`,
+        user: {
+          rowNumber: target.rowNumber,
+          nip: target.nip,
+          nama: target.nama,
+          pangkat: target.pangkat,
+          role: target.role,
+          status: nextStatus,
+          updatedAt: nowIso
+        }
+      });
+    }
+
+    if (action === 'resetUserPassword') {
+      const auth = requireAuthorizedRole(token, ['OWNER']);
+      if (!auth.ok) return auth.response;
+
+      const targetNip = normalizeNipString(payload.nip || payload.targetNip);
+      const rowNumber = parseInt(String(payload.rowNumber || payload.targetRowNumber || ''), 10);
+      const { sheet, users } = readAllMasterUsers(getAuthSpreadsheet());
+      const target = users.find(function (u) {
+        return (!isNaN(rowNumber) && u.rowNumber === rowNumber) || (targetNip && u.nip === targetNip);
+      });
+
+      if (!target) {
+        return jsonResponse({ status: 'error', code: 404, message: 'Data pegawai tidak ditemukan.' });
+      }
+
+      const defaultHash = computePasswordHash(DEFAULT_USER_PASSWORD);
+      const nowIso = formatIsoNow();
+      sheet.getRange(target.rowNumber, 5).setValue(defaultHash);
+      sheet.getRange(target.rowNumber, 7).setValue(nowIso);
+      if (target.nip) {
+        clearLoginFailCount(target.nip);
+      }
+
+      appendActivityLog(
+        auth.user,
+        'Manajemen Pegawai',
+        'RESET_PASSWORD',
+        target.nip || target.nama,
+        'Reset password akun ' + target.nama + ' ke password bawaan'
+      );
+
+      return jsonResponse({
+        status: 'success',
+        message: `Password akun ${target.nama} berhasil direset ke password bawaan.`
+      });
+    }
+
+    // ==================== MUTASI BERKAS OPERASIONAL (VERIFIKASI ROLE GRANULAR VIA AUTH SS, TULIS KE OPERATIONAL SS) ====================
+    let actorUser = null;
+    if (
+      action === 'addSuratKeluar' ||
+      action === 'updateSuratKeluar' ||
+      action === 'addBAJasaTerkait' ||
+      action === 'updateBAJasaTerkait' ||
+      action === 'updateBandaraCoords'
+    ) {
+      const moduleMap = {
+        addSuratKeluar: { mod: 'SURAT_KELUAR', act: 'CREATE' },
+        updateSuratKeluar: { mod: 'SURAT_KELUAR', act: 'UPDATE' },
+        addBAJasaTerkait: { mod: 'BA_JASA', act: 'CREATE' },
+        updateBAJasaTerkait: { mod: 'BA_JASA', act: 'UPDATE' },
+        updateBandaraCoords: { mod: 'MASTER_BANDARA', act: 'UPDATE' }
+      };
+      const meta = moduleMap[action];
+      const writeAuth = requireModuleMutation(token, meta.mod, meta.act);
+      if (!writeAuth.ok) return writeAuth.response;
+      actorUser = writeAuth.user;
+    }
+
+    const ss = getOperationalSpreadsheet();
+
+    // 1. Tambah Surat Keluar Multi-Tahun (A:K = 11 kolom, mulai Baris 5; auto-create tab tahun baru)
+    if (action === 'addSuratKeluar') {
+      const year = resolveYearParam(payload.year, payload.tanggal);
+      const sheet = getOrCreateYearlySheet(ss, 'surat', year);
 
       const numbering = getNextNumbering(sheet, START_ROW_TRANSAKSI);
       const targetRow = findNextWriteRow(sheet, START_ROW_TRANSAKSI, [2, 3]);
@@ -974,16 +8194,16 @@ function doPost(e) {
       let linkAccHukum = '';
 
       if (payload.fileNotaKasubdit) {
-        linkND = saveBase64File(payload.fileNotaKasubdit, PARENT_FOLDER_ND_ID, `ND_${numbering.nextDocSeq}_${konseptor || 'Subdit5'}.pdf`);
+        linkND = saveBase64File(payload.fileNotaKasubdit, PARENT_FOLDER_ND_ID, `ND_${year}_${numbering.nextDocSeq}_${konseptor || 'Subdit5'}.pdf`);
       }
       if (payload.fileSuratDirektur) {
-        linkSuratDirektur = saveBase64File(payload.fileSuratDirektur, PARENT_FOLDER_SURAT_ID, `SuratDir_${numbering.nextDocSeq}_${konseptor || 'Subdit5'}.pdf`);
+        linkSuratDirektur = saveBase64File(payload.fileSuratDirektur, PARENT_FOLDER_SURAT_ID, `SuratDir_${year}_${numbering.nextDocSeq}_${konseptor || 'Subdit5'}.pdf`);
       }
       if (payload.fileSuratDirjen) {
-        linkSuratDirjen = saveBase64File(payload.fileSuratDirjen, PARENT_FOLDER_SURAT_ID, `SuratDirjen_${numbering.nextDocSeq}_${konseptor || 'Subdit5'}.pdf`);
+        linkSuratDirjen = saveBase64File(payload.fileSuratDirjen, PARENT_FOLDER_SURAT_ID, `SuratDirjen_${year}_${numbering.nextDocSeq}_${konseptor || 'Subdit5'}.pdf`);
       }
       if (payload.fileAccHukum) {
-        linkAccHukum = saveBase64File(payload.fileAccHukum, PARENT_FOLDER_SURAT_ID, `AccHukum_${numbering.nextDocSeq}_${konseptor || 'Subdit5'}.pdf`);
+        linkAccHukum = saveBase64File(payload.fileAccHukum, PARENT_FOLDER_SURAT_ID, `AccHukum_${year}_${numbering.nextDocSeq}_${konseptor || 'Subdit5'}.pdf`);
       }
 
       const rowValues = [
@@ -1005,10 +8225,20 @@ function doPost(e) {
       if (linkND || linkSuratDirektur || linkSuratDirjen || linkAccHukum) {
         invalidateDriveFileIndexCache();
       }
+      CacheManager_.invalidateModule('surat_keluar');
+
+      appendActivityLog(
+        actorUser,
+        'Surat Keluar',
+        'TAMBAH',
+        nomorSurat,
+        'Tambah Surat Keluar ' + year + ' — Perihal: ' + (perihal || '-') + '; Konseptor: ' + (konseptor || '-')
+      );
 
       return jsonResponse({
         status: 'success',
-        message: 'Surat Keluar berhasil disimpan.',
+        message: `Surat Keluar ${year} berhasil disimpan.`,
+        year: year,
         nomorSurat: nomorSurat,
         rowNumber: targetRow,
         linkND: linkND,
@@ -1018,11 +8248,13 @@ function doPost(e) {
       });
     }
 
-    // 2. Pembaruan Surat Keluar (Upload Susulan — hanya menyentuh kolom yang dikirim)
+    // 2. Pembaruan Surat Keluar Multi-Tahun (Upload Susulan — hanya menyentuh kolom yang dikirim)
     if (action === 'updateSuratKeluar') {
-      const sheet = ss.getSheetByName(SHEET_SURAT_KELUAR);
+      const year = resolveYearParam(payload.year, payload.tanggal);
+      const sheetName = getYearlySheetName('surat', year);
+      const sheet = ss.getSheetByName(sheetName);
       if (!sheet) {
-        return jsonResponse({ status: 'error', message: `Tab '${SHEET_SURAT_KELUAR}' tidak ditemukan.` });
+        return jsonResponse({ status: 'error', message: `Tab '${sheetName}' tidak ditemukan.` });
       }
 
       const targetRow = findTargetRowForUpdate(sheet, START_ROW_TRANSAKSI, payload.rowNumber, payload.nomorSurat, payload.noUrut);
@@ -1036,29 +8268,54 @@ function doPost(e) {
       let linkDirjen = '';
       let linkHukum = '';
 
+      const uploadedSlots = [];
       if (payload.fileNotaKasubdit) {
-        linkND = saveBase64File(payload.fileNotaKasubdit, PARENT_FOLDER_ND_ID, `ND_${fileSuffix}_update.pdf`);
-        if (linkND) sheet.getRange(targetRow, 8).setValue(linkND);
+        linkND = saveBase64File(payload.fileNotaKasubdit, PARENT_FOLDER_ND_ID, `ND_${year}_${fileSuffix}_update.pdf`);
+        if (linkND) {
+          sheet.getRange(targetRow, 8).setValue(linkND);
+          uploadedSlots.push('ND Kasubdit');
+        }
       }
       if (payload.fileSuratDirektur) {
-        linkSurat = saveBase64File(payload.fileSuratDirektur, PARENT_FOLDER_SURAT_ID, `SuratDir_${fileSuffix}_update.pdf`);
-        if (linkSurat) sheet.getRange(targetRow, 9).setValue(linkSurat);
+        linkSurat = saveBase64File(payload.fileSuratDirektur, PARENT_FOLDER_SURAT_ID, `SuratDir_${year}_${fileSuffix}_update.pdf`);
+        if (linkSurat) {
+          sheet.getRange(targetRow, 9).setValue(linkSurat);
+          uploadedSlots.push('Surat Direktur');
+        }
       }
       if (payload.fileSuratDirjen) {
-        linkDirjen = saveBase64File(payload.fileSuratDirjen, PARENT_FOLDER_SURAT_ID, `SuratDirjen_${fileSuffix}_update.pdf`);
-        if (linkDirjen) sheet.getRange(targetRow, 10).setValue(linkDirjen);
+        linkDirjen = saveBase64File(payload.fileSuratDirjen, PARENT_FOLDER_SURAT_ID, `SuratDirjen_${year}_${fileSuffix}_update.pdf`);
+        if (linkDirjen) {
+          sheet.getRange(targetRow, 10).setValue(linkDirjen);
+          uploadedSlots.push('Surat Dirjen');
+        }
       }
       if (payload.fileAccHukum) {
-        linkHukum = saveBase64File(payload.fileAccHukum, PARENT_FOLDER_SURAT_ID, `AccHukum_${fileSuffix}_update.pdf`);
-        if (linkHukum) sheet.getRange(targetRow, 11).setValue(linkHukum);
+        linkHukum = saveBase64File(payload.fileAccHukum, PARENT_FOLDER_SURAT_ID, `AccHukum_${year}_${fileSuffix}_update.pdf`);
+        if (linkHukum) {
+          sheet.getRange(targetRow, 11).setValue(linkHukum);
+          uploadedSlots.push('Acc Hukum');
+        }
       }
       if (linkND || linkSurat || linkDirjen || linkHukum) {
         invalidateDriveFileIndexCache();
       }
+      CacheManager_.invalidateModule('surat_keluar');
+
+      appendActivityLog(
+        actorUser,
+        'Surat Keluar',
+        uploadedSlots.length > 0 ? 'UPLOAD' : 'EDIT',
+        String(payload.nomorSurat || ('Baris ' + targetRow)).trim(),
+        uploadedSlots.length > 0
+          ? 'Unggah berkas susulan (' + year + '): ' + uploadedSlots.join(', ')
+          : 'Memperbarui data Surat Keluar (' + year + ')'
+      );
 
       return jsonResponse({
         status: 'success',
         message: 'Dokumen surat berhasil diperbarui.',
+        year: year,
         nomorSurat: payload.nomorSurat,
         rowNumber: targetRow,
         linkND: linkND,
@@ -1068,12 +8325,10 @@ function doPost(e) {
       });
     }
 
-    // 3. Tambah Berita Acara (BA DOC Jasa Terkait 2026: A:G = 7 kolom, mulai Baris 5)
+    // 3. Tambah Berita Acara Multi-Tahun (BA DOC Jasa Terkait [Tahun]: A:G = 7 kolom, mulai Baris 5)
     if (action === 'addBAJasaTerkait') {
-      const sheet = ss.getSheetByName(SHEET_BA_JASA);
-      if (!sheet) {
-        return jsonResponse({ status: 'error', message: `Tab '${SHEET_BA_JASA}' tidak ditemukan.` });
-      }
+      const year = resolveYearParam(payload.year, payload.tanggal);
+      const sheet = getOrCreateYearlySheet(ss, 'ba', year);
 
       const numbering = getNextNumbering(sheet, START_ROW_TRANSAKSI);
       const targetRow = findNextWriteRow(sheet, START_ROW_TRANSAKSI, [2, 3]);
@@ -1100,7 +8355,7 @@ function doPost(e) {
       let linkBA = '';
       if (payload.fileBA) {
         const safePt = namaPT.replace(/[^a-zA-Z0-9\s_-]/g, '').substring(0, 40).trim() || 'PT';
-        linkBA = saveBase64File(payload.fileBA, PARENT_FOLDER_BA_ID, `BA_${String(numbering.nextDocSeq).padStart(3, '0')}_${kodeBandara}_${safePt}.pdf`);
+        linkBA = saveBase64File(payload.fileBA, PARENT_FOLDER_BA_ID, `BA_${year}_${String(numbering.nextDocSeq).padStart(3, '0')}_${kodeBandara}_${safePt}.pdf`);
       }
 
       const rowValues = [
@@ -1118,27 +8373,49 @@ function doPost(e) {
       if (linkBA) {
         invalidateDriveFileIndexCache();
       }
+      CacheManager_.invalidateModule('ba_jaster');
+      if (payload.isManualBandara) {
+        CacheManager_.invalidateModule('master_bandara');
+      }
+
+      appendActivityLog(
+        actorUser,
+        'BA Jasa Terkait',
+        'TAMBAH',
+        nomorBA,
+        'Tambah BA Verifikasi ' + year + ' — PT: ' + (namaPT || '-') + '; Bandara: ' + (lokasiBandara || kodeBandara)
+      );
 
       return jsonResponse({
         status: 'success',
-        message: 'Berita Acara berhasil disimpan.',
+        message: `Berita Acara ${year} berhasil disimpan.`,
+        year: year,
         nomorBA: nomorBA,
         rowNumber: targetRow,
         linkBA: linkBA
       });
     }
 
-    // 4. Pembaruan Berita Acara (hanya menyentuh kolom yang dikirim)
+    // 4. Pembaruan Berita Acara Multi-Tahun (hanya menyentuh kolom yang dikirim)
     if (action === 'updateBAJasaTerkait') {
-      const sheet = ss.getSheetByName(SHEET_BA_JASA);
+      const year = resolveYearParam(payload.year, payload.tanggal);
+      const sheetName = getYearlySheetName('ba', year);
+      const sheet = ss.getSheetByName(sheetName);
       if (!sheet) {
-        return jsonResponse({ status: 'error', message: `Tab '${SHEET_BA_JASA}' tidak ditemukan.` });
+        return jsonResponse({ status: 'error', message: `Tab '${sheetName}' tidak ditemukan.` });
       }
 
       const targetRow = findTargetRowForUpdate(sheet, START_ROW_TRANSAKSI, payload.rowNumber, payload.nomorBA, payload.noUrut);
       if (targetRow === -1) {
         return jsonResponse({ status: 'error', message: 'Data Berita Acara tidak ditemukan.' });
       }
+
+      const prevRow = sheet.getRange(targetRow, 1, 1, BA_TOTAL_COLS).getValues()[0];
+      const prevNomor = String(prevRow[2] || '').trim();
+      const prevPt = String(prevRow[3] || '').trim();
+      const prevBandara = String(prevRow[4] || '').trim();
+      const prevPic = String(prevRow[6] || '').trim();
+      const changes = [];
 
       const kodeBandara = String(payload.kodeBandara || '').trim().toUpperCase();
       const lokasiBandara = payload.lokasiBandara ? cleanNamaBandara(payload.lokasiBandara) : '';
@@ -1155,31 +8432,54 @@ function doPost(e) {
       }
 
       if (payload.updatedNomorBA !== undefined && String(payload.updatedNomorBA).trim() !== '') {
-        sheet.getRange(targetRow, 3).setValue(String(payload.updatedNomorBA).trim());
+        const nextNomor = String(payload.updatedNomorBA).trim();
+        sheet.getRange(targetRow, 3).setValue(nextNomor);
+        if (nextNomor !== prevNomor) changes.push('Nomor BA: ' + prevNomor + ' -> ' + nextNomor);
       }
       if (payload.namaPT !== undefined && String(payload.namaPT).trim() !== '') {
-        sheet.getRange(targetRow, 4).setValue(String(payload.namaPT).trim());
+        const nextPt = String(payload.namaPT).trim();
+        sheet.getRange(targetRow, 4).setValue(nextPt);
+        if (nextPt !== prevPt) changes.push('Nama PT: ' + prevPt + ' -> ' + nextPt);
       }
       if (lokasiBandara) {
         sheet.getRange(targetRow, 5).setValue(lokasiBandara);
+        if (lokasiBandara !== prevBandara) changes.push('Bandara: ' + prevBandara + ' -> ' + lokasiBandara);
       }
       if (payload.picList !== undefined && String(payload.picList).trim() !== '') {
-        sheet.getRange(targetRow, 7).setValue(formatPicList(payload.picList));
+        const nextPic = formatPicList(payload.picList);
+        sheet.getRange(targetRow, 7).setValue(nextPic);
+        if (nextPic !== prevPic) changes.push('PIC diperbarui');
       }
 
       let linkBA = '';
       if (payload.fileBA) {
         const fileSuffix = String(payload.noUrut || targetRow).replace(/[^a-zA-Z0-9_-]/g, '');
-        linkBA = saveBase64File(payload.fileBA, PARENT_FOLDER_BA_ID, `BA_${fileSuffix}_update.pdf`);
+        linkBA = saveBase64File(payload.fileBA, PARENT_FOLDER_BA_ID, `BA_${year}_${fileSuffix}_update.pdf`);
         if (linkBA) {
           sheet.getRange(targetRow, 6).setValue(linkBA);
           invalidateDriveFileIndexCache();
+          changes.push('Unggah dokumen PDF BA');
         }
       }
+
+      const finalRefBA = String(payload.updatedNomorBA || payload.nomorBA || prevNomor || ('Baris ' + targetRow)).trim();
+      const logActionBA = (linkBA && changes.length === 1) ? 'UPLOAD' : 'EDIT';
+      CacheManager_.invalidateModule('ba_jaster');
+      if (payload.isManualBandara && kodeBandara) {
+        CacheManager_.invalidateModule('master_bandara');
+      }
+      appendActivityLog(
+        actorUser,
+        'BA Jasa Terkait',
+        logActionBA,
+        finalRefBA,
+        changes.length > 0 ? changes.join('; ') : 'Memperbarui data Berita Acara (' + year + ')'
+      );
 
       return jsonResponse({
         status: 'success',
         message: 'Data Berita Acara berhasil diperbarui.',
+        year: year,
         nomorBA: payload.updatedNomorBA || payload.nomorBA,
         rowNumber: targetRow,
         linkBA: linkBA
@@ -1199,6 +8499,16 @@ function doPost(e) {
       if (!saved) {
         return jsonResponse({ status: 'error', message: 'Kode IATA bandara wajib diisi.' });
       }
+      CacheManager_.invalidateModule('master_bandara');
+
+      appendActivityLog(
+        actorUser,
+        'Master Bandara',
+        'EDIT',
+        saved.kode,
+        'Koordinat ' + saved.nama + ' (' + saved.lat + ', ' + saved.lng + ')'
+      );
+
       return jsonResponse({
         status: 'success',
         message: `Koordinat ${saved.nama} (${saved.kode}) berhasil disimpan ke Master Bandara.`,
@@ -1211,6 +8521,7 @@ function doPost(e) {
     return jsonResponse({ status: 'error', message: err.toString() });
   } finally {
     if (lockAcquired) {
+      __activeScriptLockDepth = Math.max(0, __activeScriptLockDepth - 1);
       lock.releaseLock();
     }
   }
@@ -1264,10 +8575,47 @@ function formatPicList(raw) {
 }
 
 /**
+ * Utility: Inisialisasi & verifikasi database autentikasi pada Spreadsheet pribadi.
+ * Jalankan fungsi ini satu kali secara manual melalui Apps Script Editor untuk memicu
+ * izin akses (Authorization) ke Spreadsheet pribadi dan memastikan tab Master User terbentuk.
+ */
+function setupAuthDatabase() {
+  const authSs = getAuthSpreadsheet();
+  const sheet = ensureMasterUserSheet(authSs);
+  const logSheet = ensureActivityLogSheet(authSs);
+  const bubuSheet = ensureBubuAccessSheet(authSs);
+  const agendaNotifSheet = ensureAgendaNotifSheet(authSs);
+  const { users } = readAllMasterUsers(authSs);
+  const spreadsheetId = typeof authSs.getId === 'function' ? authSs.getId() : '';
+  const spreadsheetName = typeof authSs.getName === 'function' ? authSs.getName() : SHEET_MASTER_USER;
+
+  Logger.log(
+    '[setupAuthDatabase] Berhasil memverifikasi database auth terisolasi. ' +
+    'Spreadsheet: ' + spreadsheetName + ' (' + spreadsheetId + '), ' +
+    'Tab: ' + SHEET_MASTER_USER + ', ' + SHEET_ACTIVITY_LOG + ', ' + SHEET_BUBU_ACCESS + ', ' + SHEET_AGENDA_NOTIF +
+    ', Total Pegawai: ' + users.length
+  );
+
+  return {
+    status: 'success',
+    spreadsheetId: spreadsheetId,
+    spreadsheetName: spreadsheetName,
+    sheetName: typeof sheet.getName === 'function' ? sheet.getName() : SHEET_MASTER_USER,
+    verifiedSheets: [
+      typeof sheet.getName === 'function' ? sheet.getName() : SHEET_MASTER_USER,
+      typeof logSheet.getName === 'function' ? logSheet.getName() : SHEET_ACTIVITY_LOG,
+      typeof bubuSheet.getName === 'function' ? bubuSheet.getName() : SHEET_BUBU_ACCESS,
+      typeof agendaNotifSheet.getName === 'function' ? agendaNotifSheet.getName() : SHEET_AGENDA_NOTIF
+    ],
+    totalUsers: users.length
+  };
+}
+
+/**
  * Utility: Normalisasi nama bandara di BA DOC Jasa Terkait 2026 & upgrade Master Bandara dengan koordinat
  */
 function normalizeDatabaseBandara() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getOperationalSpreadsheet();
   upgradeMasterBandaraWithCoords();
 
   const iataMap = new Map();
@@ -1296,4 +8644,86 @@ function normalizeDatabaseBandara() {
     }
     range.setValues(values);
   }
+}
+
+/**
+ * Fungsi pengujian satu-klik untuk mengotorisasi scope Google Sheets API v4 (Advanced Service)
+ * sekaligus memverifikasi kinerja SheetsEngine_ (batchGet / fallback) dan CacheManager_ (auto-chunking).
+ * Jalankan langsung dari Apps Script Editor (0 parameter).
+ */
+function testSheetsApiEngine() {
+  const startedAll = Date.now();
+  const report = {
+    status: 'success',
+    sheetsApiEnabled: SheetsEngine_.hasSheetsApi(),
+    operational: { engine: 'unknown', tabCount: 0, sampleTabs: [], durationMs: 0 },
+    dsp: { engine: 'unknown', tabCount: 0, sampleTabs: [], durationMs: 0, error: '' },
+    cacheTest: { normalOk: false, chunkedOk: false, chunkParts: 0 },
+    totalDurationMs: 0
+  };
+
+  // 1. Uji Spreadsheet Operasional
+  const opStart = Date.now();
+  const opSs = getOperationalSpreadsheet();
+  const opId = resolveSpreadsheetIdForModule_('surat_keluar', opSs);
+  const opTitlesRes = SheetsEngine_.listSheetTitlesDetailed(opId, opSs);
+  const opSample = (opTitlesRes.titles || []).slice(0, 3);
+  const opBatchRes = SheetsEngine_.batchReadTabsDetailed(opId, opSample, opSs);
+  report.operational = {
+    engine: opBatchRes.engine,
+    tabCount: (opTitlesRes.titles || []).length,
+    sampleTabs: opSample,
+    durationMs: Date.now() - opStart
+  };
+
+  // 2. Uji Spreadsheet DSP (multi-tab)
+  const dspStart = Date.now();
+  try {
+    const dspId = resolveSpreadsheetIdForModule_('dsp');
+    const dspTitlesRes = SheetsEngine_.listSheetTitlesDetailed(dspId);
+    const dspSample = (dspTitlesRes.titles || []).slice(0, 4);
+    const dspBatchRes = SheetsEngine_.batchReadTabsDetailed(dspId, dspSample);
+    report.dsp = {
+      engine: dspBatchRes.engine,
+      tabCount: (dspTitlesRes.titles || []).length,
+      sampleTabs: dspSample,
+      durationMs: Date.now() - dspStart,
+      error: ''
+    };
+  } catch (dspErr) {
+    report.dsp.durationMs = Date.now() - dspStart;
+    report.dsp.error = dspErr && dspErr.message ? dspErr.message : String(dspErr);
+  }
+
+  // 3. Uji CacheManager_ (payload normal + auto-chunking > 80 KB)
+  const normalKey = '__self_test_normal__';
+  const chunkKey = '__self_test_chunk__';
+  try {
+    CacheManager_.set(normalKey, { ok: true, ts: startedAll }, 60);
+    const readNormal = CacheManager_.get(normalKey);
+    report.cacheTest.normalOk = Boolean(readNormal && readNormal.ok === true && readNormal.ts === startedAll);
+
+    const largePayload = { marker: 'CHUNK_OK', blob: new Array(95001).join('A') };
+    const setMeta = CacheManager_.set(chunkKey, largePayload, 60);
+    const readChunked = CacheManager_.get(chunkKey);
+    report.cacheTest.chunkParts = Number(setMeta && setMeta.parts ? setMeta.parts : 0);
+    report.cacheTest.chunkedOk = Boolean(
+      setMeta && setMeta.chunked === true &&
+      readChunked && readChunked.marker === 'CHUNK_OK' &&
+      readChunked.blob && readChunked.blob.length === 95000
+    );
+  } finally {
+    CacheManager_.invalidate(normalKey);
+    CacheManager_.invalidate(chunkKey);
+  }
+
+  report.totalDurationMs = Date.now() - startedAll;
+  Logger.log(
+    '[testSheetsApiEngine] SheetsAPI=' + report.sheetsApiEnabled +
+    ' | Operasional: engine=' + report.operational.engine + ', tabs=' + report.operational.tabCount + ', ' + report.operational.durationMs + 'ms' +
+    ' | DSP: engine=' + report.dsp.engine + ', tabs=' + report.dsp.tabCount + ', ' + report.dsp.durationMs + 'ms' + (report.dsp.error ? ' (err: ' + report.dsp.error + ')' : '') +
+    ' | Cache normal=' + report.cacheTest.normalOk + ', chunked=' + report.cacheTest.chunkedOk + ' (' + report.cacheTest.chunkParts + ' parts)' +
+    ' | Total=' + report.totalDurationMs + 'ms'
+  );
+  return report;
 }

@@ -24,13 +24,14 @@ Extracted from visual reference (`media_1796711510061_1d1b3ddc.jpg`) and adapted
 
 ---
 
-## 2. Typography (Anti-Slop v4.1.0 Standard)
+## 2. Typography (SRIKANDI-Style Poppins Standard)
 
-- **Body & UI Sans (`--font-sans`):** `'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif` (`letter-spacing: -0.011em`)
-- **Tabular / Code / Dates / Numbers (`--font-mono` & `.font-data-tabular`):** `'JetBrains Mono', ui-monospace, SFMono-Regular, monospace` (`font-feature-settings: "tnum" 1, "zero" 1; letter-spacing: -0.02em; tabular-nums`)
-- **Panel Titles & Table `<th>`:** `font-sans font-semibold text-slate-900 tracking-tight`
+- **Body & UI Sans (`--font-sans`):** `'Poppins', -apple-system, BlinkMacSystemFont, sans-serif` (`letter-spacing: 0`)
+- **Tabular Numbers / Dates / Letter Numbers (`.font-data-tabular`):** `'Poppins', -apple-system, BlinkMacSystemFont, sans-serif` (`font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;`)
+- **Exceptions:** Sidebar Brand Header (`.font-brand-arial`, `Arial, Helvetica, sans-serif`) and IATA Map Marker Capsules (`--font-mono`: `'JetBrains Mono', ui-monospace, SFMono-Regular, monospace`, `font-bold`)
+- **Panel Titles & Table `<th>`:** `font-sans font-semibold text-slate-800` / `text-[11px] font-semibold uppercase tracking-wide text-slate-600`
 - **Micro Labels:** `text-[11px] font-semibold tracking-wider text-slate-600 uppercase`
-- **KPI Metric Values & Counters:** `font-mono font-data-tabular font-semibold tabular-nums`
+- **KPI Metric Values & Counters:** `font-sans font-data-tabular font-semibold tabular-nums`
 
 ---
 
