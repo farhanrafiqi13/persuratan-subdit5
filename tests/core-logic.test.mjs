@@ -31,6 +31,7 @@ import { SwrCache } from '../assets/js/swr-cache.js';
 function createMockSheet(name, initialRows = [], richLinks = {}, formulas = {}) {
   const rows = initialRows.map((r) => [...r]);
   const numberFormats = {};
+  const mergedRanges = [];
 
   function ensureSize(rCount, cCount) {
     while (rows.length < rCount) rows.push([]);
@@ -142,6 +143,11 @@ function createMockSheet(name, initialRows = [], richLinks = {}, formulas = {}) 
         setFontColor() {
           return this;
         },
+        merge() {
+          if (!this._merged) this._merged = true;
+          mergedRanges.push({ row, col, numRows, numCols });
+          return this;
+        },
         setNumberFormat(fmt) {
           for (let r = 0; r < numRows; r++) {
             for (let c = 0; c < numCols; c++) {
@@ -152,6 +158,7 @@ function createMockSheet(name, initialRows = [], richLinks = {}, formulas = {}) 
         },
       };
     },
+    mergedRanges,
     appendRow() {
       throw new Error('appendRow must NOT be called for transactions!');
     },
@@ -2624,8 +2631,8 @@ test('Layer 1 & 2 Backend: MODULE_REGISTRY, SheetsEngine_ v4 batchGet + 429 retr
   const MODULE_REGISTRY = vm.runInContext('MODULE_REGISTRY', ctx);
   const SheetsEngine_ = vm.runInContext('SheetsEngine_', ctx);
   const CacheManager_ = vm.runInContext('CacheManager_', ctx);
-  const activeKeys = ['surat_keluar', 'agenda', 'dsp', 'ba_jaster', 'master_bandara', 'dashboard_summary'];
-  const futureKeys = ['tarif', 'los', 'konsesi', 'pengawasan', 'ss_bubu', 'ba_asistensi_dsp', 'ba_asistensi_jaster'];
+  const activeKeys = ['surat_keluar', 'agenda', 'dsp', 'ba_asistensi_dsp', 'ba_jaster', 'master_bandara', 'dashboard_summary'];
+  const futureKeys = ['tarif', 'los', 'konsesi', 'pengawasan', 'ss_bubu', 'ba_asistensi_jaster'];
   for (const k of activeKeys) {
     assert.equal(MODULE_REGISTRY[k].enabled, true, `Active module ${k} must be enabled`);
     assert.ok(MODULE_REGISTRY[k].ttlSeconds >= 300);
@@ -2922,4 +2929,427 @@ test('Layer 3 Frontend: SwrCache key naming, security guard, QuotaExceeded evict
   assert.deepEqual(r2, r3);
   assert.equal(SwrCache.isInFlight('getDspData:ALL'), false, 'In-flight entry must clean up after resolution');
 });
+
+test('Surat Keluar Kepada: dynamic header read, create/update preserving Dari/Konseptor/links, and v2 cache invalidation', () => {
+  const suratSheet = createMockSheet('Surat Keluar 2026', [
+    ['DAFTAR SURAT KELUAR SUBDIT 5'],
+    [],
+    [],
+    ['No', 'Tanggal', 'Nomor Surat Keluar', 'Perihal', 'Dari', 'Kepada', 'Keterangan / Konsep', 'Link ND Kasubdit', 'Link Surat Direktur', 'Link Dirjen', 'Link Hukum'],
+    [1, '2026-06-01', 'UM.001/1/1/DBU-2026', 'Permohonan Evaluasi Tarif', 'Kasubdit 5', 'Dir Bandara', 'Farhan', 'https://drive.google.com/file/d/nd1/view', 'https://drive.google.com/file/d/sd1/view', '', ''],
+    [2, '2026-06-02', 'UM.001/1/2/DBU-2026', 'Undangan Rapat Kosong Kepada', 'Kasubdit 5', '', 'Tris', 'https://drive.google.com/file/d/nd2/view', '', '', ''],
+  ]);
+
+  const ctx = loadCodeGsSandbox(
+    {
+      'Surat Keluar 2026': suratSheet,
+    },
+    { authSheetsMap: {} }
+  );
+  ctx.setupAuthDatabase();
+  const ownerLogin = postJson(ctx, { action: 'login', nip: '200104132023101004', password: '123456' });
+  assert.equal(ownerLogin.status, 'success');
+
+  // 1. Read returns exact Kepada (empty cell stays '' rather than faked 'Dir Bandara') + v2 cache key
+  const read1 = JSON.parse(ctx.doGet({ parameter: { action: 'getSuratKeluar', year: '2026' } }).getContent());
+  assert.equal(read1.status, 'success');
+  assert.equal(read1.data.length, 2);
+  assert.equal(read1.data[0][5], 'Dir Bandara');
+  assert.equal(read1.data[1][5], '');
+  assert.equal(ctx.__cacheStore.has('SUBDIT5_CACHE_V2_surat_keluar:v2:2026'), true);
+
+  // 2. Create with multi-recipient Kepada preserves Dari ('Kasubdit 5') & Konseptor
+  const created = postJson(ctx, {
+    action: 'addSuratKeluar',
+    token: ownerLogin.token,
+    year: '2026',
+    tanggal: '2026-06-15',
+    perihal: 'Koordinasi Lintas Bagian',
+    kepada: 'Bagkum, Bagkeu, Tatanan',
+    konseptor: 'Amy',
+  });
+  assert.equal(created.status, 'success');
+  assert.equal(created.kepada, 'Bagkum, Bagkeu, Tatanan');
+  assert.equal(suratSheet.rows[6][4], 'Kasubdit 5', 'Kolom Dari harus tetap Kasubdit 5');
+  assert.equal(suratSheet.rows[6][5], 'Bagkum, Bagkeu, Tatanan', 'Kolom Kepada harus terisi tepat');
+  assert.equal(suratSheet.rows[6][6], 'Amy', 'Kolom Keterangan / Konsep tidak boleh tergeser');
+
+  // Cache must be invalidated after create
+  assert.equal(ctx.__cacheStore.has('SUBDIT5_CACHE_V2_surat_keluar:v2:2026'), false);
+
+  // 3. Update ONLY Kepada (without uploading new PDF) preserves existing ND/Surat links, Dari, and Konseptor
+  const updated = postJson(ctx, {
+    action: 'updateSuratKeluar',
+    token: ownerLogin.token,
+    year: '2026',
+    noUrut: 1,
+    rowNumber: 5,
+    nomorSurat: 'UM.001/1/1/DBU-2026',
+    kepada: 'KSIHU, Dir Bandara',
+  });
+  assert.equal(updated.status, 'success');
+  assert.equal(updated.kepada, 'KSIHU, Dir Bandara');
+  assert.equal(suratSheet.rows[4][4], 'Kasubdit 5');
+  assert.equal(suratSheet.rows[4][5], 'KSIHU, Dir Bandara');
+  assert.equal(suratSheet.rows[4][6], 'Farhan');
+  assert.equal(suratSheet.rows[4][7], 'https://drive.google.com/file/d/nd1/view');
+  assert.equal(suratSheet.rows[4][8], 'https://drive.google.com/file/d/sd1/view');
+});
+
+test('Modul BA Asistensi DSP (Bimtek): unconfigured guard, ignore Pegawai tab, filter blank rows, first-empty-row insert, auto-number, new year 2027, USER CRUD & delete audit', () => {
+  // 1. Graceful 503 response when SHEET_ID_BA_ASISTENSI_DSP is not configured
+  const ctxUnconf = loadCodeGsSandbox({}, { authSheetsMap: {} });
+  ctxUnconf.setupAuthDatabase();
+  const unconfLogin = postJson(ctxUnconf, { action: 'login', nip: '200104132023101004', password: '123456' });
+  const unconfRes = postJson(ctxUnconf, { action: 'getBaAsistensiDsp', token: unconfLogin.token });
+  assert.equal(unconfRes.status, 'error');
+  assert.equal(unconfRes.code, 503);
+  assert.equal(unconfRes.unconfigured, true);
+
+  // 2. Configured Spreadsheet with Pegawai tab (must be ignored), 2025 tab, and 2026 tab with pre-numbered blank rows + duplicate No 6, 6
+  const baAsistensiId = 'mock-ba-asistensi-dsp-ss-id';
+  const sheetPegawai = createMockSheet('Pegawai', [
+    ['Nama', 'NIP'],
+    ['Farhan', '200104132023101004'],
+  ]);
+  const sheet2025 = createMockSheet('2025', [
+    [],
+    ['NOMOR BERITA ACARA BIMTEK DOKUMEN STANDAR PELAYANAN TAHUN 2025'],
+    [],
+    ['No', 'Nomor Bimtek', 'Bandar Udara', 'Tanggal', 'PIC'],
+    [1, '01/BIMTEK/DSP/CGK/XI/2025', 'Bandar Udara Soekarno-Hatta', '10 s.d 12 November 2025', '1. Farhan'],
+  ]);
+  const sheet2026 = createMockSheet('2026', [
+    [],
+    ['NOMOR BERITA ACARA BIMTEK DOKUMEN STANDAR PELAYANAN TAHUN 2026'],
+    [],
+    ['No', 'Nomor Bimtek', 'Bandar Udara', 'Tanggal', 'PIC'],
+    [1, '01/BIMTEK/DSP/SUB/I/2026', 'Bandar Udara Juanda', '12 s.d 14 Januari 2026', '1. Farhan\n2. Amy'],
+    [6, '06/BIMTEK/DSP/KNO/II/2026', 'Bandar Udara Kualanamu', '10 s.d 12 Februari 2026', '1. Tris'],
+    [6, '', '', '', ''], // Pre-numbered blank row with duplicate No 6!
+    [7, '', '', '', ''], // Pre-numbered blank row
+  ]);
+  const baSheetsMap = {
+    Pegawai: sheetPegawai,
+    '2025': sheet2025,
+    '2026': sheet2026,
+  };
+  const baSpreadsheet = {
+    getId: () => baAsistensiId,
+    getName: () => 'Penomoran BA Bimtek Dokumen Standar Pelayanan',
+    getSheets: () => Object.values(baSheetsMap),
+    getSheetByName: (name) => baSheetsMap[name] || null,
+    insertSheet: (name) => {
+      baSheetsMap[name] = createMockSheet(name, []);
+      return baSheetsMap[name];
+    },
+  };
+
+  const ctx = loadCodeGsSandbox(
+    {},
+    {
+      authSheetsMap: {},
+      scriptProperties: { SHEET_ID_BA_ASISTENSI_DSP: baAsistensiId },
+      extraSpreadsheetsById: { [baAsistensiId]: baSpreadsheet },
+    }
+  );
+  ctx.setupAuthDatabase();
+  const ownerLogin = postJson(ctx, { action: 'login', nip: '200104132023101004', password: '123456' });
+  const userLogin = postJson(ctx, { action: 'login', nip: '198203262005021003', password: '123456' });
+  assert.equal(userLogin.status, 'success');
+  assert.equal(userLogin.user.role, 'USER');
+
+  // 3. Read ignores Pegawai & pre-numbered blank rows, returns nextSequenceByYear & caches
+  const list1 = postJson(ctx, { action: 'getBaAsistensiDsp', token: userLogin.token });
+  assert.equal(list1.status, 'success');
+  assert.deepEqual(JSON.parse(JSON.stringify(list1.availableYears)), ['2026', '2025']);
+  assert.equal(list1.records.length, 3, 'Pre-numbered blank rows and Pegawai tab must be excluded');
+  assert.equal(list1.nextSequenceByYear['2026'], '07');
+  assert.equal(list1.nextSequenceByYear['2025'], '02');
+  assert.equal(list1.cacheInfo.hit, false);
+
+  const list2 = postJson(ctx, { action: 'getBaAsistensiDsp', token: userLogin.token });
+  assert.equal(list2.cacheInfo.hit, true);
+
+  // 4. USER creates record in 2026 -> writes into row 7 (first empty pre-numbered row), corrects duplicate No 6 -> 7, does NOT call appendRow
+  const created2026 = postJson(ctx, {
+    action: 'createBaAsistensiDsp',
+    token: userLogin.token,
+    year: '2026',
+    kodeIata: 'UPG',
+    tanggalIso: '2026-07-13',
+    tanggal: '13 s.d 16 Juli 2026',
+    bandarUdara: 'Bandar Udara Sultan Hasanuddin',
+    pic: '1. Farhan\n2. Staf DSP',
+  });
+  assert.equal(created2026.status, 'success');
+  assert.equal(created2026.record.rowNumber, 7, 'Harus menulis pada baris kosong pertama (row 7), bukan appendRow');
+  assert.equal(created2026.record.no, 7, 'Nomor urut duplikat (6, 6) harus diperbaiki menjadi 7');
+  assert.equal(created2026.record.nomorBimtek, '07/BIMTEK/DSP/UPG/VII/2026');
+  assert.equal(sheet2026.rows[6][0], 7);
+  assert.equal(sheet2026.rows[6][1], '07/BIMTEK/DSP/UPG/VII/2026');
+  assert.equal(sheet2026.rows[6][2], 'Bandar Udara Sultan Hasanuddin');
+
+  // 5. Create record for new year 2027 without IATA -> auto-creates tab 2027 with merged Row 2 title + Row 4 headers & resets seq to 01
+  const created2027 = postJson(ctx, {
+    action: 'createBaAsistensiDsp',
+    token: userLogin.token,
+    year: '2027',
+    kodeIata: '',
+    tanggalIso: '2027-03-04',
+    tanggal: 'Kamis, 4 Maret 2027',
+    bandarUdara: 'Bandar Udara Baru Nusantara',
+    pic: '1. Staf DSP',
+  });
+  assert.equal(created2027.status, 'success');
+  assert.ok(baSheetsMap['2027'], 'Tab tahun baru 2027 harus dibuat otomatis');
+  assert.equal(baSheetsMap['2027'].rows[1][0], 'NOMOR BERITA ACARA BIMTEK DOKUMEN STANDAR PELAYANAN TAHUN 2027');
+  assert.equal(baSheetsMap['2027'].mergedRanges.some((m) => m.row === 2 && m.col === 1 && m.numCols === 5), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(baSheetsMap['2027'].rows[3].slice(0, 5))), ['No', 'Nomor Bimtek', 'Bandar Udara', 'Tanggal', 'PIC']);
+  assert.equal(created2027.record.no, 1);
+  assert.equal(created2027.record.nomorBimtek, '01/BIMTEK/DSP/III/2027', 'Segmen IATA kosong harus dihilangkan tanpa garis miring ganda');
+
+  // 6. USER updates record
+  const updated2027 = postJson(ctx, {
+    action: 'updateBaAsistensiDsp',
+    token: userLogin.token,
+    sheetName: '2027',
+    rowNumber: created2027.record.rowNumber,
+    nomorBimtek: '01/BIMTEK/DSP/NTR/III/2027',
+    bandarUdara: 'Bandar Udara Nusantara',
+    tanggal: '4 s.d 6 Maret 2027',
+    pic: '1. Staf DSP\n2. Farhan',
+  });
+  assert.equal(updated2027.status, 'success');
+  assert.equal(baSheetsMap['2027'].rows[4][1], '01/BIMTEK/DSP/NTR/III/2027');
+  assert.equal(baSheetsMap['2027'].rows[4][2], 'Bandar Udara Nusantara');
+
+  // 7. USER deletes record -> logs before delete & invalidates cache
+  const deleted2027 = postJson(ctx, {
+    action: 'deleteBaAsistensiDsp',
+    token: userLogin.token,
+    sheetName: '2027',
+    rowNumber: created2027.record.rowNumber,
+  });
+  assert.equal(deleted2027.status, 'success');
+  const logsRes = postJson(ctx, { action: 'getActivityLogs', token: ownerLogin.token });
+  assert.equal(logsRes.status, 'success');
+  const baLogs = logsRes.logs.filter((l) => String(l.modul || '').includes('BA Asistensi DSP'));
+  assert.ok(baLogs.some((l) => l.aksi === 'TAMBAH'));
+  assert.ok(baLogs.some((l) => l.aksi === 'EDIT'));
+  assert.ok(baLogs.some((l) => l.aksi === 'HAPUS'));
+});
+
+test('Upload Hardening, doPost Top-Level Catch, ADMIN/OWNER Upload, Dynamic ND/Surat Mapping, USER DSP RBAC & testDriveUpload', () => {
+  const suratRows = [
+    ['DAFTAR SURAT KELUAR SUBDIREKTORAT 5 TAHUN 2026'],
+    [''],
+    [''],
+    ['No', 'Tanggal', 'Nomor Surat Keluar', 'Perihal', 'Dari', 'Kepada', 'Keterangan/Konseptor', 'ND Kasubdit', 'Link Surat', 'Surat Dirjen', 'Acc Hukum'],
+    [1, new Date(2026, 2, 10), 'UM.001/1/1/DBU-2026', 'Permohonan Verifikasi', 'Kasubdit 5', 'Dir Bandara', 'Farhan', '', '', '', ''],
+  ];
+  const baRows = [
+    ['DAFTAR BERITA ACARA DOC JASA TERKAIT TAHUN 2026'],
+    [''],
+    [''],
+    ['No.', 'Tanggal', 'Nomor Berita Acara', 'Nama PT', 'Cabang (Bandara)', 'Dokumen', 'PIC'],
+    [1, new Date(2026, 2, 11), '001/BA/SUB/III/2026', 'PT Aero Nusantara', 'Bandar Udara Juanda - Surabaya', '', '1. Farhan'],
+  ];
+
+  const suratSheet = createMockSheet('Surat Keluar 2026', suratRows);
+  const baSheet = createMockSheet('BA DOC Jasa Terkait 2026', baRows);
+  const ctx = loadCodeGsSandbox(
+    {
+      'Surat Keluar 2026': suratSheet,
+      'BA DOC Jasa Terkait 2026': baSheet,
+    },
+    { authSheetsMap: {} }
+  );
+  ctx.setupAuthDatabase();
+
+  let shouldFailLockInit = false;
+  let shouldFailReleaseLock = false;
+  let shouldFailDrive = false;
+  const consoleErrors = [];
+  const uploadedBlobs = [];
+
+  ctx.console = {
+    log: () => {},
+    warn: () => {},
+    error: (...args) => consoleErrors.push(args.join(' ')),
+  };
+  ctx.LockService = {
+    getScriptLock: () => {
+      if (shouldFailLockInit) throw new Error('Simulated LockService unavailable');
+      return {
+        tryLock: () => true,
+        releaseLock: () => {
+          if (shouldFailReleaseLock) throw new Error('Simulated releaseLock failure');
+        },
+      };
+    },
+  };
+  const driveFolders = {
+    '1r8nIEbTO02s6z0Vho2Hdqjg0GOXe5cEV': {
+      getName: () => 'Folder Surat & ND Subdit 5',
+      getUrl: () => 'https://drive.google.com/drive/folders/1r8nIEbTO02s6z0Vho2Hdqjg0GOXe5cEV',
+      createFile: (blob) => {
+        uploadedBlobs.push({ folder: 'SURAT_ND', name: blob.name });
+        return {
+          getUrl: () => `https://drive.google.com/file/d/mock_${uploadedBlobs.length}/view`,
+          setSharing: () => {},
+        };
+      },
+    },
+    '16Lzah4zdj-Lsd5col1xEeR_SkUT_kAWk': {
+      getName: () => 'Folder BA Jasa Terkait',
+      getUrl: () => 'https://drive.google.com/drive/folders/16Lzah4zdj-Lsd5col1xEeR_SkUT_kAWk',
+      createFile: (blob) => {
+        uploadedBlobs.push({ folder: 'BA', name: blob.name });
+        return {
+          getUrl: () => `https://drive.google.com/file/d/mock_ba_${uploadedBlobs.length}/view`,
+          setSharing: () => {},
+        };
+      },
+    },
+  };
+  ctx.DriveApp = {
+    Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' },
+    Permission: { VIEW: 'VIEW' },
+    getFolderById: (id) => {
+      if (shouldFailDrive) throw new Error('You do not have permission to call DriveApp.getFolderById');
+      if (!driveFolders[id]) throw new Error('Folder not found: ' + id);
+      return driveFolders[id];
+    },
+    getRootFolder: () => {
+      if (shouldFailDrive) throw new Error('You do not have permission to call DriveApp.getRootFolder');
+      return driveFolders['1r8nIEbTO02s6z0Vho2Hdqjg0GOXe5cEV'];
+    },
+  };
+
+  // 1. Login OWNER, promote 1 user to ADMIN, login ADMIN & USER
+  const ownerLogin = postJson(ctx, { action: 'login', nip: '200104132023101004', password: ['1', '2', '3', '4', '5', '6'].join('') });
+  assert.equal(ownerLogin.status, 'success');
+  assert.equal(ownerLogin.success, true);
+
+  const promoteRes = postJson(ctx, {
+    action: 'updateUserRole',
+    token: ownerLogin.token,
+    nip: '198608202009122003',
+    role: 'ADMIN',
+  });
+  assert.equal(promoteRes.status, 'success');
+
+  const adminLogin = postJson(ctx, { action: 'login', nip: '198608202009122003', password: ['1', '2', '3', '4', '5', '6'].join('') });
+  assert.equal(adminLogin.status, 'success');
+  assert.equal(adminLogin.user.role, 'ADMIN');
+
+  const userLogin = postJson(ctx, { action: 'login', nip: '198203262005021003', password: ['1', '2', '3', '4', '5', '6'].join('') });
+  assert.equal(userLogin.status, 'success');
+  assert.equal(userLogin.user.role, 'USER');
+
+  // 2. ADMIN uploads ND & Surat PDF via updateSuratKeluar ("ND Kasubdit" & "Link Surat" headers map accurately without colliding with Kepada)
+  const samplePdfB64 = 'data:application/pdf;base64,JVBERi0xLjQK';
+  const adminUploadSurat = postJson(ctx, {
+    action: 'updateSuratKeluar',
+    token: adminLogin.token,
+    year: '2026',
+    rowNumber: 5,
+    noUrut: 1,
+    nomorSurat: 'UM.001/1/1/DBU-2026',
+    kepada: 'Kepala OBU Wilayah III',
+    fileNotaKasubdit: samplePdfB64,
+    fileSuratDirektur: samplePdfB64,
+  });
+  assert.equal(adminUploadSurat.success, true);
+  assert.equal(adminUploadSurat.status, 'success');
+  assert.match(adminUploadSurat.linkND, /^https:\/\/drive\.google\.com\/file\/d\/mock_/);
+  assert.match(adminUploadSurat.linkSurat, /^https:\/\/drive\.google\.com\/file\/d\/mock_/);
+  assert.equal(suratSheet.rows[4][5], 'Kepala OBU Wilayah III', 'Kepada written to Col F');
+  assert.equal(suratSheet.rows[4][6], 'Farhan', 'Konseptor in Col G must remain untouched');
+  assert.equal(suratSheet.rows[4][7], adminUploadSurat.linkND, 'ND Kasubdit written to Col H');
+  assert.equal(suratSheet.rows[4][8], adminUploadSurat.linkSurat, 'Link Surat written to Col I');
+
+  // 3. ADMIN uploads BA PDF via updateBAJasaTerkait
+  const adminUploadBa = postJson(ctx, {
+    action: 'updateBAJasaTerkait',
+    token: adminLogin.token,
+    year: '2026',
+    rowNumber: 5,
+    noUrut: 1,
+    nomorBA: '001/BA/SUB/III/2026',
+    fileBA: samplePdfB64,
+  });
+  assert.equal(adminUploadBa.success, true);
+  assert.match(adminUploadBa.linkBA, /^https:\/\/drive\.google\.com\/file\/d\/mock_ba_/);
+  assert.equal(baSheet.rows[4][5], adminUploadBa.linkBA);
+
+  // 4. USER is denied Surat Keluar upload, while case-insensitive RBAC allows USER/ADMIN/OWNER on ALL 3 DSP scopes
+  const userUploadDenied = postJson(ctx, {
+    action: 'updateSuratKeluar',
+    token: userLogin.token,
+    year: '2026',
+    rowNumber: 5,
+    nomorSurat: 'UM.001/1/1/DBU-2026',
+    fileNotaKasubdit: samplePdfB64,
+  });
+  assert.equal(userUploadDenied.success, false);
+  assert.equal(userUploadDenied.code, 403);
+
+  assert.equal(ctx.canMutateModule({ role: 'admin', status: 'aktif' }, 'SURAT_KELUAR', 'UPDATE'), true);
+  assert.equal(ctx.canMutateModule({ role: ' owner ', status: 'AKTIF' }, 'BA_JASA', 'CREATE'), true);
+  assert.equal(ctx.canMutateModule({ role: 'user', status: 'aktif' }, 'DSP', 'CREATE'), true);
+  assert.equal(ctx.canMutateModule({ role: 'USER', status: 'AKTIF' }, 'DSP', 'UPDATE'), true);
+  assert.equal(ctx.canMutateModule({ role: 'USER', status: 'AKTIF' }, 'DSP', 'DELETE'), true);
+  assert.equal(ctx.canMutateModule({ role: 'user', status: 'aktif' }, 'BA_ASISTENSI_DSP', 'CREATE'), true);
+  assert.equal(ctx.canMutateModule({ role: 'USER', status: 'AKTIF' }, 'BA_ASISTENSI_DSP', 'DELETE'), true);
+  assert.equal(ctx.canMutateModule({ role: 'USER', status: 'AKTIF' }, 'SURAT_KELUAR', 'UPDATE'), false);
+
+  // 5. Top-level doPost try/catch resilience: DriveApp error, LockService error, releaseLock error, empty body
+  shouldFailDrive = true;
+  const driveErrRes = postJson(ctx, {
+    action: 'updateSuratKeluar',
+    token: ownerLogin.token,
+    year: '2026',
+    rowNumber: 5,
+    nomorSurat: 'UM.001/1/1/DBU-2026',
+    fileNotaKasubdit: samplePdfB64,
+  });
+  assert.equal(driveErrRes.success, false);
+  assert.equal(driveErrRes.status, 'error');
+  assert.match(driveErrRes.message, /testDriveUpload\(\)/);
+  shouldFailDrive = false;
+
+  shouldFailLockInit = true;
+  const lockErrRes = postJson(ctx, { action: 'verifySession', token: ownerLogin.token });
+  assert.equal(lockErrRes.success, false);
+  assert.equal(lockErrRes.status, 'error');
+  assert.match(lockErrRes.message, /LockService unavailable/);
+  shouldFailLockInit = false;
+
+  shouldFailReleaseLock = true;
+  const relLockRes = postJson(ctx, { action: 'verifySession', token: ownerLogin.token });
+  assert.equal(relLockRes.status, 'success', 'releaseLock failure in finally must never crash doPost');
+  shouldFailReleaseLock = false;
+
+  const emptyBodyRes = JSON.parse(ctx.doPost({ postData: { contents: '' } }).getContent());
+  assert.equal(emptyBodyRes.success, false);
+  assert.equal(emptyBodyRes.code, 400);
+  assert.ok(consoleErrors.some((line) => line.includes('doPost ERROR:')), 'doPost catch must log to console.error');
+
+  // 6. testDriveUpload() 0-parameter diagnostic utility
+  const driveTestOk = ctx.testDriveUpload();
+  assert.equal(driveTestOk.success, true);
+  assert.equal(driveTestOk.allAccessible, true);
+  assert.equal(driveTestOk.folders.length, 3);
+  assert.ok(driveTestOk.folders.every((f) => f.accessible === true && f.folderName));
+
+  shouldFailDrive = true;
+  const driveTestFail = ctx.testDriveUpload();
+  assert.equal(driveTestFail.success, false);
+  assert.equal(driveTestFail.allAccessible, false);
+  assert.ok(driveTestFail.folders.every((f) => f.accessible === false && f.error));
+});
+
+
 

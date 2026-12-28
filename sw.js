@@ -1,4 +1,4 @@
-const CACHE_NAME = 'persuratan-subdit5-v30';
+const CACHE_NAME = 'persuratan-subdit5-v32';
 const STATIC_ASSETS = [
   './index.html',
   './manifest.json',
@@ -44,15 +44,19 @@ self.addEventListener('activate', (event) => {
 
 /* Fetch Routing */
 self.addEventListener('fetch', (event) => {
+  // Jangan pernah mengintersepsi permintaan non-GET (POST unggah berkas, dsb.)
+  if (event.request.method !== 'GET') {
+    return;
+  }
+
   const reqUrl = event.request.url;
 
-  // 1. Lewatkan panggilan API Google Apps Script (termasuk redirect googleusercontent) langsung ke jaringan tanpa cache
+  // 1. Lewatkan panggilan API Google Apps Script langsung ke jaringan native browser
   if (
     reqUrl.includes('script.google.com') ||
     reqUrl.includes('script.googleusercontent.com') ||
     reqUrl.includes('google.com/macros')
   ) {
-    event.respondWith(fetch(event.request, { cache: 'no-store' }));
     return;
   }
 

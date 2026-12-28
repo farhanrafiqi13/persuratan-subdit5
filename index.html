@@ -414,9 +414,8 @@
             </button>
             <div id="submenuDsp" class="hidden sidebar-label pl-3 ml-4 border-l border-slate-800 space-y-0.5">
               <button type="button" id="navBtnDspAsistensi" onclick="navigateSidebar('dsp-asistensi')"
-                      class="sidebar-nav-btn w-full min-h-[44px] px-2.5 py-1.5 rounded-xl font-sans text-[13px] font-normal flex flex-col items-start justify-center gap-0.5 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-left">
-                <span class="leading-tight">Berita Acara Asistensi</span>
-                <span class="font-sans text-[9.5px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30 leading-none">Under Construction</span>
+                      class="sidebar-nav-btn w-full min-h-[44px] px-2.5 py-1.5 rounded-xl font-sans text-[13px] font-normal flex items-center justify-start gap-2 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-left">
+                <span class="leading-tight truncate">Berita Acara Asistensi</span>
               </button>
               <button type="button" id="navBtnDspPenerimaan" onclick="navigateSidebar('dsp-penerimaan')"
                       class="sidebar-nav-btn w-full min-h-[44px] px-2.5 py-1.5 rounded-xl font-sans text-[13px] font-normal flex items-center justify-start gap-2 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-left">
@@ -967,7 +966,7 @@
                 <div class="relative flex-1">
                   <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-sm pointer-events-none"></i>
                   <input type="text" id="searchInput" oninput="syncSuratQuickSearchFromPanel(this.value); debouncedApplyFiltersAndSort();"
-                         placeholder="Cari perihal, nomor surat, atau konseptor..."
+                         placeholder="Cari nomor surat, perihal, kepada, atau konseptor..."
                          class="touch-target w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white font-sans text-[13px] font-normal text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 transition-all shadow-xs">
                 </div>
                 <div class="flex items-center gap-2">
@@ -1047,7 +1046,7 @@
                   <div class="relative flex-1 min-w-0">
                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
                     <input type="text" id="suratQuickSearch" oninput="handleQuickSearchSurat(this.value)"
-                           placeholder="Cari nomor surat, perihal, atau konseptor..."
+                           placeholder="Cari nomor surat, perihal, kepada, atau konseptor..."
                            aria-label="Cari surat keluar"
                            class="touch-target min-h-[44px] w-full pl-9 pr-14 py-2 font-sans text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 transition">
                     <span class="hidden md:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-sans font-data-tabular tabular-nums font-semibold text-slate-500 border border-slate-200 bg-white px-1.5 py-0.5 rounded">Ctrl K</span>
@@ -1073,22 +1072,29 @@
                 </button>
               </div>
 
-              <div class="table-scroll-wrapper overflow-x-auto w-full">
-                <table class="w-full min-w-[780px] lg:min-w-0 text-left text-[13px] border-collapse">
+              <!-- Desktop Table View (1 Halaman Utuh Tanpa Scroll Samping) -->
+              <div class="hidden md:block table-scroll-wrapper overflow-x-auto w-full">
+                <table class="w-full table-fixed text-left text-[13px] border-collapse">
                   <thead class="bg-slate-50/90 font-sans text-[11px] font-semibold uppercase tracking-wide text-slate-600 border-b border-slate-200/80">
                     <tr>
-                      <th scope="col" class="px-2.5 py-2.5 w-12 text-center whitespace-nowrap">No</th>
-                      <th scope="col" class="px-2.5 py-2.5 w-48 whitespace-nowrap">Nomor &amp; Tanggal</th>
-                      <th scope="col" class="px-2.5 py-2.5 min-w-[200px]">Perihal</th>
-                      <th scope="col" class="px-2.5 py-2.5 w-36 whitespace-nowrap">Konseptor</th>
-                      <th scope="col" class="px-2.5 py-2.5 w-40 text-center whitespace-nowrap">Dokumen</th>
-                      <th id="thSuratAksi" scope="col" class="px-2.5 py-2.5 w-24 text-center whitespace-nowrap">Aksi</th>
+                      <th scope="col" class="px-2.5 py-2.5 w-[6%] text-center whitespace-nowrap">No</th>
+                      <th scope="col" class="px-2.5 py-2.5 w-[17%] whitespace-nowrap">Nomor &amp; Tanggal</th>
+                      <th scope="col" class="px-2.5 py-2.5 w-[25%]">Perihal</th>
+                      <th scope="col" class="px-2.5 py-2.5 w-[17%]">Kepada</th>
+                      <th scope="col" class="px-2.5 py-2.5 w-[12%] whitespace-nowrap">Konseptor</th>
+                      <th scope="col" class="px-2.5 py-2.5 w-[13%] text-center whitespace-nowrap">Dokumen</th>
+                      <th id="thSuratAksi" scope="col" class="px-2.5 py-2.5 w-[10%] text-center whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
                   <tbody id="tbodySuratKeluar" class="divide-y divide-slate-100 text-slate-700">
-                    <tr><td colspan="6" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data persuratan...</td></tr>
+                    <tr><td colspan="7" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data persuratan...</td></tr>
                   </tbody>
                 </table>
+              </div>
+
+              <!-- Mobile Card View (< 768px) -->
+              <div id="mobileSuratKeluarList" class="md:hidden divide-y divide-slate-100">
+                <div class="px-4 py-10 text-center text-xs text-slate-500 font-medium">Memuat data persuratan...</div>
               </div>
         <!-- Pagination Footer: Surat Keluar -->
         <div class="px-4 sm:px-5 py-3 bg-slate-50/80 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
@@ -2572,6 +2578,160 @@
       </section>
     </div>
 
+    <!-- ==================== Section Khusus: Berita Acara Asistensi DSP (Bimtek) ==================== -->
+    <div id="containerBaAsistensiDsp" class="hidden space-y-4">
+      <!-- Page Header -->
+      <section class="bg-white rounded-2xl border border-slate-200/80 px-4 sm:px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+        <div class="min-w-0 space-y-1">
+          <nav aria-label="Breadcrumb Berita Acara Asistensi DSP" class="text-xs font-medium text-slate-500">
+            <span>Menu Utama / Dokumen Standar Pelayanan / Berita Acara Asistensi</span>
+          </nav>
+          <h1 class="font-sans text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Berita Acara Asistensi DSP</h1>
+          <p class="font-sans text-xs sm:text-sm text-slate-600">Penomoran dan pengelolaan Berita Acara Bimbingan Teknis Dokumen Standar Pelayanan Bandar Udara.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" id="btnBaAsistensiReload" onclick="fetchBaAsistensiDspData({ forceRefresh: true })"
+                  class="touch-target min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+            <i id="baAsistensiReloadIcon" class="fa-solid fa-rotate-right text-xs"></i>
+            <span>Muat Ulang</span>
+          </button>
+          <button type="button" id="btnBaAsistensiAdd" onclick="openBaAsistensiFormModal('add')"
+                  class="touch-target min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-700 active:scale-95 whitespace-nowrap">
+            <i class="fa-solid fa-plus text-xs"></i>
+            <span>Tambah BA Asistensi</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Banner Konfigurasi / Error -->
+      <div id="baAsistensiErrorBanner" class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-xs sm:text-sm text-amber-900 flex items-start gap-3">
+        <i class="fa-solid fa-triangle-exclamation text-amber-700 mt-0.5 shrink-0"></i>
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="font-semibold">Konfigurasi Spreadsheet Diperlukan</div>
+          <p id="baAsistensiErrorText" class="text-xs leading-relaxed text-amber-900"></p>
+        </div>
+      </div>
+
+      <!-- 3 Kartu KPI BA Asistensi DSP -->
+      <section aria-label="Ringkasan Berita Acara Asistensi DSP" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="font-sans text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total BA Asistensi</div>
+            <div id="kpiBaAsistensiTotal" class="font-sans font-data-tabular tabular-nums text-2xl font-bold text-slate-900 mt-1">0</div>
+            <div id="kpiBaAsistensiTotalSub" class="font-sans text-xs text-slate-600 mt-1">Seluruh tab tahun aktif</div>
+          </div>
+          <span class="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-file-signature text-sm"></i>
+          </span>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="font-sans text-[11px] font-semibold uppercase tracking-wide text-slate-500">BA Tahun Berjalan</div>
+            <div id="kpiBaAsistensiCurrentYear" class="font-sans font-data-tabular tabular-nums text-2xl font-bold text-slate-900 mt-1">0</div>
+            <div id="kpiBaAsistensiCurrentYearSub" class="font-sans font-data-tabular tabular-nums text-xs text-slate-600 mt-1">Tahun 2026</div>
+          </div>
+          <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-calendar-check text-sm"></i>
+          </span>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="font-sans text-[11px] font-semibold uppercase tracking-wide text-slate-500">Bandar Udara Terlayani</div>
+            <div id="kpiBaAsistensiAirports" class="font-sans font-data-tabular tabular-nums text-2xl font-bold text-slate-900 mt-1">0</div>
+            <div id="kpiBaAsistensiAirportsSub" class="font-sans text-xs text-slate-600 mt-1">Bandar udara unik tercatat</div>
+          </div>
+          <span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-100 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-plane-departure text-sm"></i>
+          </span>
+        </div>
+      </section>
+
+      <!-- Tabel & Filter BA Asistensi DSP -->
+      <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h2 class="font-sans font-semibold text-slate-900 text-sm sm:text-base tracking-tight">Daftar Berita Acara Asistensi (Bimtek)</h2>
+              <span id="baAsistensiCountBadge" class="font-sans font-data-tabular tabular-nums font-semibold text-xs text-slate-800 bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 rounded-md">0 Data</span>
+            </div>
+            <button type="button" onclick="resetBaAsistensiFilters()"
+                    class="touch-target min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+              Reset Filter
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2.5 border-t border-slate-100">
+            <div class="sm:col-span-3">
+              <label for="baAsistensiYearFilter" class="sr-only">Filter Tahun</label>
+              <select id="baAsistensiYearFilter" onchange="handleBaAsistensiYearChange(this.value)"
+                      class="touch-target min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-sans font-data-tabular tabular-nums text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 transition">
+                <option value="ALL">Semua Tahun</option>
+              </select>
+            </div>
+            <div class="sm:col-span-6 relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+              <input type="text" id="baAsistensiSearchInput" oninput="handleBaAsistensiSearch(this.value)"
+                     placeholder="Cari nomor bimtek, bandar udara, tanggal, atau PIC..."
+                     aria-label="Cari Berita Acara Asistensi DSP"
+                     class="touch-target min-h-[44px] w-full pl-9 pr-4 py-2 font-sans text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 transition">
+            </div>
+            <div class="sm:col-span-3">
+              <label for="baAsistensiPageSizeSelect" class="sr-only">Jumlah Baris per Halaman</label>
+              <select id="baAsistensiPageSizeSelect" onchange="changeBaAsistensiPageSize(this.value)"
+                      class="touch-target min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-sans font-data-tabular tabular-nums text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 transition">
+                <option value="10" selected>Tampilkan 10</option>
+                <option value="25">Tampilkan 25</option>
+                <option value="50">Tampilkan 50</option>
+                <option value="all">Tampilkan Semua</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop Table (1 Halaman Utuh Tanpa Scroll Samping) -->
+        <div class="hidden md:block w-full">
+          <table class="w-full table-fixed text-left text-[13px] border-collapse">
+            <thead class="bg-slate-50/90 font-sans text-[11px] font-semibold uppercase tracking-wide text-slate-600 border-b border-slate-200/80">
+              <tr>
+                <th scope="col" class="px-2.5 py-2.5 w-[6%] text-center whitespace-nowrap">No</th>
+                <th scope="col" class="px-2.5 py-2.5 w-[22%]">Nomor Bimtek</th>
+                <th scope="col" class="px-2.5 py-2.5 w-[24%]">Bandar Udara</th>
+                <th scope="col" class="px-2.5 py-2.5 w-[16%]">Tanggal</th>
+                <th scope="col" class="px-2.5 py-2.5 w-[20%]">PIC</th>
+                <th scope="col" class="px-2.5 py-2.5 w-[12%] text-center whitespace-nowrap">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyBaAsistensiDsp" class="divide-y divide-slate-100 text-slate-700">
+              <tr><td colspan="6" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data Berita Acara Asistensi DSP...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Card List -->
+        <div id="mobileBaAsistensiList" class="md:hidden divide-y divide-slate-100">
+          <div class="px-4 py-10 text-center text-xs text-slate-500 font-medium">Memuat data Berita Acara Asistensi DSP...</div>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="px-4 sm:px-5 py-3 bg-slate-50/80 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <span id="baAsistensiPaginationInfo" class="font-sans font-data-tabular tabular-nums font-semibold text-slate-700">Menampilkan 0 data</span>
+          <div class="flex items-center justify-between sm:justify-end gap-2">
+            <button type="button" id="btnBaAsistensiPrev" onclick="changeBaAsistensiPage(-1)" disabled
+                    class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+              Sebelumnya
+            </button>
+            <span id="baAsistensiPageIndicator" class="font-sans font-data-tabular tabular-nums font-semibold text-slate-800 px-2 whitespace-nowrap">Hal 1 / 1</span>
+            <button type="button" id="btnBaAsistensiNext" onclick="changeBaAsistensiPage(1)" disabled
+                    class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+              Berikutnya
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
     <!-- ==================== Section Khusus: Agenda Kegiatan (Agenda 2027 Flat + Arsip 2023–2026 Read-Only) ==================== -->
     <div id="containerAgendaKegiatan" class="hidden space-y-5">
       <!-- Header & Tab Switcher -->
@@ -2973,6 +3133,16 @@
               <span class="text-slate-600 block mb-1 text-[10px] uppercase tracking-wider font-semibold">Perihal:</span>
               <p id="readPerihal" class="font-sans text-sm leading-relaxed text-slate-700">-</p>
             </div>
+          </div>
+
+          <!-- Field Editable: Kepada -->
+          <div>
+            <input type="hidden" id="editOriginalKepada" value="">
+            <label for="editSuratKepada" class="block text-xs font-semibold text-slate-700 mb-1.5">Kepada *</label>
+            <input type="text" id="editSuratKepada" name="kepada" list="suratKepadaDatalist" autocomplete="off" required
+                   placeholder="Contoh: Dir Bandara, KSIHU, atau Bagkum, Bagkeu, Tatanan"
+                   class="touch-target min-h-[44px] w-full text-xs sm:text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 shadow-xs">
+            <p class="text-[11px] text-slate-500 mt-1">Pilih dari saran tujuan atau ketik langsung satu atau beberapa penerima surat.</p>
           </div>
 
           <!-- Status Berkas Eksisting -->
@@ -3747,6 +3917,150 @@
     </div>
   </div>
 
+  <!-- ==================== Modal Dialog: Tambah / Edit BA Asistensi DSP (Bimtek) ==================== -->
+  <div id="baAsistensiDspFormModal" class="no-print fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[84] hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="baAsistensiFormTitle">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto font-sans">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-100">
+        <div class="min-w-0">
+          <h3 id="baAsistensiFormTitle" class="font-sans font-bold text-slate-900 text-base tracking-tight">Tambah BA Asistensi DSP</h3>
+          <p id="baAsistensiFormSubtitle" class="font-sans text-xs text-slate-600 mt-0.5">Penomoran otomatis sesuai tahun kegiatan dan kode IATA bandar udara</p>
+        </div>
+        <button type="button" onclick="closeBaAsistensiFormModal()" aria-label="Tutup Form BA Asistensi DSP"
+                class="touch-target min-w-[44px] min-h-[44px] rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="baAsistensiDspForm" onsubmit="submitBaAsistensiForm(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="baAsistensiFormMode" value="add">
+        <input type="hidden" id="baAsistensiFormSheetName" value="">
+        <input type="hidden" id="baAsistensiFormRowNumber" value="">
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-8">
+            <label for="baAsistensiInputBandara" class="block text-xs font-semibold text-slate-700 mb-1.5">Bandar Udara <span class="text-rose-700">*</span></label>
+            <input type="text" id="baAsistensiInputBandara" list="baAsistensiBandaraDatalist" autocomplete="off" required
+                   oninput="handleBaAsistensiBandaraInput(this.value)"
+                   placeholder="Ketik atau pilih nama Bandar Udara..."
+                   class="touch-target min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-sans text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900">
+          </div>
+          <div class="sm:col-span-4">
+            <label for="baAsistensiInputIata" class="block text-xs font-semibold text-slate-700 mb-1.5">Kode IATA (Opsional)</label>
+            <input type="text" id="baAsistensiInputIata" maxlength="4" autocomplete="off"
+                   oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); updateBaAsistensiNumberPreview();"
+                   placeholder="Contoh: CGK"
+                   class="touch-target min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-sans font-data-tabular tabular-nums text-xs sm:text-sm font-semibold uppercase text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900">
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-800">Tanggal Pelaksanaan Bimtek</span>
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+              <input type="checkbox" id="baAsistensiRangeToggle" onchange="toggleBaAsistensiDateRange(this.checked)"
+                     class="w-4 h-4 rounded border-slate-300 text-blue-700 focus:ring-blue-700">
+              <span>Rentang Beberapa Hari (s.d.)</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="baAsistensiInputDateStart" class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Mulai</label>
+              <input type="date" id="baAsistensiInputDateStart" onchange="syncBaAsistensiTanggalFromPickers()"
+                     class="touch-target min-h-[44px] w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-sans font-data-tabular tabular-nums text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+            </div>
+            <div id="baAsistensiDateEndWrap" class="hidden">
+              <label for="baAsistensiInputDateEnd" class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Selesai</label>
+              <input type="date" id="baAsistensiInputDateEnd" onchange="syncBaAsistensiTanggalFromPickers()"
+                     class="touch-target min-h-[44px] w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-sans font-data-tabular tabular-nums text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+            </div>
+          </div>
+          <div>
+            <label for="baAsistensiInputTanggalText" class="block text-[11px] font-semibold text-slate-600 mb-1">Format Tanggal Tercatat <span class="text-rose-700">*</span></label>
+            <input type="text" id="baAsistensiInputTanggalText" required
+                   oninput="updateBaAsistensiNumberPreview()"
+                   placeholder="Contoh: 13 s.d 16 Juli 2026 atau Senin, 14 Desember 2026"
+                   class="touch-target min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-sans text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5 gap-2">
+            <label for="baAsistensiInputNomor" class="block text-xs font-semibold text-slate-700">Nomor Bimtek <span class="text-rose-700">*</span></label>
+            <button type="button" onclick="resetBaAsistensiAutoNumber()"
+                    class="text-[11px] font-semibold text-blue-700 hover:text-blue-900 transition">
+              Gunakan Nomor Otomatis
+            </button>
+          </div>
+          <input type="text" id="baAsistensiInputNomor" required
+                 oninput="baAsistensiDspState.nomorManuallyEdited = true;"
+                 placeholder="01/BIMTEK/DSP/CGK/VII/2026"
+                 class="touch-target min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-sans font-data-tabular tabular-nums text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900">
+          <p class="text-[11px] text-slate-500 mt-1">Format baku: NN/BIMTEK/DSP/IATA/ROMAWI/TAHUN. Nomor dapat disesuaikan manual bila diperlukan.</p>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="block text-xs font-semibold text-slate-700">Tim PIC Asistensi <span class="text-rose-700">*</span></label>
+            <span class="text-[11px] text-slate-500">Tersimpan berformat nomor vertikal (1., 2., ...)</span>
+          </div>
+          <div id="baAsistensiSelectedPicChips" class="flex flex-wrap gap-1.5 min-h-[36px] p-2.5 rounded-xl border border-slate-200 bg-slate-50/70"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <select id="baAsistensiPicSelect" onchange="addBaAsistensiPicFromSelect(this)"
+                    class="sm:col-span-6 touch-target min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 font-sans text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900">
+              <option value="">-- Pilih PIC dari Daftar Pegawai --</option>
+            </select>
+            <div class="sm:col-span-6 flex items-center gap-2">
+              <input type="text" id="baAsistensiPicCustomInput" placeholder="Atau ketik nama PIC manual..."
+                     onkeydown="if(event.key==='Enter'){event.preventDefault(); addBaAsistensiCustomPic();}"
+                     class="touch-target min-h-[44px] flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 bg-white font-sans text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900">
+              <button type="button" onclick="addBaAsistensiCustomPic()"
+                      class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition shrink-0">
+                Tambah
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3.5 border-t border-slate-100 flex items-center justify-end gap-2.5">
+          <button type="button" onclick="closeBaAsistensiFormModal()"
+                  class="touch-target min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
+            Batal
+          </button>
+          <button type="submit" id="btnSubmitBaAsistensi"
+                  class="touch-target min-h-[44px] px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+            Simpan Data
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== Modal Konfirmasi Hapus BA Asistensi DSP ==================== -->
+  <div id="baAsistensiDspDeleteModal" class="no-print fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[84] hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="baAsistensiDeleteTitle">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 font-sans">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-trash-can text-sm"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <h3 id="baAsistensiDeleteTitle" class="font-sans font-bold text-slate-900 text-base">Konfirmasi Hapus BA Asistensi DSP</h3>
+          <p class="font-sans text-xs sm:text-sm text-slate-600 mt-1">Data berikut akan dihapus dari Spreadsheet dan dicatat ke Log Aktivitas:</p>
+          <div id="baAsistensiDeleteTargetSummary" class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800 space-y-1"></div>
+        </div>
+      </div>
+      <div class="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeBaAsistensiDeleteModal()"
+                class="touch-target min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
+          Batal
+        </button>
+        <button type="button" id="btnConfirmBaAsistensiDelete" onclick="confirmDeleteBaAsistensi()"
+                class="touch-target min-h-[44px] px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+          Ya, Hapus Data
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== Modal Dialog: Tambah / Edit Agenda Kegiatan (OWNER & ADMIN) ==================== -->
   <div id="agendaFormModal" class="no-print fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[85] hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="agendaFormModalTitle">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto font-sans">
@@ -4047,6 +4361,8 @@
   <datalist id="listPegawaiDatalist"></datalist>
   <datalist id="listPtDatalist"></datalist>
   <datalist id="listBandaraDatalist"></datalist>
+  <datalist id="suratKepadaDatalist"></datalist>
+  <datalist id="baAsistensiBandaraDatalist"></datalist>
 
   <!-- ==================== JavaScript: Logika Aplikasi & Integrasi Backend ==================== -->
   <script>
@@ -4235,6 +4551,23 @@
       pendingDeleteRecord: null
     };
 
+    let baAsistensiDspState = {
+      loaded: false,
+      loading: false,
+      records: [],
+      availableYears: [],
+      nextSequenceByYear: {},
+      selectedYear: '',
+      searchQuery: '',
+      pageSize: 10,
+      currentPage: 1,
+      selectedPicNames: [],
+      nomorManuallyEdited: false,
+      unconfigured: false,
+      errorMessage: '',
+      pendingDeleteRecord: null
+    };
+
     let agendaState = {
       loading: false,
       activeTab: 'Agenda 2027',
@@ -4263,6 +4596,9 @@
     }
 
     function canCurrentUserWrite() {
+      if (!currentUser) return false;
+      const status = String(currentUser.status || 'AKTIF').trim().toUpperCase();
+      if (status !== 'AKTIF') return false;
       const role = getCurrentUserRole();
       return role === 'OWNER' || role === 'ADMIN';
     }
@@ -4277,12 +4613,18 @@
 
     function canEditModule(user, moduleKey) {
       const u = user || currentUser;
-      if (!u || String(u.status || 'AKTIF').toUpperCase() !== 'AKTIF') return false;
-      const key = String(moduleKey || '').trim().toLowerCase();
-      if (key === 'dsp' || DSP_ROUTE_KEYS.includes(key)) {
-        return true;
-      }
+      if (!u || String(u.status || 'AKTIF').trim().toUpperCase() !== 'AKTIF') return false;
       const role = String(u.role || '').trim().toUpperCase();
+      const key = String(moduleKey || '').trim().toLowerCase();
+      if (
+        key === 'dsp' ||
+        key === 'ba_asistensi_dsp' ||
+        key.startsWith('dsp-') ||
+        key.startsWith('dsp_') ||
+        DSP_ROUTE_KEYS.includes(key)
+      ) {
+        return role === 'USER' || role === 'ADMIN' || role === 'OWNER';
+      }
       return role === 'OWNER' || role === 'ADMIN';
     }
 
@@ -4565,12 +4907,13 @@
         try {
           return JSON.parse(text);
         } catch (jsonErr) {
-          throw new Error("Server mengembalikan respons non-JSON. Periksa izin atau kuota Apps Script.");
+          throw new Error("Server mengembalikan respons non-JSON. Periksa izin Drive/Sheets atau kuota Apps Script.");
         }
       } catch (err) {
         clearTimeout(timeoutId);
         if (err.name === 'AbortError') {
-          throw new Error("Koneksi ke backend Apps Script batas waktu (timeout 30 detik). Silakan coba lagi.");
+          const sec = Math.max(1, Math.round(timeoutMs / 1000));
+          throw new Error(`Koneksi ke backend Apps Script melewati batas waktu (${sec} detik). Silakan coba lagi.`);
         }
         throw err;
       }
@@ -4686,7 +5029,7 @@
         { route: 'los-ba', title: 'Level of Service - Berita Acara LOS', subtitle: 'LOS BUBU/UPBU & LOS BLU', keywords: 'level of service los berita acara', icon: 'fa-scale-balanced' },
         { route: 'dsp-penerimaan', title: 'Dokumen Standar Pelayanan - Lembar Penerimaan', subtitle: 'Daftar Lembar Penerimaan DSP (SBU/RBU)', keywords: 'dsp dokumen standar pelayanan lembar penerimaan acceptance sbu rbu', icon: 'fa-book-open' },
         { route: 'dsp-amandemen', title: 'Dokumen Standar Pelayanan - Amandemen', subtitle: 'Daftar Amandemen / Addendum DSP', keywords: 'dsp dokumen standar pelayanan amandemen addendum', icon: 'fa-book-open' },
-        { route: 'dsp-asistensi', title: 'Dokumen Standar Pelayanan - Asistensi', subtitle: 'Asistensi penyusunan DSP Bandar Udara', keywords: 'dsp asistensi dokumen standar pelayanan', icon: 'fa-book-open' },
+        { route: 'dsp-asistensi', title: 'Dokumen Standar Pelayanan - Berita Acara Asistensi', subtitle: 'Penomoran & arsip BA Bimtek DSP Bandar Udara', keywords: 'dsp ba asistensi bimtek berita acara dokumen standar pelayanan', icon: 'fa-book-open' },
         { route: 'ba-jaster', title: 'Jasa Terkait - BA Verifikasi Lapangan', subtitle: 'BA DOC Jasa Terkait Badan Usaha', keywords: 'jasa terkait jaster ba verifikasi lapangan badan usaha pt', icon: 'fa-file-circle-check' },
         { route: 'jaster-pengawasan', title: 'Jasa Terkait - Pengawasan & Asistensi', subtitle: 'Migrasi KBLI 52296 ke 52233', keywords: 'jasa terkait pengawasan asistensi migrasi bhi kbli', icon: 'fa-magnifying-glass-chart' },
         { route: 'laporan-jaster', title: 'Laporan Rekapitulasi Jasa Terkait', subtitle: 'Rekapitulasi PT per bandar udara & cetak berkop', keywords: 'laporan rekapitulasi jasa terkait jaster perizinan berusaha csv pdf', icon: 'fa-chart-pie' },
@@ -4792,18 +5135,20 @@
         const r = suratSource[i];
         const nomor = String(r[2] || '').trim();
         const perihal = String(r[3] || '').trim();
+        const kepada = String(r[5] || '').trim();
         const konseptor = String(r[6] || '').trim();
         if (
           nomor.toLowerCase().includes(q) ||
           perihal.toLowerCase().includes(q) ||
+          kepada.toLowerCase().includes(q) ||
           konseptor.toLowerCase().includes(q)
         ) {
           matchedSurat.push({
             type: 'surat',
             route: 'surat-keluar',
-            query: nomor || perihal,
+            query: nomor || kepada || perihal,
             title: nomor || '(Tanpa Nomor)',
-            subtitle: perihal || '-',
+            subtitle: kepada ? `Kepada: ${kepada} | ${perihal || '-'}` : (perihal || '-'),
             meta: konseptor ? `PIC: ${konseptor}` : formatDate(r[1]),
             icon: 'fa-paper-plane'
           });
@@ -4869,6 +5214,30 @@
       });
       if (matchedDsp.length) {
         groups.push({ groupTitle: 'Dokumen Standar Pelayanan (DSP)', items: matchedDsp });
+      }
+
+      // 4b. Berita Acara Asistensi DSP (Bimtek)
+      const baAsistensiRecords = Array.isArray(baAsistensiDspState.records) ? baAsistensiDspState.records : [];
+      const matchedBaAsistensi = [];
+      for (let i = 0; i < baAsistensiRecords.length && matchedBaAsistensi.length < 5; i++) {
+        const rec = baAsistensiRecords[i];
+        if (!rec) continue;
+        const blob = `${rec.nomorBimtek || ''} ${rec.bandarUdara || ''} ${rec.tanggal || ''} ${rec.pic || ''} ${rec.year || ''}`.toLowerCase();
+        if (blob.includes(q)) {
+          matchedBaAsistensi.push({
+            type: 'ba-asistensi-dsp',
+            route: 'dsp-asistensi',
+            year: String(rec.year || ''),
+            query: rec.nomorBimtek || rec.bandarUdara || '',
+            title: rec.nomorBimtek || '-',
+            subtitle: `${rec.bandarUdara || '-'} | ${rec.tanggal || '-'}`,
+            meta: rec.year ? `Bimtek ${rec.year}` : 'BA Asistensi',
+            icon: 'fa-file-signature'
+          });
+        }
+      }
+      if (matchedBaAsistensi.length) {
+        groups.push({ groupTitle: 'Berita Acara Asistensi DSP', items: matchedBaAsistensi });
       }
 
       // 5. Jasa Terkait - BA Verifikasi Lapangan
@@ -5063,6 +5432,17 @@
         return;
       }
 
+      if (item.type === 'ba-asistensi-dsp') {
+        baAsistensiDspState.selectedYear = item.year || 'ALL';
+        baAsistensiDspState.searchQuery = item.query || '';
+        baAsistensiDspState.currentPage = 1;
+        const baSearchEl = document.getElementById('baAsistensiSearchInput');
+        if (baSearchEl) baSearchEl.value = item.query || '';
+        navigateSidebar('dsp-asistensi');
+        if (typeof renderBaAsistensiDsp === 'function') renderBaAsistensiDsp();
+        return;
+      }
+
       if (item.type === 'ba') {
         if (item.year && /^\d{4}$/.test(item.year) && item.year !== activeYear) {
           await setActiveYear(item.year);
@@ -5209,6 +5589,24 @@
       applyFiltersAndSort();
     }
 
+    function populateSuratKepadaDatalist() {
+      const dl = document.getElementById('suratKepadaDatalist');
+      if (!dl) return;
+      const seen = new Map();
+      const pools = [
+        ...(Array.isArray(dataSurat) ? dataSurat : []),
+        ...(Array.isArray(dashboardState && dashboardState.suratCurrentYear) ? dashboardState.suratCurrentYear : [])
+      ];
+      pools.forEach(r => {
+        const val = String((r && r[5]) || '').trim();
+        if (!val) return;
+        const key = val.toLowerCase();
+        if (!seen.has(key)) seen.set(key, val);
+      });
+      const sorted = Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'id'));
+      dl.innerHTML = sorted.map(v => `<option value="${escapeHtml(v)}"></option>`).join('');
+    }
+
     function applyFiltersAndSort() {
       const q = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
       const dateStart = document.getElementById('filterDateStart')?.value;
@@ -5222,8 +5620,9 @@
           const matchTanggal = String(r[1] || '').toLowerCase().includes(q);
           const matchNomor = String(r[2] || '').toLowerCase().includes(q);
           const matchPerihal = String(r[3] || '').toLowerCase().includes(q);
+          const matchKepada = String(r[5] || '').toLowerCase().includes(q);
           const matchKonseptor = String(r[6] || '').toLowerCase().includes(q);
-          if (!matchNo && !matchTanggal && !matchNomor && !matchPerihal && !matchKonseptor) return false;
+          if (!matchNo && !matchTanggal && !matchNomor && !matchPerihal && !matchKepada && !matchKonseptor) return false;
         }
 
         if (dateStart || dateEnd) {
@@ -5363,11 +5762,12 @@
       return variants[idx % variants.length];
     }
 
-    /* === Render Tabel Surat Keluar Compact Fit-to-Width dengan Sanitasi XSS (R-11) === */
+    /* === Render Tabel Surat Keluar Compact Fit-to-Width + Mobile Cards dengan Sanitasi XSS (R-11) === */
     function renderSurat(rows) {
       const tbody = document.getElementById('tbodySuratKeluar');
+      const mobileList = document.getElementById('mobileSuratKeluarList');
       const canWrite = canCurrentUserWrite();
-      const colSpan = canWrite ? 6 : 5;
+      const colSpan = canWrite ? 7 : 6;
       const pageInfo = paginateRows(rows, suratPage, suratPageSize);
       suratPage = pageInfo.currentPage;
       updatePaginationUI('surat', pageInfo, suratPageSize);
@@ -5381,30 +5781,32 @@
                  <span>Catat Data ${escapeHtml(activeYear)}</span>
                </button>`
             : '';
-          tbody.innerHTML = `
-            <tr>
-              <td colspan="${colSpan}" class="px-6 py-14 text-center">
-                <div class="max-w-md mx-auto flex flex-col items-center">
-                  <div class="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200/80 text-slate-500 flex items-center justify-center mb-3.5">
-                    <i class="fa-solid fa-box-archive text-lg"></i>
-                  </div>
-                  <div class="font-sans font-semibold text-slate-900 text-sm sm:text-base">Belum ada data tercatat untuk Tahun ${escapeHtml(activeYear)}</div>
-                  <p class="font-sans text-xs text-slate-600 mt-1.5 leading-relaxed">Catatan Surat Keluar pertama untuk tahun ${escapeHtml(activeYear)} akan otomatis menyiapkan lembar kerja baru di Google Sheets.</p>
-                  <div class="mt-3 inline-flex items-center gap-1.5 font-sans font-data-tabular tabular-nums text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700">0 Berkas</div>
-                  ${addBtnHtml}
-                </div>
-              </td>
-            </tr>`;
+          const emptyContent = `
+            <div class="max-w-md mx-auto flex flex-col items-center text-center">
+              <div class="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200/80 text-slate-500 flex items-center justify-center mb-3.5">
+                <i class="fa-solid fa-box-archive text-lg"></i>
+              </div>
+              <div class="font-sans font-semibold text-slate-900 text-sm sm:text-base">Belum ada data tercatat untuk Tahun ${escapeHtml(activeYear)}</div>
+              <p class="font-sans text-xs text-slate-600 mt-1.5 leading-relaxed">Catatan Surat Keluar pertama untuk tahun ${escapeHtml(activeYear)} akan otomatis menyiapkan lembar kerja baru di Google Sheets.</p>
+              <div class="mt-3 inline-flex items-center gap-1.5 font-sans font-data-tabular tabular-nums text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700">0 Berkas</div>
+              ${addBtnHtml}
+            </div>`;
+          tbody.innerHTML = `<tr><td colspan="${colSpan}" class="px-6 py-14 text-center">${emptyContent}</td></tr>`;
+          if (mobileList) mobileList.innerHTML = `<div class="px-4 py-10">${emptyContent}</div>`;
         } else {
           tbody.innerHTML = `<tr><td colspan="${colSpan}" class="px-4 py-12 text-center text-slate-500 font-medium">Tidak ada data persuratan ditemukan sesuai kriteria pencarian</td></tr>`;
+          if (mobileList) mobileList.innerHTML = `<div class="px-4 py-10 text-center text-xs text-slate-500 font-medium">Tidak ada data persuratan ditemukan sesuai kriteria pencarian</div>`;
         }
         requestAnimationFrame(() => syncTopTableScroll('secSuratKeluar'));
         return;
       }
+
       tbody.innerHTML = pageInfo.pagedRows.map((r, idx) => {
         const safeUrlND = sanitizeUrl(r[7]);
         const safeUrlSurat = sanitizeUrl(r[8]);
         const perihalText = String(r[3] || '-');
+        const kepadaRaw = String(r[5] || '').trim();
+        const kepadaText = kepadaRaw || '-';
         const konseptorText = String(r[6] || '-');
         const rowId = escapeHtml(r[0]);
 
@@ -5424,13 +5826,13 @@
 
         const perihalCellHtml = canWrite
           ? `<button type="button" onclick="openEditModal('${rowId}')" title="${escapeHtml(perihalText)}"
-                     class="w-full text-left font-sans text-[13px] font-normal leading-relaxed text-slate-700 hover:text-blue-800 line-clamp-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 rounded">
+                     class="w-full text-left font-sans text-[13px] font-normal leading-relaxed text-slate-700 hover:text-blue-800 break-words whitespace-normal transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 rounded">
                ${escapeHtml(perihalText)}
              </button>`
-          : `<div title="${escapeHtml(perihalText)}" class="font-sans text-[13px] font-normal leading-relaxed text-slate-700 line-clamp-2">${escapeHtml(perihalText)}</div>`;
+          : `<div title="${escapeHtml(perihalText)}" class="font-sans text-[13px] font-normal leading-relaxed text-slate-700 break-words whitespace-normal">${escapeHtml(perihalText)}</div>`;
 
         const aksiCellHtml = canWrite
-          ? `<td class="px-2.5 py-2.5 text-center align-middle w-24">
+          ? `<td class="px-2.5 py-2.5 text-center align-top">
                <button type="button" onclick="openEditModal('${rowId}')" title="Kelola / Lihat Rincian Surat"
                        class="touch-target min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg font-sans text-[11px] font-semibold uppercase tracking-wide bg-white hover:bg-slate-50 hover:text-blue-700 text-slate-700 border border-slate-200/90 transition shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 active:scale-95 whitespace-nowrap">
                  <i class="fa-solid fa-pen-to-square text-[11px] text-slate-500"></i>
@@ -5441,21 +5843,24 @@
 
         return `
         <tr class="hover:bg-blue-50/40 transition-colors border-b border-slate-100">
-          <td class="px-2.5 py-2.5 text-center align-middle w-12">
+          <td class="px-2.5 py-2.5 text-center align-top">
             <span class="inline-flex items-center justify-center min-w-[26px] rounded-full border px-1.5 py-0.5 font-sans font-data-tabular text-[11px] font-semibold tabular-nums ${getIndexBadgeClass(idx)}">${rowId}</span>
           </td>
-          <td class="px-2.5 py-2.5 align-middle w-48">
-            <div class="font-sans font-data-tabular text-[13px] font-semibold tabular-nums text-slate-800 whitespace-nowrap">${escapeHtml(r[2] || '-')}</div>
-            <div class="font-sans font-data-tabular text-[11px] tabular-nums text-slate-500 whitespace-nowrap mt-0.5">${formatDate(r[1])}</div>
+          <td class="px-2.5 py-2.5 align-top">
+            <div class="font-sans font-data-tabular text-[12.5px] font-semibold tabular-nums text-slate-800 break-words">${escapeHtml(r[2] || '-')}</div>
+            <div class="font-sans font-data-tabular text-[11px] tabular-nums text-slate-500 mt-0.5">${formatDate(r[1])}</div>
           </td>
-          <td class="px-2.5 py-2.5 align-middle min-w-[200px]">
+          <td class="px-2.5 py-2.5 align-top">
             ${perihalCellHtml}
           </td>
-          <td class="px-2.5 py-2.5 align-middle w-36">
-            <span title="${escapeHtml(konseptorText)}" class="inline-block truncate max-w-[132px] px-2 py-0.5 bg-slate-100/90 border border-slate-200/80 text-slate-700 rounded-md font-sans text-[12px] font-normal align-middle">${escapeHtml(konseptorText)}</span>
+          <td class="px-2.5 py-2.5 align-top">
+            <div title="${escapeHtml(kepadaText)}" class="font-sans text-[12.5px] font-medium leading-relaxed text-slate-700 break-words whitespace-normal">${escapeHtml(kepadaText)}</div>
           </td>
-          <td class="px-2.5 py-2.5 align-middle w-40">
-            <div class="flex items-center justify-center gap-1.5">
+          <td class="px-2.5 py-2.5 align-top">
+            <span title="${escapeHtml(konseptorText)}" class="inline-block max-w-full truncate px-2 py-0.5 bg-slate-100/90 border border-slate-200/80 text-slate-700 rounded-md font-sans text-[12px] font-normal align-middle">${escapeHtml(konseptorText)}</span>
+          </td>
+          <td class="px-2.5 py-2.5 align-top">
+            <div class="flex flex-wrap items-center justify-center gap-1">
               ${ndChip}
               ${suratChip}
             </div>
@@ -5463,6 +5868,59 @@
           ${aksiCellHtml}
         </tr>
       `}).join('');
+
+      if (mobileList) {
+        mobileList.innerHTML = pageInfo.pagedRows.map((r, idx) => {
+          const safeUrlND = sanitizeUrl(r[7]);
+          const safeUrlSurat = sanitizeUrl(r[8]);
+          const perihalText = String(r[3] || '-');
+          const kepadaText = String(r[5] || '').trim() || '-';
+          const konseptorText = String(r[6] || '-');
+          const rowId = escapeHtml(r[0]);
+
+          const ndChip = safeUrlND
+            ? `<a href="${safeUrlND}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg font-sans text-[11px] font-semibold bg-blue-50 text-blue-800 border border-blue-200"><i class="fa-solid fa-file-pdf text-[10px]"></i><span>ND</span></a>`
+            : `<span class="inline-flex items-center min-h-[34px] px-2.5 py-1 rounded-lg font-sans text-[11px] font-semibold bg-rose-50 text-rose-800 border border-rose-200">ND -</span>`;
+
+          const suratChip = safeUrlSurat
+            ? `<a href="${safeUrlSurat}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg font-sans text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"><i class="fa-solid fa-file-signature text-[10px]"></i><span>Surat</span></a>`
+            : `<span class="inline-flex items-center min-h-[34px] px-2.5 py-1 rounded-lg font-sans text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-300">Pending</span>`;
+
+          const aksiBtn = canWrite
+            ? `<button type="button" onclick="openEditModal('${rowId}')" class="touch-target min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl font-sans text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300">
+                 <i class="fa-solid fa-pen-to-square text-[11px] text-slate-500"></i>
+                 <span>Kelola</span>
+               </button>`
+            : '';
+
+          return `
+            <article class="p-4 space-y-2.5 bg-white">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center justify-center min-w-[24px] rounded-full border px-1.5 py-0.5 font-sans font-data-tabular text-[11px] font-semibold tabular-nums ${getIndexBadgeClass(idx)}">${rowId}</span>
+                    <span class="font-sans font-data-tabular text-xs font-bold tabular-nums text-slate-900 break-words">${escapeHtml(r[2] || '-')}</span>
+                  </div>
+                  <div class="font-sans font-data-tabular text-[11px] tabular-nums text-slate-500 mt-1">${formatDate(r[1])}</div>
+                </div>
+                <span class="px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-700 rounded-md font-sans text-[11px] font-medium shrink-0">${escapeHtml(konseptorText)}</span>
+              </div>
+              <p class="font-sans text-xs text-slate-800 leading-relaxed break-words">${escapeHtml(perihalText)}</p>
+              <div class="rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2 text-xs">
+                <span class="font-semibold text-slate-500 uppercase tracking-wider text-[10px] block">Kepada</span>
+                <span class="font-sans font-medium text-slate-800 break-words">${escapeHtml(kepadaText)}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${ndChip}
+                  ${suratChip}
+                </div>
+                ${aksiBtn}
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
 
       requestAnimationFrame(() => syncTopTableScroll('secSuratKeluar'));
     }
@@ -7536,6 +7994,8 @@
         closeDspRecordFormModal();
         closeDspDetailModal();
         closeDspDeleteConfirmModal();
+        closeBaAsistensiFormModal();
+        closeBaAsistensiDeleteModal();
         closeAgendaFormModal();
         closeAgendaDeleteConfirmModal();
       }
@@ -7706,6 +8166,7 @@
       document.getElementById('containerLogAktivitas')?.classList.add('hidden');
       document.getElementById('containerTarifBubu')?.classList.add('hidden');
       document.getElementById('containerDspModule')?.classList.add('hidden');
+      document.getElementById('containerBaAsistensiDsp')?.classList.add('hidden');
       document.getElementById('containerAgendaKegiatan')?.classList.add('hidden');
     }
 
@@ -7884,7 +8345,9 @@
       });
 
       const tbSurat = document.getElementById('tbodySuratKeluar');
-      if (tbSurat) tbSurat.innerHTML = `<tr><td colspan="6" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data Surat Keluar ${escapeHtml(activeYear)}...</td></tr>`;
+      if (tbSurat) tbSurat.innerHTML = `<tr><td colspan="7" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data Surat Keluar ${escapeHtml(activeYear)}...</td></tr>`;
+      const mobSurat = document.getElementById('mobileSuratKeluarList');
+      if (mobSurat) mobSurat.innerHTML = `<div class="px-4 py-10 text-center text-xs text-slate-500 font-medium">Memuat data Surat Keluar ${escapeHtml(activeYear)}...</div>`;
       const tbBA = document.getElementById('tbodyBA');
       if (tbBA) tbBA.innerHTML = `<tr><td colspan="7" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data Berita Acara ${escapeHtml(activeYear)}...</td></tr>`;
       const elCountSurat = document.getElementById('dashCountSurat');
@@ -8029,6 +8492,15 @@
         document.getElementById('containerTarifBubu')?.classList.remove('hidden');
         updateTopBarForView('tarif-bubu');
         openTarifBubuView();
+        return;
+      }
+
+      if (normalizedTarget === 'dsp-asistensi') {
+        updateSidebarActiveNav('dsp-asistensi');
+        applyWorkspaceLayout('wide-page');
+        document.getElementById('containerBaAsistensiDsp')?.classList.remove('hidden');
+        updateTopBarForView('dsp-asistensi');
+        openBaAsistensiDspView();
         return;
       }
 
@@ -8519,10 +8991,11 @@
       renderDashboardAgenda();
       renderDashboardTables();
       updateRightRailKPI();
+      populateSuratKepadaDatalist();
       populateLapJasterYearFilter();
       renderBAReport(getLaporanJasterFilteredRows());
       renderDspReport();
-      if (DSP_ROUTE_KEYS.includes(activeView)) {
+      if (DSP_ROUTE_KEYS.includes(activeView) && activeView !== 'dsp-asistensi') {
         renderDspRecordsList();
       }
       return true;
@@ -8593,6 +9066,7 @@
       renderPendingPage();
       renderRecentDocuments();
       updatePtDatalist();
+      populateSuratKepadaDatalist();
       applyFiltersAndSort();
       applyBAFiltersAndSort();
       populateLapJasterYearFilter();
@@ -8608,7 +9082,7 @@
       const swr = window.SwrCache;
       const requestYear = activeYear;
 
-      const suratCacheKey = `surat_keluar:${requestYear}`;
+      const suratCacheKey = `surat_keluar_v2:${requestYear}`;
       const baCacheKey = `ba_jaster:${requestYear}`;
       const cachedSurat = (!forceRefresh && swr && currentUser) ? swr.get(currentUser, suratCacheKey) : null;
       const cachedBA = (!forceRefresh && swr && currentUser) ? swr.get(currentUser, baCacheKey) : null;
@@ -8701,7 +9175,9 @@
       setManualSyncVisualState(true);
       try {
         const tasks = [loadDashboardSummary({ forceRefresh: true })];
-        if (DSP_ROUTE_KEYS.includes(activeView) || activeView === 'lap-dsp') {
+        if (activeView === 'dsp-asistensi') {
+          tasks.push(fetchBaAsistensiDspData({ forceRefresh: true }));
+        } else if (DSP_ROUTE_KEYS.includes(activeView) || activeView === 'lap-dsp') {
           tasks.push(fetchDspData(true, { forceRefresh: true }));
         } else if (activeView === 'agenda-kegiatan') {
           tasks.push(fetchAgendaList(agendaState.activeTab || 'Agenda 2027', true, { forceRefresh: true }));
@@ -8727,6 +9203,7 @@
         loadData({ silent: true, skipIfFresh: true }),
         loadMasterBandara({ silent: true, skipIfFresh: true }),
         fetchDspData(true, { silent: true, skipIfFresh: true }),
+        fetchBaAsistensiDspData({ silent: true, skipIfFresh: true }),
         fetchAgendaList(agendaState.activeTab || 'Agenda 2027', true, { silent: true, skipIfFresh: true })
       ];
       await Promise.allSettled(tasks);
@@ -8757,26 +9234,32 @@
         : `Catat Berita Acara Jasa Terkait (${activeYear})`;
 
       if (isSurat) {
+        populateSuratKepadaDatalist();
         container.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Surat *</label>
-              <input type="date" name="tanggal" value="${todayStr}" required 
-                     class="touch-target w-full text-xs sm:text-sm border border-slate-300 rounded-xl p-3 focus:ring-2 focus:ring-slate-900 focus:border-slate-900 outline-none font-sans font-data-tabular tabular-nums shadow-xs">
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Konseptor (PIC) *</label>
-              <select name="konseptor" required 
-                      class="touch-target min-h-[44px] w-full text-xs sm:text-sm border border-slate-300 rounded-xl p-3 focus:ring-2 focus:ring-slate-900 focus:border-slate-900 outline-none bg-white shadow-xs">
-                <option value="" disabled selected>-- Pilih Konseptor --</option>
-                ${PIC_OPTIONS.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}
-              </select>
-            </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Surat *</label>
+            <input type="date" name="tanggal" value="${todayStr}" required 
+                   class="touch-target min-h-[44px] w-full text-xs sm:text-sm border border-slate-300 rounded-xl p-3 focus:ring-2 focus:ring-slate-900 focus:border-slate-900 outline-none font-sans font-data-tabular tabular-nums shadow-xs">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1.5">Perihal Surat *</label>
             <textarea name="perihal" rows="3" required placeholder="Tuliskan perihal resmi surat keluar..." 
                       class="w-full text-xs sm:text-sm border border-slate-300 rounded-xl p-3 focus:ring-2 focus:ring-slate-900 focus:border-slate-900 outline-none resize-y shadow-xs"></textarea>
+          </div>
+          <div>
+            <label for="inputSuratKepada" class="block text-xs font-semibold text-slate-700 mb-1.5">Kepada *</label>
+            <input type="text" id="inputSuratKepada" name="kepada" list="suratKepadaDatalist" autocomplete="off" required
+                   placeholder="Contoh: Dir Bandara, KSIHU, atau Bagkum, Bagkeu, Tatanan"
+                   class="touch-target min-h-[44px] w-full text-xs sm:text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-slate-900 focus:border-slate-900 outline-none bg-white text-slate-900 placeholder:text-slate-400 shadow-xs">
+            <p class="text-[11px] text-slate-500 mt-1">Pilih dari saran tujuan atau ketik langsung satu atau beberapa penerima surat.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Konseptor (PIC) *</label>
+            <select name="konseptor" required 
+                    class="touch-target min-h-[44px] w-full text-xs sm:text-sm border border-slate-300 rounded-xl p-3 focus:ring-2 focus:ring-slate-900 focus:border-slate-900 outline-none bg-white shadow-xs">
+              <option value="" disabled selected>-- Pilih Konseptor --</option>
+              ${PIC_OPTIONS.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}
+            </select>
           </div>
           <div class="p-4 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-3.5">
             <div>
@@ -8965,6 +9448,7 @@
         return;
       }
 
+      populateSuratKepadaDatalist();
       document.getElementById('editNoUrut').value = row[0];
       document.getElementById('editNomorSurat').value = row[2] || '';
       const rowNumEl = document.getElementById('editRowNumber');
@@ -8973,6 +9457,11 @@
       document.getElementById('readTanggalSurat').textContent = formatDate(row[1]);
       document.getElementById('readKonseptor').textContent = row[6] || '-';
       document.getElementById('readPerihal').textContent = row[3] || '-';
+      const currentKepada = String(row[5] || '').trim();
+      const editKepadaEl = document.getElementById('editSuratKepada');
+      const origKepadaEl = document.getElementById('editOriginalKepada');
+      if (editKepadaEl) editKepadaEl.value = currentKepada;
+      if (origKepadaEl) origKepadaEl.value = currentKepada;
 
       const badgeND = document.getElementById('badgeExistingND');
       const containerND = document.getElementById('linkContainerND');
@@ -9132,14 +9621,24 @@
 
       const fileND = document.getElementById('editFileND');
       const fileSurat = document.getElementById('editFileSurat');
+      const kepadaVal = String(document.getElementById('editSuratKepada')?.value || '').trim();
+      const originalKepada = String(document.getElementById('editOriginalKepada')?.value || '').trim();
+      const hasNewFile = Boolean((fileND && fileND.files && fileND.files[0]) || (fileSurat && fileSurat.files && fileSurat.files[0]));
+      const hasKepadaChanged = kepadaVal !== originalKepada;
 
-      if ((!fileND.files || !fileND.files[0]) && (!fileSurat.files || !fileSurat.files[0])) {
-        showToast("Pilih setidaknya satu berkas PDF baru untuk diunggah susulan.", "error");
+      if (!kepadaVal) {
+        showToast("Kolom Kepada wajib diisi.", "error");
+        document.getElementById('editSuratKepada')?.focus();
+        return;
+      }
+
+      if (!hasNewFile && !hasKepadaChanged) {
+        showToast("Ubah tujuan Kepada atau pilih berkas PDF baru untuk disimpan.", "error");
         return;
       }
 
       btn.disabled = true;
-      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>Mengunggah...`;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>${hasNewFile ? 'Mengunggah...' : 'Menyimpan...'}`;
 
       try {
         const [base64ND, base64Surat] = await Promise.all([
@@ -9155,6 +9654,7 @@
           noUrut: noUrut,
           nomorSurat: nomorSurat,
           rowNumber: rowNumRaw ? parseInt(rowNumRaw, 10) : undefined,
+          kepada: kepadaVal,
           fileNotaKasubdit: base64ND,
           fileSuratDirektur: base64Surat
         };
@@ -9163,24 +9663,26 @@
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
-        });
+        }, 60000);
 
         if (res && res.code === 401) {
           forceSessionExpiredLogout(res.message);
           return;
         }
 
-        if (res.status === 'success') {
-          // Segera perbarui state lokal dari URL yang dikembalikan backend agar badge langsung hijau/biru
+        if (res && res.success !== false && res.status === 'success') {
+          // Segera perbarui state lokal dari respons backend agar kolom Kepada & badge langsung terbarui
           const targetLocal = dataSurat.find(item =>
             (payload.rowNumber && Number(item[11]) === Number(payload.rowNumber)) ||
             String(item[0]) === String(noUrut)
           );
           if (targetLocal) {
+            targetLocal[5] = res.kepada !== undefined ? String(res.kepada) : kepadaVal;
             if (getValidDocUrl(res.linkND)) targetLocal[7] = getValidDocUrl(res.linkND);
             if (getValidDocUrl(res.linkSurat)) targetLocal[8] = getValidDocUrl(res.linkSurat);
             if (getValidDocUrl(res.linkDirjen)) targetLocal[9] = getValidDocUrl(res.linkDirjen);
             if (getValidDocUrl(res.linkHukum)) targetLocal[10] = getValidDocUrl(res.linkHukum);
+            populateSuratKepadaDatalist();
             calculateMetrics();
             updateRightRailKPI();
             renderDashboardTables();
@@ -9189,14 +9691,14 @@
             renderRecentDocuments();
             applyFiltersAndSort();
           }
-          showToast(res.message || "Dokumen surat berhasil diperbarui.");
+          showToast(res.message || "Data surat keluar berhasil diperbarui.");
           closeEditModal();
           await Promise.allSettled([
             loadData({ forceRefresh: true }),
             loadDashboardSummary({ forceRefresh: true })
           ]);
         } else {
-          showToast("Galat: " + res.message, "error");
+          showToast("Galat: " + (res && res.message ? res.message : "Pembaruan gagal diproses server."), "error");
         }
       } catch (err) {
         showToast("Gagal memperbarui: " + err.message, "error");
@@ -9306,14 +9808,14 @@
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
-        });
+        }, 60000);
 
         if (res && res.code === 401) {
           forceSessionExpiredLogout(res.message);
           return;
         }
 
-        if (res.status === 'success') {
+        if (res && res.success !== false && res.status === 'success') {
           if (payload.isManualBandara) {
             const pLat = payload.lat ? parseFloat(String(payload.lat).replace(',', '.')) : null;
             const pLng = payload.lng ? parseFloat(String(payload.lng).replace(',', '.')) : null;
@@ -9360,7 +9862,7 @@
             loadDashboardSummary({ forceRefresh: true })
           ]);
         } else {
-          showToast("Galat: " + res.message, "error");
+          showToast("Galat: " + (res && res.message ? res.message : "Pembaruan gagal diproses server."), "error");
         }
       } catch (err) {
         showToast("Gagal memperbarui: " + err.message, "error");
@@ -9382,6 +9884,12 @@
       let payload = {};
 
       if (currentTab === 'surat-keluar') {
+        const kepadaVal = String(form.kepada ? form.kepada.value : '').trim();
+        if (!kepadaVal) {
+          showToast("Kolom Kepada wajib diisi.", "error");
+          if (form.kepada) form.kepada.focus();
+          return;
+        }
         btn.disabled = true;
         btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>Menyimpan...`;
         try {
@@ -9397,6 +9905,7 @@
             tanggal: form.tanggal.value,
             konseptor: form.konseptor.value,
             perihal: form.perihal.value,
+            kepada: kepadaVal,
             fileNotaKasubdit: base64ND,
             fileSuratDirektur: base64Surat
           };
@@ -9405,14 +9914,14 @@
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify(payload)
-          });
+          }, 60000);
 
           if (res && res.code === 401) {
             forceSessionExpiredLogout(res.message);
             return;
           }
 
-          if (res.status === 'success') {
+          if (res && res.success !== false && res.status === 'success') {
             showToast(res.message);
             closeModal();
             await Promise.allSettled([
@@ -9420,7 +9929,7 @@
               loadDashboardSummary({ forceRefresh: true })
             ]);
           } else {
-            showToast("Galat: " + res.message, "error");
+            showToast("Galat: " + (res && res.message ? res.message : "Penyimpanan gagal diproses server."), "error");
           }
         } catch (err) {
           showToast("Gagal menyimpan: " + err.message, "error");
@@ -9512,14 +10021,14 @@
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify(payload)
-          });
+          }, 60000);
 
           if (res && res.code === 401) {
             forceSessionExpiredLogout(res.message);
             return;
           }
 
-          if (res.status === 'success') {
+          if (res && res.success !== false && res.status === 'success') {
             if (payload.isManualBandara) {
               const pLat = payload.lat ? parseFloat(String(payload.lat).replace(',', '.')) : null;
               const pLng = payload.lng ? parseFloat(String(payload.lng).replace(',', '.')) : null;
@@ -9544,7 +10053,7 @@
               loadDashboardSummary({ forceRefresh: true })
             ]);
           } else {
-            showToast("Galat: " + res.message, "error");
+            showToast("Galat: " + (res && res.message ? res.message : "Penyimpanan gagal diproses server."), "error");
           }
         } catch (err) {
           showToast("Gagal menyimpan: " + err.message, "error");
@@ -12553,6 +13062,918 @@
       }
     }
 
+    /* ==================== BERITA ACARA ASISTENSI DSP (BIMTEK) ==================== */
+    const BA_ASISTENSI_DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const BA_ASISTENSI_MONTHS_ID = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    const BA_ASISTENSI_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+    function normalizeBaAsistensiAirportKey(name) {
+      return String(name || '')
+        .toLowerCase()
+        .replace(/bandar\s+udara/gi, '')
+        .replace(/bandara/gi, '')
+        .replace(/internasional/gi, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    }
+
+    function extractBaAsistensiIataFromNomor(nomor) {
+      const m = String(nomor || '').trim().match(/^\d{1,4}\/BIMTEK\/DSP\/([A-Z0-9]{2,4})\/[IVX]+\/\d{4}$/i);
+      return m ? m[1].toUpperCase() : '';
+    }
+
+    function resolveIataForBandaraName(inputName) {
+      const raw = String(inputName || '').trim();
+      if (!raw) return '';
+      const explicitMatch = raw.match(/\(([A-Z]{3})\)/i) || raw.match(/^([A-Z]{3})\s*-\s*/i);
+      if (explicitMatch) return explicitMatch[1].toUpperCase();
+
+      const normInput = normalizeBaAsistensiAirportKey(raw);
+      const pools = [
+        ...(Array.isArray(BANDARA_OPTIONS) ? BANDARA_OPTIONS : []),
+        ...(Array.isArray(dspState && dspState.masterAirports) ? dspState.masterAirports : [])
+      ];
+      for (let i = 0; i < pools.length; i++) {
+        const b = pools[i];
+        if (!b) continue;
+        const kode = String(b.kode || b.iata || '').trim().toUpperCase();
+        const nama = String(b.nama || b.name || b.bandarUdara || '').trim();
+        if (!kode || kode.length < 2 || kode.length > 4) continue;
+        if (nama.toLowerCase() === raw.toLowerCase()) return kode;
+        const normB = normalizeBaAsistensiAirportKey(nama);
+        if (normB && normInput && (normB === normInput || normB.includes(normInput) || normInput.includes(normB))) {
+          return kode;
+        }
+      }
+      return '';
+    }
+
+    function populateBaAsistensiBandaraDatalist() {
+      const dl = document.getElementById('baAsistensiBandaraDatalist');
+      if (!dl) return;
+      const seen = new Map();
+      const pushName = (raw) => {
+        const val = String(raw || '').trim();
+        if (!val) return;
+        const key = val.toLowerCase();
+        if (!seen.has(key)) seen.set(key, val);
+      };
+
+      const dspAirports = [
+        ...(Array.isArray(dspState && dspState.dspBandarUdaraList) ? dspState.dspBandarUdaraList : []),
+        ...(Array.isArray(dashboardState && dashboardState.dsp && dashboardState.dsp.dspBandarUdaraList) ? dashboardState.dsp.dspBandarUdaraList : [])
+      ];
+      dspAirports.forEach(item => {
+        if (typeof item === 'string') pushName(item);
+        else if (item) pushName(item.nama || item.bandarUdara || item.name || '');
+      });
+
+      (Array.isArray(BANDARA_OPTIONS) ? BANDARA_OPTIONS : []).forEach(b => {
+        if (b && b.nama) pushName(b.nama);
+      });
+
+      (Array.isArray(baAsistensiDspState.records) ? baAsistensiDspState.records : []).forEach(rec => {
+        if (rec && rec.bandarUdara) pushName(rec.bandarUdara);
+      });
+
+      const sorted = Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'id'));
+      dl.innerHTML = sorted.map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
+    }
+
+    function formatBaAsistensiDateRange(startIso, endIso, useRange) {
+      const sMatch = String(startIso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!sMatch) return '';
+      const sy = parseInt(sMatch[1], 10);
+      const sm = parseInt(sMatch[2], 10);
+      const sd = parseInt(sMatch[3], 10);
+      const startDate = new Date(Date.UTC(sy, sm - 1, sd));
+      const startMonthName = BA_ASISTENSI_MONTHS_ID[sm - 1] || '';
+
+      if (useRange && endIso) {
+        const eMatch = String(endIso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (eMatch) {
+          const ey = parseInt(eMatch[1], 10);
+          const em = parseInt(eMatch[2], 10);
+          const ed = parseInt(eMatch[3], 10);
+          const endMonthName = BA_ASISTENSI_MONTHS_ID[em - 1] || '';
+          if (sy === ey && sm === em && sd === ed) {
+            const dayName = BA_ASISTENSI_DAYS_ID[startDate.getUTCDay()] || '';
+            return `${dayName}, ${sd} ${startMonthName} ${sy}`;
+          }
+          if (sy === ey && sm === em) {
+            return `${sd} s.d ${ed} ${startMonthName} ${sy}`;
+          }
+          if (sy === ey) {
+            return `${sd} ${startMonthName} s.d ${ed} ${endMonthName} ${sy}`;
+          }
+          return `${sd} ${startMonthName} ${sy} s.d ${ed} ${endMonthName} ${ey}`;
+        }
+      }
+
+      const dayName = BA_ASISTENSI_DAYS_ID[startDate.getUTCDay()] || '';
+      return `${dayName}, ${sd} ${startMonthName} ${sy}`;
+    }
+
+    function parseBaAsistensiRomanAndYear(tanggalText, startIso) {
+      const isoMatch = String(startIso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (isoMatch) {
+        const y = isoMatch[1];
+        const mIdx = Math.max(0, Math.min(11, parseInt(isoMatch[2], 10) - 1));
+        return { year: y, roman: BA_ASISTENSI_ROMAN[mIdx] || 'I' };
+      }
+      const txt = String(tanggalText || '').trim();
+      const yearMatch = txt.match(/\b(20\d{2})\b/);
+      const nowWib = getWibTodayParts();
+      const year = yearMatch ? yearMatch[1] : String(nowWib.year || '2026');
+      const lower = txt.toLowerCase();
+      let roman = BA_ASISTENSI_ROMAN[Math.max(0, Math.min(11, parseInt(nowWib.month || '1', 10) - 1))] || 'I';
+      for (let i = 0; i < BA_ASISTENSI_MONTHS_ID.length; i++) {
+        if (lower.includes(BA_ASISTENSI_MONTHS_ID[i].toLowerCase())) {
+          roman = BA_ASISTENSI_ROMAN[i];
+          break;
+        }
+      }
+      return { year, roman };
+    }
+
+    function buildBaAsistensiAutoNumber(yearStr, romanStr, iataStr, seqNum) {
+      const n = Math.max(1, parseInt(seqNum, 10) || 1);
+      const seqPad = n < 10 ? `0${n}` : String(n);
+      const iataClean = String(iataStr || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const parts = [seqPad, 'BIMTEK', 'DSP'];
+      if (iataClean) parts.push(iataClean);
+      parts.push(romanStr || 'I', yearStr || '2026');
+      return parts.join('/');
+    }
+
+    function getNextBaAsistensiSeqForYear(yearStr) {
+      const y = String(yearStr || '').trim();
+      const seqMap = baAsistensiDspState.nextSequenceByYear || {};
+      if (seqMap[y]) return parseInt(seqMap[y], 10) || 1;
+      let maxSeq = 0;
+      (baAsistensiDspState.records || []).forEach(rec => {
+        if (String(rec.year || '') !== y) return;
+        const m = String(rec.nomorBimtek || '').trim().match(/^(\d{1,4})\//);
+        if (m) {
+          const v = parseInt(m[1], 10);
+          if (v > maxSeq) maxSeq = v;
+        }
+        const noInt = parseInt(rec.no, 10);
+        if (noInt > maxSeq) maxSeq = noInt;
+      });
+      return maxSeq + 1;
+    }
+
+    function updateBaAsistensiNumberPreview(forceUpdate = false) {
+      const mode = document.getElementById('baAsistensiFormMode')?.value || 'add';
+      if (mode === 'edit' && !forceUpdate) return;
+      if (baAsistensiDspState.nomorManuallyEdited && !forceUpdate) return;
+
+      const startIso = document.getElementById('baAsistensiInputDateStart')?.value || '';
+      const tanggalText = document.getElementById('baAsistensiInputTanggalText')?.value || '';
+      const iataVal = document.getElementById('baAsistensiInputIata')?.value || '';
+      const parsed = parseBaAsistensiRomanAndYear(tanggalText, startIso);
+      const nextSeq = getNextBaAsistensiSeqForYear(parsed.year);
+      const preview = buildBaAsistensiAutoNumber(parsed.year, parsed.roman, iataVal, nextSeq);
+      const nomorEl = document.getElementById('baAsistensiInputNomor');
+      if (nomorEl) nomorEl.value = preview;
+    }
+
+    function resetBaAsistensiAutoNumber() {
+      baAsistensiDspState.nomorManuallyEdited = false;
+      updateBaAsistensiNumberPreview(true);
+    }
+
+    function handleBaAsistensiBandaraInput(val) {
+      const resolvedIata = resolveIataForBandaraName(val);
+      const iataEl = document.getElementById('baAsistensiInputIata');
+      if (iataEl && resolvedIata) {
+        iataEl.value = resolvedIata;
+      }
+      updateBaAsistensiNumberPreview();
+    }
+
+    function toggleBaAsistensiDateRange(checked) {
+      const wrap = document.getElementById('baAsistensiDateEndWrap');
+      if (wrap) wrap.classList.toggle('hidden', !checked);
+      if (!checked) {
+        const endEl = document.getElementById('baAsistensiInputDateEnd');
+        if (endEl) endEl.value = '';
+      }
+      syncBaAsistensiTanggalFromPickers();
+    }
+
+    function syncBaAsistensiTanggalFromPickers() {
+      const startIso = document.getElementById('baAsistensiInputDateStart')?.value || '';
+      const endIso = document.getElementById('baAsistensiInputDateEnd')?.value || '';
+      const useRange = Boolean(document.getElementById('baAsistensiRangeToggle')?.checked);
+      const formatted = formatBaAsistensiDateRange(startIso, endIso, useRange);
+      if (formatted) {
+        const txtEl = document.getElementById('baAsistensiInputTanggalText');
+        if (txtEl) txtEl.value = formatted;
+      }
+      updateBaAsistensiNumberPreview();
+    }
+
+    function populateBaAsistensiPicOptions() {
+      const sel = document.getElementById('baAsistensiPicSelect');
+      if (!sel) return;
+      const basePool = (dspState && Array.isArray(dspState.activeUsers) && dspState.activeUsers.length > 0)
+        ? dspState.activeUsers
+        : PIC_OPTIONS;
+      const uniqueNames = [];
+      const seen = new Set();
+      basePool.forEach(item => {
+        const name = typeof item === 'string' ? item.trim() : String((item && (item.nama || item.name)) || '').trim();
+        if (!name) return;
+        const k = name.toLowerCase();
+        if (!seen.has(k)) {
+          seen.add(k);
+          uniqueNames.push(name);
+        }
+      });
+      uniqueNames.sort((a, b) => a.localeCompare(b, 'id'));
+      sel.innerHTML = `<option value="">-- Pilih PIC dari Daftar Pegawai --</option>` +
+        uniqueNames.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    }
+
+    function renderBaAsistensiPicChips() {
+      const container = document.getElementById('baAsistensiSelectedPicChips');
+      if (!container) return;
+      const list = baAsistensiDspState.selectedPicNames || [];
+      if (!list.length) {
+        container.innerHTML = `<span class="text-xs text-slate-500">Belum ada PIC dipilih. Pilih dari daftar pegawai atau ketik nama manual di bawah.</span>`;
+        return;
+      }
+      container.innerHTML = list.map((name, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 text-xs font-medium">
+          <span class="font-sans font-data-tabular tabular-nums text-[11px] font-bold text-blue-700">${idx + 1}.</span>
+          <span>${escapeHtml(name)}</span>
+          <button type="button" onclick="removeBaAsistensiPic(${idx})" aria-label="Hapus PIC ${escapeHtml(name)}"
+                  class="ml-0.5 text-blue-700 hover:text-rose-700 transition">
+            <i class="fa-solid fa-xmark text-[11px]"></i>
+          </button>
+        </span>
+      `).join('');
+    }
+
+    function addBaAsistensiPicName(rawName) {
+      const clean = String(rawName || '').trim();
+      if (!clean) return;
+      const exists = baAsistensiDspState.selectedPicNames.some(n => n.toLowerCase() === clean.toLowerCase());
+      if (!exists) {
+        baAsistensiDspState.selectedPicNames.push(clean);
+        renderBaAsistensiPicChips();
+      }
+    }
+
+    function addBaAsistensiPicFromSelect(selectEl) {
+      if (!selectEl || !selectEl.value) return;
+      addBaAsistensiPicName(selectEl.value);
+      selectEl.value = '';
+    }
+
+    function addBaAsistensiCustomPic() {
+      const inp = document.getElementById('baAsistensiPicCustomInput');
+      if (!inp) return;
+      const val = String(inp.value || '').trim();
+      if (!val) return;
+      parsePicNames(val).forEach(n => addBaAsistensiPicName(n));
+      inp.value = '';
+      inp.focus();
+    }
+
+    function removeBaAsistensiPic(idx) {
+      baAsistensiDspState.selectedPicNames.splice(idx, 1);
+      renderBaAsistensiPicChips();
+    }
+
+    function populateBaAsistensiYearFilter() {
+      const sel = document.getElementById('baAsistensiYearFilter');
+      if (!sel) return;
+      const yearsDesc = (baAsistensiDspState.availableYears || [])
+        .map(y => String(y || '').trim())
+        .filter(y => /^\d{4}$/.test(y))
+        .sort((a, b) => Number(b) - Number(a));
+
+      if (!baAsistensiDspState.selectedYear) {
+        const yearWithData = yearsDesc.find(y =>
+          (baAsistensiDspState.records || []).some(r => String(r.year || '') === y)
+        );
+        if (yearWithData) {
+          baAsistensiDspState.selectedYear = yearWithData;
+        } else if (yearsDesc.includes('2026')) {
+          baAsistensiDspState.selectedYear = '2026';
+        } else {
+          baAsistensiDspState.selectedYear = yearsDesc[0] || 'ALL';
+        }
+      } else if (
+        baAsistensiDspState.selectedYear !== 'ALL' &&
+        yearsDesc.length > 0 &&
+        !yearsDesc.includes(baAsistensiDspState.selectedYear)
+      ) {
+        baAsistensiDspState.selectedYear = yearsDesc[0];
+      }
+
+      const opts = [
+        ...yearsDesc.map(y => `<option value="${escapeHtml(y)}">Tahun ${escapeHtml(y)}</option>`),
+        `<option value="ALL">Semua Tahun</option>`
+      ];
+      sel.innerHTML = opts.join('');
+      sel.value = baAsistensiDspState.selectedYear || 'ALL';
+    }
+
+    function applyBaAsistensiDspPayload(res) {
+      if (!res || typeof res !== 'object') return;
+      if (res.unconfigured || res.code === 503) {
+        baAsistensiDspState.loaded = true;
+        baAsistensiDspState.unconfigured = true;
+        baAsistensiDspState.errorMessage = res.message || 'Spreadsheet BA Asistensi DSP belum dikonfigurasi (Script Property SHEET_ID_BA_ASISTENSI_DSP).';
+        baAsistensiDspState.records = [];
+        baAsistensiDspState.availableYears = [];
+        baAsistensiDspState.nextSequenceByYear = {};
+        renderBaAsistensiDsp();
+        return;
+      }
+
+      baAsistensiDspState.loaded = true;
+      baAsistensiDspState.unconfigured = false;
+      baAsistensiDspState.errorMessage = '';
+      baAsistensiDspState.records = Array.isArray(res.records)
+        ? res.records
+        : (Array.isArray(res.data) ? res.data : []);
+      baAsistensiDspState.availableYears = Array.isArray(res.availableYears) ? res.availableYears : [];
+      baAsistensiDspState.nextSequenceByYear = (res.nextSequenceByYear && typeof res.nextSequenceByYear === 'object')
+        ? res.nextSequenceByYear
+        : {};
+
+      populateBaAsistensiYearFilter();
+      populateBaAsistensiBandaraDatalist();
+      renderBaAsistensiDsp();
+    }
+
+    async function fetchBaAsistensiDspData(opts = {}) {
+      if (!authToken || !currentUser) return false;
+      const forceRefresh = Boolean(opts && opts.forceRefresh);
+      const silent = Boolean(opts && opts.silent);
+      const skipIfFresh = Boolean(opts && opts.skipIfFresh);
+      const swr = window.SwrCache;
+      const cacheKey = 'ba_asistensi_dsp';
+      const cached = (!forceRefresh && swr && currentUser) ? swr.get(currentUser, cacheKey) : null;
+
+      if (cached && cached.data) {
+        applyBaAsistensiDspPayload(cached.data);
+        if (skipIfFresh && swr.isFresh(cached)) {
+          return true;
+        }
+      }
+
+      const dedupKey = `ba_asistensi_dsp:${forceRefresh ? 'force' : 'swr'}`;
+      const fetcher = async () => {
+        baAsistensiDspState.loading = !baAsistensiDspState.loaded;
+        const reloadIcon = document.getElementById('baAsistensiReloadIcon');
+        if (!silent && reloadIcon) reloadIcon.classList.add('fa-spin');
+        try {
+          const res = await fetchWithTimeout(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'getBaAsistensiDsp',
+              token: authToken,
+              forceRefresh: forceRefresh
+            })
+          }, 20000);
+
+          if (res && res.code === 401) {
+            forceSessionExpiredLogout(res.message);
+            return false;
+          }
+
+          if (res && (res.status === 'success' || res.unconfigured || res.code === 503)) {
+            if (res.status === 'success' && swr && currentUser) {
+              swr.set(currentUser, cacheKey, res, { cacheInfo: res.cacheInfo || null });
+            }
+            applyBaAsistensiDspPayload(res);
+            return res.status === 'success';
+          }
+
+          baAsistensiDspState.errorMessage = (res && res.message) || 'Gagal memuat data Berita Acara Asistensi DSP.';
+          renderBaAsistensiDsp();
+          return false;
+        } catch (err) {
+          if (!silent && !baAsistensiDspState.loaded) {
+            baAsistensiDspState.errorMessage = 'Gagal menghubungi server untuk memuat Berita Acara Asistensi DSP.';
+            renderBaAsistensiDsp();
+          }
+          return false;
+        } finally {
+          baAsistensiDspState.loading = false;
+          if (!silent && reloadIcon) reloadIcon.classList.remove('fa-spin');
+        }
+      };
+
+      return swr ? swr.dedupFetch(dedupKey, fetcher) : fetcher();
+    }
+
+    function openBaAsistensiDspView() {
+      const btnAdd = document.getElementById('btnBaAsistensiAdd');
+      const canMutate = canEditModule(currentUser, 'dsp-asistensi');
+      if (btnAdd) {
+        btnAdd.classList.toggle('hidden', !canMutate);
+        btnAdd.classList.toggle('inline-flex', canMutate);
+      }
+      if (typeof loadActiveUsersForDsp === 'function') {
+        loadActiveUsersForDsp();
+      }
+      populateBaAsistensiBandaraDatalist();
+      renderBaAsistensiDsp();
+      fetchBaAsistensiDspData({ skipIfFresh: false });
+    }
+
+    function getFilteredBaAsistensiRecords() {
+      const all = Array.isArray(baAsistensiDspState.records) ? baAsistensiDspState.records : [];
+      const selectedYear = String(baAsistensiDspState.selectedYear || 'ALL');
+      const q = String(baAsistensiDspState.searchQuery || '').trim().toLowerCase();
+
+      const filtered = all.filter(rec => {
+        if (!rec) return false;
+        if (selectedYear && selectedYear !== 'ALL' && String(rec.year || '') !== selectedYear) {
+          return false;
+        }
+        if (q) {
+          const blob = `${rec.no || ''} ${rec.nomorBimtek || ''} ${rec.bandarUdara || ''} ${rec.tanggal || ''} ${rec.pic || ''} ${rec.year || ''}`.toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        const yDiff = (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0);
+        if (yDiff !== 0) return yDiff;
+        const noDiff = (parseInt(b.no, 10) || 0) - (parseInt(a.no, 10) || 0);
+        if (noDiff !== 0) return noDiff;
+        return (parseInt(b.rowNumber, 10) || 0) - (parseInt(a.rowNumber, 10) || 0);
+      });
+
+      return filtered;
+    }
+
+    function renderBaAsistensiDsp() {
+      const banner = document.getElementById('baAsistensiErrorBanner');
+      const bannerText = document.getElementById('baAsistensiErrorText');
+      if (banner && bannerText) {
+        const hasErr = Boolean(baAsistensiDspState.errorMessage);
+        banner.classList.toggle('hidden', !hasErr);
+        bannerText.textContent = baAsistensiDspState.errorMessage || '';
+      }
+
+      const allRecords = Array.isArray(baAsistensiDspState.records) ? baAsistensiDspState.records : [];
+      const curYearWib = String(getWibTodayParts().year || '2026');
+      const activeKpiYear = (baAsistensiDspState.selectedYear && baAsistensiDspState.selectedYear !== 'ALL')
+        ? baAsistensiDspState.selectedYear
+        : curYearWib;
+      const curYearCount = allRecords.filter(r => String(r.year || '') === activeKpiYear).length;
+      const airportSet = new Set();
+      allRecords.forEach(r => {
+        const k = normalizeBaAsistensiAirportKey(r.bandarUdara);
+        if (k) airportSet.add(k);
+      });
+
+      const elTotal = document.getElementById('kpiBaAsistensiTotal');
+      const elTotalSub = document.getElementById('kpiBaAsistensiTotalSub');
+      const elCurYear = document.getElementById('kpiBaAsistensiCurrentYear');
+      const elCurYearSub = document.getElementById('kpiBaAsistensiCurrentYearSub');
+      const elAirports = document.getElementById('kpiBaAsistensiAirports');
+
+      if (elTotal) elTotal.textContent = allRecords.length.toLocaleString('id-ID');
+      if (elTotalSub) {
+        const yCount = (baAsistensiDspState.availableYears || []).length;
+        elTotalSub.textContent = yCount > 0 ? `Dari ${yCount} tab tahun aktif` : 'Seluruh tab tahun aktif';
+      }
+      if (elCurYear) elCurYear.textContent = curYearCount.toLocaleString('id-ID');
+      if (elCurYearSub) elCurYearSub.textContent = `Tahun ${activeKpiYear}`;
+      if (elAirports) elAirports.textContent = airportSet.size.toLocaleString('id-ID');
+
+      const filtered = getFilteredBaAsistensiRecords();
+      const badgeEl = document.getElementById('baAsistensiCountBadge');
+      if (badgeEl) badgeEl.textContent = `${filtered.length.toLocaleString('id-ID')} Data`;
+
+      const pageInfo = paginateRows(filtered, baAsistensiDspState.currentPage, baAsistensiDspState.pageSize);
+      baAsistensiDspState.currentPage = pageInfo.currentPage;
+
+      const infoEl = document.getElementById('baAsistensiPaginationInfo');
+      const indEl = document.getElementById('baAsistensiPageIndicator');
+      const prevBtn = document.getElementById('btnBaAsistensiPrev');
+      const nextBtn = document.getElementById('btnBaAsistensiNext');
+
+      if (infoEl) {
+        infoEl.textContent = pageInfo.total === 0
+          ? 'Menampilkan 0 data'
+          : `Menampilkan ${pageInfo.startIdx}-${pageInfo.endIdx} dari ${pageInfo.total} data`;
+      }
+      if (indEl) indEl.textContent = `Hal ${pageInfo.currentPage} / ${pageInfo.totalPages}`;
+      if (prevBtn) prevBtn.disabled = pageInfo.currentPage <= 1 || pageInfo.total === 0;
+      if (nextBtn) nextBtn.disabled = baAsistensiDspState.pageSize === 'all' || pageInfo.currentPage >= pageInfo.totalPages || pageInfo.total === 0;
+
+      const tbody = document.getElementById('tbodyBaAsistensiDsp');
+      const mobileList = document.getElementById('mobileBaAsistensiList');
+      const canMutate = canEditModule(currentUser, 'dsp-asistensi');
+
+      if (!baAsistensiDspState.loaded && baAsistensiDspState.loading) {
+        if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-12 text-center text-slate-500 font-medium">Memuat data Berita Acara Asistensi DSP...</td></tr>`;
+        if (mobileList) mobileList.innerHTML = `<div class="px-4 py-10 text-center text-xs text-slate-500 font-medium">Memuat data Berita Acara Asistensi DSP...</div>`;
+        return;
+      }
+
+      if (!pageInfo.pagedRows.length) {
+        const emptyMsg = baAsistensiDspState.unconfigured
+          ? 'Hubungkan Spreadsheet Penomoran BA Bimtek DSP melalui Script Property SHEET_ID_BA_ASISTENSI_DSP untuk menampilkan data.'
+          : (allRecords.length === 0
+              ? 'Belum ada data Berita Acara Asistensi DSP tercatat.'
+              : 'Tidak ada data BA Asistensi DSP yang cocok dengan filter atau pencarian.');
+        if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-12 text-center text-slate-500 font-medium">${escapeHtml(emptyMsg)}</td></tr>`;
+        if (mobileList) mobileList.innerHTML = `<div class="px-4 py-10 text-center text-xs text-slate-500 font-medium">${escapeHtml(emptyMsg)}</div>`;
+        return;
+      }
+
+      if (tbody) {
+        tbody.innerHTML = pageInfo.pagedRows.map((rec, idx) => {
+          const recKey = escapeHtml(`${rec.sheetName || rec.year}|${rec.rowNumber}`);
+          const picHtml = renderPicListHtml(rec.pic);
+          const aksiHtml = canMutate
+            ? `<div class="flex items-center justify-center gap-1.5">
+                 <button type="button" onclick="openBaAsistensiFormModal('edit', '${recKey}')" title="Edit BA Asistensi" aria-label="Edit BA Asistensi"
+                         class="touch-target min-w-[40px] min-h-[40px] inline-flex items-center justify-center px-2 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 text-slate-700 text-xs font-semibold transition">
+                   <i class="fa-solid fa-pen-to-square text-xs"></i>
+                 </button>
+                 <button type="button" onclick="openBaAsistensiDeleteModal('${recKey}')" title="Hapus BA Asistensi" aria-label="Hapus BA Asistensi"
+                         class="touch-target min-w-[40px] min-h-[40px] inline-flex items-center justify-center px-2 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
+                   <i class="fa-solid fa-trash-can text-xs"></i>
+                 </button>
+               </div>`
+            : `<span class="text-xs text-slate-400">-</span>`;
+
+          return `
+            <tr class="hover:bg-blue-50/40 transition-colors border-b border-slate-100">
+              <td class="px-2.5 py-2.5 text-center align-top">
+                <span class="inline-flex items-center justify-center min-w-[26px] rounded-full border px-1.5 py-0.5 font-sans font-data-tabular text-[11px] font-semibold tabular-nums ${getIndexBadgeClass(idx)}">${escapeHtml(rec.no || (pageInfo.startIdx + idx))}</span>
+              </td>
+              <td class="px-2.5 py-2.5 align-top">
+                <div class="font-sans font-data-tabular tabular-nums text-[12.5px] font-semibold text-slate-900 break-words">${escapeHtml(rec.nomorBimtek || '-')}</div>
+                <div class="font-sans font-data-tabular tabular-nums text-[11px] text-slate-500 mt-0.5">Tab ${escapeHtml(rec.sheetName || rec.year || '-')}</div>
+              </td>
+              <td class="px-2.5 py-2.5 align-top">
+                <div class="font-sans text-[13px] font-medium text-slate-800 break-words whitespace-normal leading-relaxed">${escapeHtml(rec.bandarUdara || '-')}</div>
+              </td>
+              <td class="px-2.5 py-2.5 align-top">
+                <div class="font-sans text-[12.5px] text-slate-700 break-words whitespace-normal leading-relaxed">${escapeHtml(rec.tanggal || '-')}</div>
+              </td>
+              <td class="px-2.5 py-2.5 align-top">
+                ${picHtml}
+              </td>
+              <td class="px-2.5 py-2.5 text-center align-top">
+                ${aksiHtml}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      if (mobileList) {
+        mobileList.innerHTML = pageInfo.pagedRows.map((rec, idx) => {
+          const recKey = escapeHtml(`${rec.sheetName || rec.year}|${rec.rowNumber}`);
+          const picHtml = renderPicListHtml(rec.pic);
+          const aksiHtml = canMutate
+            ? `<div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                 <button type="button" onclick="openBaAsistensiFormModal('edit', '${recKey}')"
+                         class="touch-target flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold">
+                   <i class="fa-solid fa-pen-to-square text-xs text-slate-500"></i>
+                   <span>Edit</span>
+                 </button>
+                 <button type="button" onclick="openBaAsistensiDeleteModal('${recKey}')"
+                         class="touch-target flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">
+                   <i class="fa-solid fa-trash-can text-xs"></i>
+                   <span>Hapus</span>
+                 </button>
+               </div>`
+            : '';
+
+          return `
+            <article class="p-4 space-y-2.5 bg-white">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center justify-center min-w-[24px] rounded-full border px-1.5 py-0.5 font-sans font-data-tabular text-[11px] font-semibold tabular-nums ${getIndexBadgeClass(idx)}">${escapeHtml(rec.no || (pageInfo.startIdx + idx))}</span>
+                    <span class="font-sans font-data-tabular tabular-nums text-xs font-bold text-slate-900 break-words">${escapeHtml(rec.nomorBimtek || '-')}</span>
+                  </div>
+                  <div class="font-sans text-sm font-semibold text-slate-800 mt-1.5 break-words">${escapeHtml(rec.bandarUdara || '-')}</div>
+                </div>
+                <span class="font-sans font-data-tabular tabular-nums text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 shrink-0">${escapeHtml(rec.year || '-')}</span>
+              </div>
+              <div class="text-xs text-slate-600">
+                <span class="font-semibold text-slate-500">Tanggal:</span> ${escapeHtml(rec.tanggal || '-')}
+              </div>
+              <div class="rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2">
+                <span class="font-semibold text-slate-500 uppercase tracking-wider text-[10px] block mb-1">PIC</span>
+                ${picHtml}
+              </div>
+              ${aksiHtml}
+            </article>
+          `;
+        }).join('');
+      }
+    }
+
+    function handleBaAsistensiYearChange(val) {
+      baAsistensiDspState.selectedYear = val || 'ALL';
+      baAsistensiDspState.currentPage = 1;
+      renderBaAsistensiDsp();
+    }
+
+    function handleBaAsistensiSearch(val) {
+      baAsistensiDspState.searchQuery = String(val || '');
+      baAsistensiDspState.currentPage = 1;
+      renderBaAsistensiDsp();
+    }
+
+    function changeBaAsistensiPageSize(val) {
+      baAsistensiDspState.pageSize = val === 'all' ? 'all' : (parseInt(val, 10) || 10);
+      baAsistensiDspState.currentPage = 1;
+      renderBaAsistensiDsp();
+    }
+
+    function changeBaAsistensiPage(delta) {
+      baAsistensiDspState.currentPage = Math.max(1, baAsistensiDspState.currentPage + delta);
+      renderBaAsistensiDsp();
+    }
+
+    function resetBaAsistensiFilters() {
+      baAsistensiDspState.searchQuery = '';
+      baAsistensiDspState.pageSize = 10;
+      baAsistensiDspState.currentPage = 1;
+      baAsistensiDspState.selectedYear = '';
+      const searchEl = document.getElementById('baAsistensiSearchInput');
+      if (searchEl) searchEl.value = '';
+      const sizeEl = document.getElementById('baAsistensiPageSizeSelect');
+      if (sizeEl) sizeEl.value = '10';
+      populateBaAsistensiYearFilter();
+      renderBaAsistensiDsp();
+    }
+
+    function findBaAsistensiRecordByKey(recKey) {
+      const [sheetName, rowNumStr] = String(recKey || '').split('|');
+      const rowNum = parseInt(rowNumStr, 10);
+      return (baAsistensiDspState.records || []).find(r =>
+        String(r.sheetName || r.year) === String(sheetName) && Number(r.rowNumber) === rowNum
+      ) || null;
+    }
+
+    function openBaAsistensiFormModal(mode = 'add', recKey = '') {
+      if (!canEditModule(currentUser, 'dsp-asistensi')) {
+        showToast('Akses ditolak. Akun Anda tidak aktif.', 'error');
+        return;
+      }
+      populateBaAsistensiBandaraDatalist();
+      populateBaAsistensiPicOptions();
+
+      const isEdit = mode === 'edit';
+      const rec = isEdit ? findBaAsistensiRecordByKey(recKey) : null;
+      if (isEdit && !rec) {
+        showToast('Data BA Asistensi DSP tidak ditemukan.', 'error');
+        return;
+      }
+
+      document.getElementById('baAsistensiFormMode').value = isEdit ? 'edit' : 'add';
+      document.getElementById('baAsistensiFormSheetName').value = isEdit ? String(rec.sheetName || rec.year || '') : '';
+      document.getElementById('baAsistensiFormRowNumber').value = isEdit ? String(rec.rowNumber || '') : '';
+      document.getElementById('baAsistensiFormTitle').textContent = isEdit ? 'Edit BA Asistensi DSP' : 'Tambah BA Asistensi DSP';
+      document.getElementById('baAsistensiFormSubtitle').textContent = isEdit
+        ? `Perbarui data pada tab Tahun ${rec.sheetName || rec.year || ''}`
+        : 'Penomoran otomatis sesuai tahun kegiatan dan kode IATA bandar udara';
+      document.getElementById('btnSubmitBaAsistensi').textContent = isEdit ? 'Simpan Perubahan' : 'Simpan Data';
+
+      const rangeToggle = document.getElementById('baAsistensiRangeToggle');
+      const endWrap = document.getElementById('baAsistensiDateEndWrap');
+      const startEl = document.getElementById('baAsistensiInputDateStart');
+      const endEl = document.getElementById('baAsistensiInputDateEnd');
+      const tanggalTxtEl = document.getElementById('baAsistensiInputTanggalText');
+      const bandaraEl = document.getElementById('baAsistensiInputBandara');
+      const iataEl = document.getElementById('baAsistensiInputIata');
+      const nomorEl = document.getElementById('baAsistensiInputNomor');
+      const customPicEl = document.getElementById('baAsistensiPicCustomInput');
+
+      if (rangeToggle) rangeToggle.checked = false;
+      if (endWrap) endWrap.classList.add('hidden');
+      if (endEl) endEl.value = '';
+      if (customPicEl) customPicEl.value = '';
+
+      if (isEdit && rec) {
+        baAsistensiDspState.nomorManuallyEdited = true;
+        if (bandaraEl) bandaraEl.value = String(rec.bandarUdara || '');
+        const existingIata = extractBaAsistensiIataFromNomor(rec.nomorBimtek) || resolveIataForBandaraName(rec.bandarUdara);
+        if (iataEl) iataEl.value = existingIata;
+        if (startEl) startEl.value = '';
+        if (tanggalTxtEl) tanggalTxtEl.value = String(rec.tanggal || '');
+        if (nomorEl) nomorEl.value = String(rec.nomorBimtek || '');
+        baAsistensiDspState.selectedPicNames = parsePicNames(rec.pic || '');
+      } else {
+        baAsistensiDspState.nomorManuallyEdited = false;
+        const todayIso = getWibTodayParts().isoDate || new Date().toISOString().split('T')[0];
+        if (bandaraEl) bandaraEl.value = '';
+        if (iataEl) iataEl.value = '';
+        if (startEl) startEl.value = todayIso;
+        if (tanggalTxtEl) tanggalTxtEl.value = formatBaAsistensiDateRange(todayIso, '', false);
+        baAsistensiDspState.selectedPicNames = [];
+        updateBaAsistensiNumberPreview(true);
+      }
+
+      renderBaAsistensiPicChips();
+      document.getElementById('baAsistensiDspFormModal')?.classList.remove('hidden');
+      setTimeout(() => bandaraEl?.focus(), 60);
+    }
+
+    function closeBaAsistensiFormModal() {
+      document.getElementById('baAsistensiDspFormModal')?.classList.add('hidden');
+    }
+
+    async function submitBaAsistensiForm(e) {
+      e.preventDefault();
+      if (!canEditModule(currentUser, 'dsp-asistensi') || !authToken) {
+        showToast('Akses ditolak.', 'error');
+        return;
+      }
+
+      const mode = document.getElementById('baAsistensiFormMode')?.value || 'add';
+      const sheetName = document.getElementById('baAsistensiFormSheetName')?.value || '';
+      const rowNumberRaw = document.getElementById('baAsistensiFormRowNumber')?.value || '';
+      const bandarUdara = String(document.getElementById('baAsistensiInputBandara')?.value || '').trim();
+      const kodeIata = String(document.getElementById('baAsistensiInputIata')?.value || '').trim().toUpperCase();
+      const tanggalStart = String(document.getElementById('baAsistensiInputDateStart')?.value || '').trim();
+      const tanggal = String(document.getElementById('baAsistensiInputTanggalText')?.value || '').trim();
+      const nomorBimtek = String(document.getElementById('baAsistensiInputNomor')?.value || '').trim();
+
+      const pendingCustom = String(document.getElementById('baAsistensiPicCustomInput')?.value || '').trim();
+      if (pendingCustom) {
+        parsePicNames(pendingCustom).forEach(n => addBaAsistensiPicName(n));
+        const customEl = document.getElementById('baAsistensiPicCustomInput');
+        if (customEl) customEl.value = '';
+      }
+
+      const picFormatted = formatPicLines(baAsistensiDspState.selectedPicNames || []);
+      if (!bandarUdara) {
+        showToast('Bandar Udara wajib diisi.', 'error');
+        return;
+      }
+      if (!tanggal) {
+        showToast('Tanggal pelaksanaan wajib diisi.', 'error');
+        return;
+      }
+      if (!nomorBimtek) {
+        showToast('Nomor Bimtek wajib diisi.', 'error');
+        return;
+      }
+      if (!picFormatted) {
+        showToast('Pilih atau tambahkan minimal 1 personil PIC.', 'error');
+        return;
+      }
+
+      const parsedDateMeta = parseBaAsistensiRomanAndYear(tanggal, tanggalStart);
+      const btn = document.getElementById('btnSubmitBaAsistensi');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+      }
+
+      try {
+        const isEdit = mode === 'edit';
+        const payload = isEdit
+          ? {
+              action: 'updateBaAsistensiDsp',
+              token: authToken,
+              sheetName: sheetName || parsedDateMeta.year,
+              rowNumber: parseInt(rowNumberRaw, 10),
+              nomorBimtek,
+              bandarUdara,
+              tanggal,
+              pic: picFormatted
+            }
+          : {
+              action: 'createBaAsistensiDsp',
+              token: authToken,
+              year: parsedDateMeta.year,
+              kodeIata,
+              tanggalIso: tanggalStart,
+              nomorBimtek,
+              bandarUdara,
+              tanggal,
+              pic: picFormatted
+            };
+
+        const res = await fetchWithTimeout(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        }, 20000);
+
+        if (res && res.code === 401) {
+          forceSessionExpiredLogout(res.message);
+          return;
+        }
+
+        if (res && res.status === 'success') {
+          showToast(res.message || (isEdit ? 'BA Asistensi DSP berhasil diperbarui.' : 'BA Asistensi DSP berhasil disimpan.'));
+          closeBaAsistensiFormModal();
+          if (!isEdit && res.record && res.record.year) {
+            baAsistensiDspState.selectedYear = String(res.record.year);
+          }
+          await fetchBaAsistensiDspData({ forceRefresh: true });
+        } else {
+          showToast((res && res.message) || 'Gagal menyimpan data BA Asistensi DSP.', 'error');
+        }
+      } catch (err) {
+        showToast('Gagal menghubungi server saat menyimpan BA Asistensi DSP.', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Data';
+        }
+      }
+    }
+
+    function openBaAsistensiDeleteModal(recKey) {
+      if (!canEditModule(currentUser, 'dsp-asistensi')) {
+        showToast('Akses ditolak.', 'error');
+        return;
+      }
+      const rec = findBaAsistensiRecordByKey(recKey);
+      if (!rec) {
+        showToast('Data BA Asistensi DSP tidak ditemukan.', 'error');
+        return;
+      }
+      baAsistensiDspState.pendingDeleteRecord = rec;
+      const summaryEl = document.getElementById('baAsistensiDeleteTargetSummary');
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <div><span class="font-semibold text-slate-600">Nomor Bimtek:</span> <span class="font-sans font-data-tabular tabular-nums font-bold text-slate-900">${escapeHtml(rec.nomorBimtek || '-')}</span></div>
+          <div><span class="font-semibold text-slate-600">Bandar Udara:</span> <span class="font-semibold text-slate-900">${escapeHtml(rec.bandarUdara || '-')}</span></div>
+          <div><span class="font-semibold text-slate-600">Tanggal:</span> ${escapeHtml(rec.tanggal || '-')}</div>
+          <div><span class="font-semibold text-slate-600">Tab Tahun:</span> <span class="font-sans font-data-tabular tabular-nums">${escapeHtml(rec.sheetName || rec.year || '-')}</span></div>
+        `;
+      }
+      document.getElementById('baAsistensiDspDeleteModal')?.classList.remove('hidden');
+    }
+
+    function closeBaAsistensiDeleteModal() {
+      baAsistensiDspState.pendingDeleteRecord = null;
+      document.getElementById('baAsistensiDspDeleteModal')?.classList.add('hidden');
+    }
+
+    async function confirmDeleteBaAsistensi() {
+      const target = baAsistensiDspState.pendingDeleteRecord;
+      if (!target || !canEditModule(currentUser, 'dsp-asistensi') || !authToken) return;
+      const btn = document.getElementById('btnConfirmBaAsistensiDelete');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Menghapus...';
+      }
+
+      try {
+        const res = await fetchWithTimeout(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'deleteBaAsistensiDsp',
+            token: authToken,
+            sheetName: target.sheetName || target.year,
+            rowNumber: target.rowNumber
+          })
+        }, 15000);
+
+        if (res && res.code === 401) {
+          forceSessionExpiredLogout(res.message);
+          return;
+        }
+
+        if (res && res.status === 'success') {
+          showToast(res.message || 'Data BA Asistensi DSP berhasil dihapus.');
+          closeBaAsistensiDeleteModal();
+          await fetchBaAsistensiDspData({ forceRefresh: true });
+        } else {
+          showToast((res && res.message) || 'Gagal menghapus data BA Asistensi DSP.', 'error');
+        }
+      } catch (err) {
+        showToast('Gagal menghubungi server saat menghapus BA Asistensi DSP.', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Ya, Hapus Data';
+        }
+      }
+    }
+
     /* ==================== AGENDA KEGIATAN (AGENDA 2027 FLAT + ARSIP 2023–2026 READ-ONLY) ==================== */
     function getTodayJakartaDateStr() {
       try {
@@ -13731,6 +15152,28 @@
       closeDspRecordFormModal();
       closeDspDetailModal();
       closeDspDeleteConfirmModal();
+      baAsistensiDspState = {
+        loaded: false,
+        loading: false,
+        records: [],
+        availableYears: [],
+        nextSequenceByYear: {},
+        selectedYear: '',
+        searchQuery: '',
+        pageSize: 10,
+        currentPage: 1,
+        selectedPicNames: [],
+        nomorManuallyEdited: false,
+        unconfigured: false,
+        errorMessage: '',
+        pendingDeleteRecord: null
+      };
+      const baAsistensiSearchReset = document.getElementById('baAsistensiSearchInput');
+      if (baAsistensiSearchReset) baAsistensiSearchReset.value = '';
+      const baAsistensiSizeReset = document.getElementById('baAsistensiPageSizeSelect');
+      if (baAsistensiSizeReset) baAsistensiSizeReset.value = '10';
+      closeBaAsistensiFormModal();
+      closeBaAsistensiDeleteModal();
       closeAgendaFormModal();
       closeAgendaDeleteConfirmModal();
       closeGlobalSearchPanel();

@@ -32,7 +32,8 @@ const SHEET_AGENDA_NOTIF = 'Notifikasi Agenda';
 // Konfigurasi Multi-Spreadsheet Terpusat (prioritas Script Properties, fallback ID default)
 const DATA_SOURCE_DEFAULTS = {
   dsp: { propKey: 'SS_DSP_ID', fallbackId: '1m6V4FQkq_VB-LVY3yhF-ynnEqhDtyOmZyMT50PJfbmE' },
-  agenda: { propKey: 'SS_AGENDA_ID', fallbackId: '1zVumk-UiR2qvYj7fso48Mz98YEIvsdOO4fhTomKmi2I' }
+  agenda: { propKey: 'SS_AGENDA_ID', fallbackId: '1zVumk-UiR2qvYj7fso48Mz98YEIvsdOO4fhTomKmi2I' },
+  ba_asistensi_dsp: { propKey: 'SHEET_ID_BA_ASISTENSI_DSP', fallbackId: '' }
 };
 
 /**
@@ -160,11 +161,12 @@ const MODULE_REGISTRY = {
   ba_asistensi_dsp: {
     key: 'ba_asistensi_dsp',
     label: 'BA Asistensi DSP',
-    enabled: false,
+    enabled: true,
     spreadsheetSource: 'ba_asistensi_dsp',
     propKey: 'SHEET_ID_BA_ASISTENSI_DSP',
     fallbackId: '',
     ttlSeconds: 300,
+    cacheTtl: 300,
     cachePrefix: 'ba_asistensi_dsp'
   },
   ba_asistensi_jaster: {
@@ -684,10 +686,14 @@ const CacheManager_ = (function () {
     } else if (mod === 'surat_keluar') {
       keysSet['surat_keluar:' + currentYear] = true;
       keysSet['surat_keluar:' + DEFAULT_YEAR] = true;
+      keysSet['surat_keluar:v2:' + currentYear] = true;
+      keysSet['surat_keluar:v2:' + DEFAULT_YEAR] = true;
     } else if (mod === 'ba_jaster') {
       keysSet['ba_jaster:ALL'] = true;
       keysSet['ba_jaster:' + currentYear] = true;
       keysSet['ba_jaster:' + DEFAULT_YEAR] = true;
+    } else if (mod === 'ba_asistensi_dsp') {
+      keysSet['ba_asistensi_dsp:bundle'] = true;
     } else if (mod === 'master_bandara') {
       keysSet['master_bandara:list'] = true;
     } else if (mod === 'dashboard_summary') {
@@ -707,12 +713,19 @@ const CacheManager_ = (function () {
   }
 
   function invalidateModule(moduleKey) {
-    const cache = getScriptCache_();
-    if (!cache || !moduleKey) return;
-    const mod = String(moduleKey).trim().toLowerCase();
-    invalidateSingleModuleKeys_(cache, mod);
-    if (mod !== 'dashboard_summary') {
-      invalidateSingleModuleKeys_(cache, 'dashboard_summary');
+    try {
+      const cache = getScriptCache_();
+      if (!cache || !moduleKey) return;
+      const mod = String(moduleKey).trim().toLowerCase();
+      invalidateSingleModuleKeys_(cache, mod);
+      if (mod !== 'dashboard_summary') {
+        invalidateSingleModuleKeys_(cache, 'dashboard_summary');
+      }
+    } catch (err) {
+      if (typeof console !== 'undefined' && typeof console.error === 'function') {
+        console.error('[CacheManager_.invalidateModule] Peringatan gagal invalidasi (' + moduleKey + '):', err && err.stack ? err.stack : String(err));
+      }
+      Logger.log('[CacheManager_.invalidateModule] Peringatan gagal invalidasi (' + moduleKey + '): ' + String(err));
     }
   }
 
@@ -1059,8 +1072,12 @@ const MASTER_BANDARA_BAKU = [
  * Helper JSON response untuk Apps Script Web App
  */
 function jsonResponse(obj) {
+  const payload = (obj && typeof obj === 'object') ? Object.assign({}, obj) : { status: 'error', message: String(obj || '') };
+  if (payload.success === undefined) {
+    payload.success = String(payload.status || '').toLowerCase() === 'success';
+  }
   return ContentService
-    .createTextOutput(JSON.stringify(obj))
+    .createTextOutput(JSON.stringify(payload))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -2466,8 +2483,12 @@ function requireAuthorizedRole(token, allowedRoles) {
       })
     };
   }
-  if (allowedRoles && allowedRoles.indexOf(user.role) === -1) {
-    const isOwnerOnly = allowedRoles.length === 1 && allowedRoles[0] === 'OWNER';
+  const normalizedUserRole = String(user.role || '').trim().toUpperCase();
+  const normalizedAllowed = Array.isArray(allowedRoles)
+    ? allowedRoles.map(function (r) { return String(r || '').trim().toUpperCase(); }).filter(Boolean)
+    : null;
+  if (normalizedAllowed && normalizedAllowed.indexOf(normalizedUserRole) === -1) {
+    const isOwnerOnly = normalizedAllowed.length === 1 && normalizedAllowed[0] === 'OWNER';
     return {
       ok: false,
       response: jsonResponse({
@@ -2534,7 +2555,15 @@ function withScriptLock(fn, waitMs) {
     return fn();
   } finally {
     __activeScriptLockDepth = Math.max(0, __activeScriptLockDepth - 1);
-    lock.releaseLock();
+    try {
+      if (lock && typeof lock.releaseLock === 'function') {
+        lock.releaseLock();
+      }
+    } catch (relErr) {
+      if (typeof console !== 'undefined' && typeof console.error === 'function') {
+        console.error('withScriptLock releaseLock warning:', relErr && relErr.stack ? relErr.stack : String(relErr));
+      }
+    }
   }
 }
 
@@ -2596,13 +2625,22 @@ function isBubuApproverNip(nip) {
  * - Modul operasional lain tetap terbatas pada OWNER & ADMIN.
  */
 function canMutateModule(user, moduleKey, actionType) {
-  if (!user || user.status !== 'AKTIF') return false;
+  if (!user) return false;
+  const status = String(user.status || '').trim().toUpperCase();
+  const role = String(user.role || '').trim().toUpperCase();
+  if (status !== 'AKTIF') return false;
   const mod = String(moduleKey || '').trim().toUpperCase();
   const act = String(actionType || '').trim().toUpperCase();
-  if (mod === 'DSP' || mod.indexOf('DSP-') === 0 || mod.indexOf('DSP_') === 0) {
-    return ['CREATE', 'UPDATE', 'UPLOAD', 'DELETE'].indexOf(act) !== -1;
+  if (
+    mod === 'DSP' ||
+    mod.indexOf('DSP-') === 0 ||
+    mod.indexOf('DSP_') === 0 ||
+    mod === 'BA_ASISTENSI_DSP'
+  ) {
+    return ['USER', 'ADMIN', 'OWNER'].indexOf(role) !== -1 &&
+      ['CREATE', 'UPDATE', 'UPLOAD', 'DELETE'].indexOf(act) !== -1;
   }
-  return user.role === 'OWNER' || user.role === 'ADMIN';
+  return ['OWNER', 'ADMIN'].indexOf(role) !== -1;
 }
 
 function requireModuleMutation(token, moduleKey, actionType) {
@@ -2741,7 +2779,8 @@ function handleGetActivityLogsRequest(token, params) {
       message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
     });
   }
-  if (user.role === 'USER' || (user.role !== 'OWNER' && user.role !== 'ADMIN')) {
+  const logViewerRole = String(user.role || '').trim().toUpperCase();
+  if (logViewerRole === 'USER' || (logViewerRole !== 'OWNER' && logViewerRole !== 'ADMIN')) {
     return jsonResponse({
       status: 'error',
       code: 403,
@@ -5178,6 +5217,678 @@ function handleDeleteDspRecord(token, payload) {
   });
 }
 
+/* ==================== MODUL BA ASISTENSI DSP (BIMTEK — MULTI-TAB TAHUNAN) ==================== */
+
+const BA_ASISTENSI_DSP_HEADERS = ['No', 'Nomor Bimtek', 'Bandar Udara', 'Tanggal', 'PIC'];
+const BA_ASISTENSI_DSP_TOTAL_COLS = 5;
+
+function resolveBaAsistensiDspSpreadsheetId_() {
+  const cfg = getModuleConfig_('ba_asistensi_dsp');
+  const propKey = cfg && cfg.propKey ? cfg.propKey : 'SHEET_ID_BA_ASISTENSI_DSP';
+  try {
+    if (typeof PropertiesService !== 'undefined' && typeof PropertiesService.getScriptProperties === 'function') {
+      const propId = String(PropertiesService.getScriptProperties().getProperty(propKey) || '').trim();
+      if (propId) return propId;
+    }
+  } catch (err) {
+    Logger.log('Gagal membaca Script Property ' + propKey + ': ' + err.toString());
+  }
+  return cfg && cfg.fallbackId ? String(cfg.fallbackId).trim() : '';
+}
+
+function buildBaAsistensiUnconfiguredResponse_() {
+  return jsonResponse({
+    status: 'error',
+    code: 503,
+    unconfigured: true,
+    message: 'Spreadsheet BA Asistensi DSP belum dikonfigurasi. Tambahkan Script Property SHEET_ID_BA_ASISTENSI_DSP pada Google Apps Script.'
+  });
+}
+
+function resolveBaAsistensiHeaderColumnsFromValues_(values) {
+  const rows = Array.isArray(values) ? values : [];
+  const maxScan = Math.min(rows.length, 6);
+  let headerRowIdx = 3; // Default Baris 4 (0-based = 3)
+  let foundHeader = false;
+  const colMap = {
+    no: 0,
+    nomorBimtek: 1,
+    bandarUdara: 2,
+    tanggal: 3,
+    pic: 4
+  };
+
+  for (let r = 0; r < maxScan; r++) {
+    const row = Array.isArray(rows[r]) ? rows[r] : [];
+    let hasNomorBimtek = false;
+    let hasBandarUdara = false;
+    for (let c = 0; c < row.length; c++) {
+      const txt = String(row[c] || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (txt.indexOf('nomor bimtek') !== -1 || txt.indexOf('no. bimtek') !== -1 || txt.indexOf('no bimtek') !== -1) {
+        hasNomorBimtek = true;
+      }
+      if (txt.indexOf('bandar udara') !== -1 || txt === 'bandara') {
+        hasBandarUdara = true;
+      }
+    }
+    if (hasNomorBimtek && hasBandarUdara) {
+      headerRowIdx = r;
+      foundHeader = true;
+      break;
+    }
+  }
+
+  const headerRow = foundHeader && Array.isArray(rows[headerRowIdx])
+    ? rows[headerRowIdx]
+    : (Array.isArray(rows[3]) ? rows[3] : []);
+
+  if (headerRow.length > 0) {
+    for (let c = 0; c < headerRow.length; c++) {
+      const h = String(headerRow[c] || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!h) continue;
+      if ((h === 'no' || h === 'no.') && colMap.no === 0) {
+        colMap.no = c;
+      } else if (h.indexOf('nomor bimtek') !== -1 || h.indexOf('no. bimtek') !== -1 || h.indexOf('no bimtek') !== -1 || h.indexOf('nomor ba') !== -1) {
+        colMap.nomorBimtek = c;
+      } else if (h.indexOf('bandar udara') !== -1 || h === 'bandara') {
+        colMap.bandarUdara = c;
+      } else if (h.indexOf('tanggal') !== -1 || h === 'tgl') {
+        colMap.tanggal = c;
+      } else if (h === 'pic' || h.indexOf('pic') !== -1 || h.indexOf('petugas') !== -1) {
+        colMap.pic = c;
+      }
+    }
+  }
+
+  return {
+    headerRowIndex: headerRowIdx,
+    headerRowNumber: headerRowIdx + 1,
+    colMap: colMap
+  };
+}
+
+function extractBaAsistensiSeqNum_(noVal, nomorBimtek) {
+  const nomorStr = String(nomorBimtek || '').trim();
+  const mLead = nomorStr.match(/^(\d{1,4})\s*\/\s*BIMTEK/i);
+  if (mLead && mLead[1]) {
+    const parsedLead = parseInt(mLead[1], 10);
+    if (!isNaN(parsedLead) && parsedLead > 0) return parsedLead;
+  }
+  const mAny = nomorStr.match(/^(\d{1,4})\s*\//);
+  if (mAny && mAny[1]) {
+    const parsedAny = parseInt(mAny[1], 10);
+    if (!isNaN(parsedAny) && parsedAny > 0) return parsedAny;
+  }
+  const parsedNo = parseInt(String(noVal || '').replace(/[^\d]/g, ''), 10);
+  return !isNaN(parsedNo) && parsedNo > 0 ? parsedNo : 0;
+}
+
+function extractBaAsistensiIata_(nomorBimtek) {
+  const m = String(nomorBimtek || '').trim().match(/\/BIMTEK\/DSP\/([A-Z0-9]{2,4})\//i);
+  return m && m[1] ? m[1].toUpperCase() : '';
+}
+
+function buildBaAsistensiNumber_(seqNum, kodeIata, romanMonth, yearStr) {
+  const nn = String(Math.max(1, parseInt(seqNum, 10) || 1)).padStart(2, '0');
+  const iata = String(kodeIata || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  const rom = String(romanMonth || 'I').trim().toUpperCase();
+  const yr = String(yearStr || getCurrentJakartaYear()).trim();
+  if (iata) {
+    return nn + '/BIMTEK/DSP/' + iata + '/' + rom + '/' + yr;
+  }
+  return nn + '/BIMTEK/DSP/' + rom + '/' + yr;
+}
+
+function resolveRomanAndYearFromDateInput_(isoDateStr, fallbackYear) {
+  const clean = String(isoDateStr || '').trim();
+  const mIso = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (mIso) {
+    const monthIdx = Math.max(0, Math.min(11, parseInt(mIso[2], 10) - 1));
+    return {
+      year: mIso[1],
+      romanMonth: ROMAN_MONTHS[monthIdx] || 'I'
+    };
+  }
+  const lower = clean.toLowerCase();
+  const idMonths = [
+    ['januari', 'jan'],
+    ['februari', 'pebruari', 'feb'],
+    ['maret', 'mar'],
+    ['april', 'apr'],
+    ['mei', 'may'],
+    ['juni', 'jun'],
+    ['juli', 'jul'],
+    ['agustus', 'agu', 'ags', 'aug'],
+    ['september', 'sep'],
+    ['oktober', 'okt', 'oct'],
+    ['november', 'nop', 'nov'],
+    ['desember', 'des', 'dec']
+  ];
+  const mYearText = clean.match(/\b(20\d{2})\b/);
+  let matchedMonthIdx = -1;
+  for (let i = 0; i < idMonths.length; i++) {
+    for (let j = 0; j < idMonths[i].length; j++) {
+      if (new RegExp('\\b' + idMonths[i][j] + '\\b', 'i').test(lower)) {
+        matchedMonthIdx = i;
+        break;
+      }
+    }
+    if (matchedMonthIdx >= 0) break;
+  }
+  if (matchedMonthIdx >= 0) {
+    const resolvedYear = mYearText
+      ? mYearText[1]
+      : (/^\d{4}$/.test(String(fallbackYear || '').trim()) ? String(fallbackYear).trim() : getCurrentJakartaYear());
+    return {
+      year: resolvedYear,
+      romanMonth: ROMAN_MONTHS[matchedMonthIdx] || 'I'
+    };
+  }
+  const d = parseSafeDate(clean);
+  const parts = getJakartaDateParts(d);
+  const safeYear = /^\d{4}$/.test(String(fallbackYear || '').trim())
+    ? String(fallbackYear).trim()
+    : String(parts.year);
+  return {
+    year: safeYear,
+    romanMonth: ROMAN_MONTHS[Math.max(0, Math.min(11, parts.month - 1))] || 'I'
+  };
+}
+
+function parseBaAsistensiDspTabFromValues_(yearStr, allValues) {
+  const rows = Array.isArray(allValues) ? allValues : [];
+  const resolved = resolveBaAsistensiHeaderColumnsFromValues_(rows);
+  const colMap = resolved.colMap;
+  const startIdx = resolved.headerRowIndex + 1;
+  const records = [];
+  let maxValidNo = 0;
+
+  for (let i = startIdx; i < rows.length; i++) {
+    const r = Array.isArray(rows[i]) ? rows[i] : [];
+    const nomorBimtek = String(r[colMap.nomorBimtek] !== undefined && r[colMap.nomorBimtek] !== null ? r[colMap.nomorBimtek] : '').trim();
+    const bandarUdara = String(r[colMap.bandarUdara] !== undefined && r[colMap.bandarUdara] !== null ? r[colMap.bandarUdara] : '').trim();
+    // WAJIB: Saring keluar baris pracetak bernomor kosong (kolom Nomor Bimtek & Bandar Udara sama-sama kosong)
+    if (!nomorBimtek && !bandarUdara) {
+      continue;
+    }
+
+    const rawNo = r[colMap.no] !== undefined && r[colMap.no] !== null ? r[colMap.no] : '';
+    const parsedNo = parseInt(String(rawNo).replace(/[^\d]/g, ''), 10);
+    const seqNum = extractBaAsistensiSeqNum_(rawNo, nomorBimtek);
+    const effectiveNo = (!isNaN(parsedNo) && parsedNo > 0) ? parsedNo : seqNum;
+    if (effectiveNo > maxValidNo) maxValidNo = effectiveNo;
+    if (seqNum > maxValidNo) maxValidNo = seqNum;
+
+    const rawTanggal = r[colMap.tanggal];
+    let tanggalStr = '';
+    if (Object.prototype.toString.call(rawTanggal) === '[object Date]' && !isNaN(rawTanggal.getTime())) {
+      tanggalStr = formatTanggalDisplayIndonesia(rawTanggal);
+    } else {
+      tanggalStr = String(rawTanggal !== undefined && rawTanggal !== null ? rawTanggal : '').trim();
+    }
+
+    const picStr = String(r[colMap.pic] !== undefined && r[colMap.pic] !== null ? r[colMap.pic] : '').trim();
+    const rowNumber = i + 1;
+    records.push({
+      id: yearStr + ':' + rowNumber,
+      year: yearStr,
+      sheetName: yearStr,
+      rowNumber: rowNumber,
+      no: effectiveNo || records.length + 1,
+      seqNum: seqNum || effectiveNo || records.length + 1,
+      nomorBimtek: nomorBimtek,
+      bandarUdara: bandarUdara,
+      kodeIata: extractBaAsistensiIata_(nomorBimtek),
+      tanggal: tanggalStr,
+      pic: picStr
+    });
+  }
+
+  return {
+    records: records,
+    maxValidNo: maxValidNo,
+    nextSeq: String(maxValidNo + 1).padStart(2, '0')
+  };
+}
+
+function readBaAsistensiDspBundleCached_(forceRefresh) {
+  const ssId = resolveBaAsistensiDspSpreadsheetId_();
+  if (!ssId) {
+    return { unconfigured: true };
+  }
+
+  const cacheKey = 'ba_asistensi_dsp:bundle';
+  const bypass = Boolean(forceRefresh);
+
+  if (!bypass) {
+    const cached = CacheManager_.getEntry(cacheKey);
+    if (cached && cached.data && typeof cached.data === 'object') {
+      return {
+        unconfigured: false,
+        bundle: cached.data,
+        cacheInfo: {
+          hit: true,
+          engine: cached.engine || 'spreadsheet_app',
+          syncedAt: cached.savedAt || formatIsoNow()
+        }
+      };
+    }
+  }
+
+  const titleRes = SheetsEngine_.listSheetTitlesDetailed(ssId);
+  const allTitles = titleRes.titles || [];
+  const yearTabs = [];
+  for (let i = 0; i < allTitles.length; i++) {
+    const t = String(allTitles[i] || '').trim();
+    // Abaikan tab non-tahun (seperti "Pegawai"); hanya proses tab 4 digit tahun
+    if (/^\d{4}$/.test(t) && yearTabs.indexOf(t) === -1) {
+      yearTabs.push(t);
+    }
+  }
+  yearTabs.sort(function (a, b) {
+    return parseInt(b, 10) - parseInt(a, 10);
+  });
+
+  const batchRes = SheetsEngine_.batchReadTabsDetailed(ssId, yearTabs);
+  const dataMap = batchRes.data || {};
+  const engineUsed = batchRes.engine || titleRes.engine || 'spreadsheet_app';
+
+  const allRecords = [];
+  const nextSequenceByYear = {};
+  for (let i = 0; i < yearTabs.length; i++) {
+    const yr = yearTabs[i];
+    const parsed = parseBaAsistensiDspTabFromValues_(yr, dataMap[yr] || []);
+    nextSequenceByYear[yr] = parsed.nextSeq;
+    for (let r = 0; r < parsed.records.length; r++) {
+      allRecords.push(parsed.records[r]);
+    }
+  }
+
+  const currentYear = getCurrentJakartaYear();
+  if (!nextSequenceByYear[currentYear]) {
+    nextSequenceByYear[currentYear] = '01';
+  }
+
+  // Urutkan terbaru ke terlama (tahun terbesar, lalu nomor urut terbesar)
+  allRecords.sort(function (a, b) {
+    const yrDiff = (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0);
+    if (yrDiff !== 0) return yrDiff;
+    const seqDiff = (Number(b.seqNum || b.no || 0)) - (Number(a.seqNum || a.no || 0));
+    if (seqDiff !== 0) return seqDiff;
+    return (Number(b.rowNumber || 0)) - (Number(a.rowNumber || 0));
+  });
+
+  const uniqueAirportsMap = {};
+  let currentYearCount = 0;
+  for (let i = 0; i < allRecords.length; i++) {
+    const rec = allRecords[i];
+    if (String(rec.year) === String(currentYear)) currentYearCount++;
+    const key = normalizeAirportKey(rec.bandarUdara || rec.kodeIata);
+    if (key) uniqueAirportsMap[key] = true;
+  }
+
+  const syncedAt = formatIsoNow();
+  const bundle = {
+    records: allRecords,
+    availableYears: yearTabs,
+    nextSequenceByYear: nextSequenceByYear,
+    currentYear: currentYear,
+    kpi: {
+      totalAll: allRecords.length,
+      totalCurrentYear: currentYearCount,
+      uniqueAirports: Object.keys(uniqueAirportsMap).length
+    }
+  };
+
+  const modCfg = getModuleConfig_('ba_asistensi_dsp');
+  CacheManager_.set(cacheKey, bundle, modCfg ? modCfg.ttlSeconds : 300, {
+    moduleKey: 'ba_asistensi_dsp',
+    engine: engineUsed,
+    savedAt: syncedAt
+  });
+
+  return {
+    unconfigured: false,
+    bundle: bundle,
+    cacheInfo: {
+      hit: false,
+      engine: engineUsed,
+      syncedAt: syncedAt
+    }
+  };
+}
+
+function ensureBaAsistensiYearSheet_(ss, yearStr) {
+  const safeYear = /^\d{4}$/.test(String(yearStr || '').trim())
+    ? String(yearStr).trim()
+    : getCurrentJakartaYear();
+  let sheet = ss.getSheetByName(safeYear);
+  if (sheet) return sheet;
+
+  sheet = ss.insertSheet(safeYear);
+  const titleText = 'NOMOR BERITA ACARA BIMTEK DOKUMEN STANDAR PELAYANAN TAHUN ' + safeYear;
+  const titleRange = sheet.getRange(2, 1, 1, BA_ASISTENSI_DSP_TOTAL_COLS);
+  if (typeof titleRange.merge === 'function') {
+    titleRange.merge();
+  }
+  sheet.getRange(2, 1).setValue(titleText);
+  if (typeof titleRange.setFontWeight === 'function') {
+    titleRange.setFontWeight('bold');
+  }
+
+  const headerRange = sheet.getRange(4, 1, 1, BA_ASISTENSI_DSP_TOTAL_COLS);
+  headerRange.setValues([BA_ASISTENSI_DSP_HEADERS]);
+  if (typeof headerRange.setFontWeight === 'function') {
+    headerRange.setFontWeight('bold');
+  }
+  return sheet;
+}
+
+function findFirstEmptyBaAsistensiRow_(sheet) {
+  const lastRow = sheet.getLastRow();
+  const lastCol = Math.max(sheet.getLastColumn(), BA_ASISTENSI_DSP_TOTAL_COLS);
+  const values = lastRow > 0 ? sheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
+  const resolved = resolveBaAsistensiHeaderColumnsFromValues_(values);
+  const colMap = resolved.colMap;
+  const startIdx = resolved.headerRowIndex + 1;
+
+  let firstEmptyRow = -1;
+  let maxValidNo = 0;
+
+  for (let i = startIdx; i < values.length; i++) {
+    const row = Array.isArray(values[i]) ? values[i] : [];
+    const nomorBimtek = String(row[colMap.nomorBimtek] !== undefined && row[colMap.nomorBimtek] !== null ? row[colMap.nomorBimtek] : '').trim();
+    const bandarUdara = String(row[colMap.bandarUdara] !== undefined && row[colMap.bandarUdara] !== null ? row[colMap.bandarUdara] : '').trim();
+    if (!nomorBimtek && !bandarUdara) {
+      if (firstEmptyRow === -1) {
+        firstEmptyRow = i + 1;
+      }
+      continue;
+    }
+    const rawNo = row[colMap.no];
+    const parsedNo = parseInt(String(rawNo || '').replace(/[^\d]/g, ''), 10);
+    const seqNum = extractBaAsistensiSeqNum_(rawNo, nomorBimtek);
+    if (!isNaN(parsedNo) && parsedNo > maxValidNo) maxValidNo = parsedNo;
+    if (seqNum > maxValidNo) maxValidNo = seqNum;
+  }
+
+  const targetRow = firstEmptyRow !== -1
+    ? firstEmptyRow
+    : Math.max(resolved.headerRowNumber + 1, lastRow + 1);
+
+  return {
+    targetRow: targetRow,
+    headerRowNumber: resolved.headerRowNumber,
+    colMap: colMap,
+    maxValidNo: maxValidNo,
+    nextNo: maxValidNo + 1
+  };
+}
+
+function handleGetBaAsistensiDspRequest(token, params) {
+  const user = resolveActiveSessionUser(token);
+  if (!user) {
+    return jsonResponse({
+      status: 'error',
+      code: 401,
+      message: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'
+    });
+  }
+
+  const forceRefresh = isForceRefreshFlag_(params);
+  const loaded = readBaAsistensiDspBundleCached_(forceRefresh);
+  if (loaded.unconfigured) {
+    return buildBaAsistensiUnconfiguredResponse_();
+  }
+
+  const bundle = loaded.bundle;
+  const yearFilter = String(params && params.year ? params.year : 'ALL').trim();
+  let rows = Array.isArray(bundle.records) ? bundle.records.slice() : [];
+  if (yearFilter && yearFilter.toUpperCase() !== 'ALL') {
+    rows = rows.filter(function (rec) {
+      return String(rec.year) === yearFilter;
+    });
+  }
+
+  return jsonResponse({
+    status: 'success',
+    year: yearFilter || 'ALL',
+    currentYear: bundle.currentYear,
+    availableYears: bundle.availableYears || [],
+    nextSequenceByYear: bundle.nextSequenceByYear || {},
+    kpi: bundle.kpi || { totalAll: 0, totalCurrentYear: 0, uniqueAirports: 0 },
+    total: rows.length,
+    data: rows,
+    records: rows,
+    cacheInfo: loaded.cacheInfo
+  });
+}
+
+function handleCreateBaAsistensiDsp(token, payload) {
+  const auth = requireModuleMutation(token, 'BA_ASISTENSI_DSP', 'CREATE');
+  if (!auth.ok) return auth.response;
+
+  const ssId = resolveBaAsistensiDspSpreadsheetId_();
+  if (!ssId) return buildBaAsistensiUnconfiguredResponse_();
+
+  const bandarUdara = String(payload.bandarUdara || payload.bandara || '').trim();
+  const tanggalDisplay = String(payload.tanggal || '').trim();
+  const tanggalMulaiIso = String(payload.tanggalMulai || payload.tanggalIso || '').trim();
+  const kodeIata = String(payload.kodeIata || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  const pic = String(payload.pic || '').trim();
+
+  if (!bandarUdara) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Nama Bandar Udara wajib diisi.' });
+  }
+  if (!tanggalDisplay && !tanggalMulaiIso) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Tanggal kegiatan wajib diisi.' });
+  }
+
+  const dateMeta = resolveRomanAndYearFromDateInput_(tanggalMulaiIso || tanggalDisplay, payload.year);
+  const targetYear = /^\d{4}$/.test(String(payload.year || '').trim())
+    ? String(payload.year).trim()
+    : dateMeta.year;
+  const finalTanggal = tanggalDisplay || formatTanggalDisplayIndonesia(parseSafeDate(tanggalMulaiIso));
+
+  return withScriptLock(function () {
+    const ss = SpreadsheetApp.openById(ssId);
+    const sheet = ensureBaAsistensiYearSheet_(ss, targetYear);
+    const scan = findFirstEmptyBaAsistensiRow_(sheet);
+    const colMap = scan.colMap;
+    const nextNo = scan.nextNo;
+
+    let nomorBimtek = String(payload.nomorBimtek || '').trim();
+    if (!nomorBimtek) {
+      nomorBimtek = buildBaAsistensiNumber_(nextNo, kodeIata, dateMeta.romanMonth, targetYear);
+    }
+
+    const totalWriteCols = Math.max(
+      BA_ASISTENSI_DSP_TOTAL_COLS,
+      colMap.no + 1,
+      colMap.nomorBimtek + 1,
+      colMap.bandarUdara + 1,
+      colMap.tanggal + 1,
+      colMap.pic + 1
+    );
+    const rowArr = new Array(totalWriteCols);
+    for (let c = 0; c < totalWriteCols; c++) rowArr[c] = '';
+    rowArr[colMap.no] = nextNo;
+    rowArr[colMap.nomorBimtek] = nomorBimtek;
+    rowArr[colMap.bandarUdara] = bandarUdara;
+    rowArr[colMap.tanggal] = finalTanggal;
+    rowArr[colMap.pic] = pic;
+
+    sheet.getRange(scan.targetRow, 1, 1, totalWriteCols).setValues([rowArr]);
+    CacheManager_.invalidateModule('ba_asistensi_dsp');
+
+    appendActivityLog(
+      auth.user,
+      'BA Asistensi DSP',
+      'TAMBAH',
+      nomorBimtek,
+      'Tambah BA Asistensi DSP (' + targetYear + ') - ' + bandarUdara + ' | Tanggal: ' + finalTanggal
+    );
+
+    const savedRecord = {
+      year: targetYear,
+      sheetName: targetYear,
+      rowNumber: scan.targetRow,
+      no: nextNo,
+      nomorBimtek: nomorBimtek,
+      bandarUdara: bandarUdara,
+      tanggal: finalTanggal,
+      pic: pic
+    };
+
+    return jsonResponse({
+      status: 'success',
+      message: 'BA Asistensi DSP berhasil disimpan.',
+      year: targetYear,
+      sheetName: targetYear,
+      rowNumber: scan.targetRow,
+      no: nextNo,
+      nomorBimtek: nomorBimtek,
+      bandarUdara: bandarUdara,
+      tanggal: finalTanggal,
+      pic: pic,
+      record: savedRecord
+    });
+  });
+}
+
+function handleUpdateBaAsistensiDsp(token, payload) {
+  const auth = requireModuleMutation(token, 'BA_ASISTENSI_DSP', 'UPDATE');
+  if (!auth.ok) return auth.response;
+
+  const ssId = resolveBaAsistensiDspSpreadsheetId_();
+  if (!ssId) return buildBaAsistensiUnconfiguredResponse_();
+
+  const sheetName = String(payload.sheetName || payload.year || '').trim();
+  const rowNumber = parseInt(payload.rowNumber, 10);
+  const nomorBimtek = String(payload.nomorBimtek || '').trim();
+  const bandarUdara = String(payload.bandarUdara || payload.bandara || '').trim();
+  const tanggalDisplay = String(payload.tanggal || '').trim();
+  const pic = String(payload.pic || '').trim();
+
+  if (!/^\d{4}$/.test(sheetName)) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Nama tab tahun BA Asistensi DSP tidak valid.' });
+  }
+  if (isNaN(rowNumber) || rowNumber < 2) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Nomor baris data tidak valid.' });
+  }
+  if (!nomorBimtek || !bandarUdara) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Nomor Bimtek dan Bandar Udara wajib diisi.' });
+  }
+
+  return withScriptLock(function () {
+    const ss = SpreadsheetApp.openById(ssId);
+    const sheet = ss.getSheetByName(sheetName);
+    if (!sheet) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Tab tahun "' + sheetName + '" tidak ditemukan.' });
+    }
+    const lastRow = sheet.getLastRow();
+    const lastCol = Math.max(sheet.getLastColumn(), BA_ASISTENSI_DSP_TOTAL_COLS);
+    const headerScanRows = Math.min(lastRow, 6);
+    const headerVals = headerScanRows > 0 ? sheet.getRange(1, 1, headerScanRows, lastCol).getValues() : [];
+    const resolved = resolveBaAsistensiHeaderColumnsFromValues_(headerVals);
+    if (rowNumber <= resolved.headerRowNumber || rowNumber > lastRow) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Baris data BA Asistensi DSP tidak ditemukan.' });
+    }
+
+    const colMap = resolved.colMap;
+    sheet.getRange(rowNumber, colMap.nomorBimtek + 1).setValue(nomorBimtek);
+    sheet.getRange(rowNumber, colMap.bandarUdara + 1).setValue(bandarUdara);
+    sheet.getRange(rowNumber, colMap.tanggal + 1).setValue(tanggalDisplay);
+    sheet.getRange(rowNumber, colMap.pic + 1).setValue(pic);
+
+    CacheManager_.invalidateModule('ba_asistensi_dsp');
+
+    appendActivityLog(
+      auth.user,
+      'BA Asistensi DSP',
+      'EDIT',
+      nomorBimtek,
+      'Edit BA Asistensi DSP (' + sheetName + ' baris ' + rowNumber + ') — ' + bandarUdara
+    );
+
+    return jsonResponse({
+      status: 'success',
+      message: 'Data BA Asistensi DSP berhasil diperbarui.',
+      year: sheetName,
+      sheetName: sheetName,
+      rowNumber: rowNumber,
+      nomorBimtek: nomorBimtek,
+      bandarUdara: bandarUdara,
+      tanggal: tanggalDisplay,
+      pic: pic
+    });
+  });
+}
+
+function handleDeleteBaAsistensiDsp(token, payload) {
+  const auth = requireModuleMutation(token, 'BA_ASISTENSI_DSP', 'DELETE');
+  if (!auth.ok) return auth.response;
+
+  const ssId = resolveBaAsistensiDspSpreadsheetId_();
+  if (!ssId) return buildBaAsistensiUnconfiguredResponse_();
+
+  const sheetName = String(payload.sheetName || payload.year || '').trim();
+  const rowNumber = parseInt(payload.rowNumber, 10);
+
+  if (!/^\d{4}$/.test(sheetName)) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Nama tab tahun BA Asistensi DSP tidak valid.' });
+  }
+  if (isNaN(rowNumber) || rowNumber < 2) {
+    return jsonResponse({ status: 'error', code: 400, message: 'Nomor baris data tidak valid.' });
+  }
+
+  return withScriptLock(function () {
+    const ss = SpreadsheetApp.openById(ssId);
+    const sheet = ss.getSheetByName(sheetName);
+    if (!sheet) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Tab tahun "' + sheetName + '" tidak ditemukan.' });
+    }
+    const lastRow = sheet.getLastRow();
+    const lastCol = Math.max(sheet.getLastColumn(), BA_ASISTENSI_DSP_TOTAL_COLS);
+    const headerScanRows = Math.min(lastRow, 6);
+    const headerVals = headerScanRows > 0 ? sheet.getRange(1, 1, headerScanRows, lastCol).getValues() : [];
+    const resolved = resolveBaAsistensiHeaderColumnsFromValues_(headerVals);
+    if (rowNumber <= resolved.headerRowNumber || rowNumber > lastRow) {
+      return jsonResponse({ status: 'error', code: 404, message: 'Baris data BA Asistensi DSP tidak ditemukan.' });
+    }
+
+    const colMap = resolved.colMap;
+    const rowVals = sheet.getRange(rowNumber, 1, 1, lastCol).getValues()[0] || [];
+    const snapshot = {
+      sheetName: sheetName,
+      rowNumber: rowNumber,
+      no: rowVals[colMap.no],
+      nomorBimtek: String(rowVals[colMap.nomorBimtek] || '').trim(),
+      bandarUdara: String(rowVals[colMap.bandarUdara] || '').trim(),
+      tanggal: String(rowVals[colMap.tanggal] || '').trim(),
+      pic: String(rowVals[colMap.pic] || '').trim()
+    };
+
+    logBeforeDelete(
+      auth.user,
+      'BA Asistensi DSP',
+      snapshot.nomorBimtek || snapshot.bandarUdara || (sheetName + '#' + rowNumber),
+      snapshot
+    );
+
+    sheet.deleteRow(rowNumber);
+    CacheManager_.invalidateModule('ba_asistensi_dsp');
+
+    return jsonResponse({
+      status: 'success',
+      message: 'Data BA Asistensi DSP berhasil dihapus.',
+      sheetName: sheetName,
+      deletedRow: rowNumber,
+      nomorBimtek: snapshot.nomorBimtek
+    });
+  });
+}
+
 /* ==================== MODUL AGENDA KEGIATAN (FLAT 2027+ & ARSIP LEGACY 4-BARIS) ==================== */
 
 function getIndonesiaDayName(dateStr) {
@@ -6401,22 +7112,158 @@ function getTodayJakartaDateString(dateObj) {
 }
 
 /**
+ * Pemetaan kolom dinamis Surat Keluar berbasis teks header dengan fallback aman
+ * ke struktur resmi: No | Tanggal | Nomor Surat Keluar | Perihal | Dari | Kepada | Keterangan / Konsep | Link ND..Hukum
+ */
+function resolveSuratHeaderColumns_(allValues) {
+  const rows = Array.isArray(allValues) ? allValues : [];
+  const colMap = {
+    no: 0,
+    tanggal: 1,
+    nomorSurat: 2,
+    perihal: 3,
+    dari: 4,
+    kepada: 5,
+    konseptor: 6,
+    linkND: 7,
+    linkSurat: 8,
+    linkDirjen: 9,
+    linkHukum: 10
+  };
+
+  let headerRowIdx = START_ROW_TRANSAKSI - 2; // Default baris 4 (indeks 3)
+  let foundHeader = false;
+  const maxScan = Math.min(rows.length, START_ROW_TRANSAKSI);
+  for (let r = 0; r < maxScan; r++) {
+    const row = Array.isArray(rows[r]) ? rows[r] : [];
+    let score = 0;
+    for (let c = 0; c < row.length; c++) {
+      const h = String(row[c] || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (h.indexOf('nomor surat') !== -1 || h.indexOf('no surat') !== -1 || h.indexOf('no. surat') !== -1) score += 2;
+      if (h.indexOf('perihal') !== -1) score += 2;
+      if (h.indexOf('kepada') !== -1) score += 2;
+      if (h.indexOf('tanggal') !== -1) score += 1;
+      if (h.indexOf('dari') !== -1) score += 1;
+    }
+    if (score >= 4) {
+      headerRowIdx = r;
+      foundHeader = true;
+      break;
+    }
+  }
+
+  const headerRow = foundHeader && Array.isArray(rows[headerRowIdx])
+    ? rows[headerRowIdx]
+    : (Array.isArray(rows[START_ROW_TRANSAKSI - 2]) ? rows[START_ROW_TRANSAKSI - 2] : []);
+
+  if (headerRow.length > 0) {
+    let matchedKepada = false;
+    let matchedDari = false;
+    let matchedKonseptor = false;
+    let matchedLinkND = false;
+    let matchedLinkSurat = false;
+    let matchedLinkDirjen = false;
+    let matchedLinkHukum = false;
+    for (let c = 0; c < headerRow.length; c++) {
+      const h = String(headerRow[c] || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!h) continue;
+      if (h === 'no' || h === 'no.' || h === 'no urut') {
+        colMap.no = c;
+      } else if (h.indexOf('tanggal') !== -1 || h === 'tgl') {
+        colMap.tanggal = c;
+      } else if (h.indexOf('nomor surat') !== -1 || h.indexOf('no surat') !== -1 || h.indexOf('no. surat') !== -1) {
+        colMap.nomorSurat = c;
+      } else if (h.indexOf('perihal') !== -1 || h === 'hal') {
+        colMap.perihal = c;
+      } else if (!matchedDari && (h === 'dari' || h.indexOf('pengirim') !== -1)) {
+        colMap.dari = c;
+        matchedDari = true;
+      } else if (!matchedKepada && (h === 'kepada' || h.indexOf('kepada') !== -1 || h.indexOf('tujuan') !== -1)) {
+        colMap.kepada = c;
+        matchedKepada = true;
+      } else if (!matchedKonseptor && (h.indexOf('konsep') !== -1 || h.indexOf('keterangan') !== -1 || h === 'ket' || h === 'pic')) {
+        colMap.konseptor = c;
+        matchedKonseptor = true;
+      } else if (
+        !matchedLinkND &&
+        (h.indexOf('nota dinas') !== -1 || /\bnd\b/.test(h) || h.indexOf('dokumen nd') !== -1 || h.indexOf('link nd') !== -1 || h.indexOf('file nd') !== -1 || h.indexOf('berkas nd') !== -1)
+      ) {
+        colMap.linkND = c;
+        matchedLinkND = true;
+      } else if (
+        !matchedLinkSurat &&
+        (h.indexOf('surat direktur') !== -1 || h.indexOf('direktur') !== -1 || h.indexOf('link surat') !== -1 || h.indexOf('dokumen surat') !== -1 || h.indexOf('file surat') !== -1 || h.indexOf('berkas surat') !== -1 || h.indexOf('surat final') !== -1)
+      ) {
+        colMap.linkSurat = c;
+        matchedLinkSurat = true;
+      } else if (!matchedLinkDirjen && h.indexOf('dirjen') !== -1) {
+        colMap.linkDirjen = c;
+        matchedLinkDirjen = true;
+      } else if (!matchedLinkHukum && h.indexOf('hukum') !== -1) {
+        colMap.linkHukum = c;
+        matchedLinkHukum = true;
+      }
+    }
+
+    // Jika tab lama 10 kolom belum memiliki kolom Kepada, cegah kolisi dengan kolom Konseptor
+    if (!matchedKepada && matchedKonseptor && colMap.konseptor === colMap.kepada) {
+      colMap.kepada = -1;
+    }
+  }
+
+  return {
+    headerRowIndex: headerRowIdx,
+    colMap: colMap
+  };
+}
+
+function ensureSheetHasColumns_(sheet, minCols) {
+  if (!sheet || !minCols || minCols < 1) return;
+  try {
+    if (typeof sheet.getMaxColumns === 'function' && typeof sheet.insertColumnsAfter === 'function') {
+      const currentMax = sheet.getMaxColumns();
+      if (currentMax > 0 && currentMax < minCols) {
+        sheet.insertColumnsAfter(currentMax, minCols - currentMax);
+      }
+    }
+  } catch (err) {
+    Logger.log('Peringatan ensureSheetHasColumns_: ' + String(err));
+  }
+}
+
+function resolveSuratHeaderColumnsFromSheet_(sheet) {
+  if (!sheet || typeof sheet.getLastRow !== 'function') {
+    return resolveSuratHeaderColumns_([]);
+  }
+  const lastRow = sheet.getLastRow();
+  const rawLastCol = typeof sheet.getLastColumn === 'function' ? sheet.getLastColumn() : SURAT_TOTAL_COLS;
+  const maxCols = typeof sheet.getMaxColumns === 'function' ? sheet.getMaxColumns() : Math.max(rawLastCol, SURAT_TOTAL_COLS);
+  const lastCol = Math.min(Math.max(rawLastCol, SURAT_TOTAL_COLS), Math.max(maxCols, 1));
+  const scanRows = Math.min(lastRow, START_ROW_TRANSAKSI);
+  if (scanRows < 1 || lastCol < 1) return resolveSuratHeaderColumns_([]);
+  const headerVals = sheet.getRange(1, 1, scanRows, lastCol).getValues();
+  return resolveSuratHeaderColumns_(headerVals);
+}
+
+/**
  * Parser baris Surat Keluar dari array 2D hasil SheetsEngine_.
  */
 function parseSuratKeluarFromValues_(ss, sheetName, allValues) {
   if (!Array.isArray(allValues) || allValues.length < START_ROW_TRANSAKSI) {
     return [];
   }
+  const resolved = resolveSuratHeaderColumns_(allValues);
+  const colMap = resolved.colMap;
   const dataValues = allValues.slice(START_ROW_TRANSAKSI - 1);
   const numRows = dataValues.length;
   if (numRows < 1) return [];
 
-  // Cek apakah ada kolom link (H:K) berisi teks non-URL yang butuh resolusi RichText/Formula/SmartChip
+  const linkCols = [colMap.linkND, colMap.linkSurat, colMap.linkDirjen, colMap.linkHukum];
   let needsLinkMeta = false;
   for (let i = 0; i < dataValues.length && !needsLinkMeta; i++) {
     const row = Array.isArray(dataValues[i]) ? dataValues[i] : [];
-    for (let c = 7; c <= 10; c++) {
-      const val = String(row[c] || '').trim();
+    for (let li = 0; li < linkCols.length; li++) {
+      const val = String(row[linkCols[li]] || '').trim();
       if (val && !/^https?:\/\//i.test(val)) {
         needsLinkMeta = true;
         break;
@@ -6432,7 +7279,8 @@ function parseSuratKeluarFromValues_(ss, sheetName, allValues) {
     if (sheet && sheet.getLastRow() >= START_ROW_TRANSAKSI) {
       const sheetNumRows = Math.min(numRows, sheet.getLastRow() - START_ROW_TRANSAKSI + 1);
       if (sheetNumRows > 0) {
-        const linkRange = sheet.getRange(START_ROW_TRANSAKSI, 8, sheetNumRows, 4);
+        const startLinkColOneBased = colMap.linkND + 1;
+        const linkRange = sheet.getRange(START_ROW_TRANSAKSI, startLinkColOneBased, sheetNumRows, 4);
         richTexts = typeof linkRange.getRichTextValues === 'function' ? linkRange.getRichTextValues() : null;
         formulas = typeof linkRange.getFormulas === 'function' ? linkRange.getFormulas() : null;
         const ssId = typeof ss.getId === 'function' ? ss.getId() : '';
@@ -6451,25 +7299,29 @@ function parseSuratKeluarFromValues_(ss, sheetName, allValues) {
   const rows = [];
   for (let i = 0; i < dataValues.length; i++) {
     const row = Array.isArray(dataValues[i]) ? dataValues[i] : [];
-    const colC = String(row[2] || '').trim();
-    const colD = String(row[3] || '').trim();
-    if (!colC && !colD) continue;
+    const colNomor = String(row[colMap.nomorSurat] !== undefined && row[colMap.nomorSurat] !== null ? row[colMap.nomorSurat] : '').trim();
+    const colPerihal = String(row[colMap.perihal] !== undefined && row[colMap.perihal] !== null ? row[colMap.perihal] : '').trim();
+    if (!colNomor && !colPerihal) continue;
 
     const rtRow = richTexts && richTexts[i] ? richTexts[i] : [null, null, null, null];
     const fmRow = formulas && formulas[i] ? formulas[i] : ['', '', '', ''];
     const actualRowNumber = START_ROW_TRANSAKSI + i;
+    const rawDari = row[colMap.dari] !== undefined && row[colMap.dari] !== null ? String(row[colMap.dari]).trim() : '';
+    const rawKepada = colMap.kepada >= 0 && row[colMap.kepada] !== undefined && row[colMap.kepada] !== null ? String(row[colMap.kepada]).trim() : '';
+    const rawKonseptor = row[colMap.konseptor] !== undefined && row[colMap.konseptor] !== null ? String(row[colMap.konseptor]).trim() : '';
+
     rows.push([
-      row[0] !== undefined ? row[0] : '',
-      row[1] !== undefined ? row[1] : '',
-      colC,
-      colD,
-      String(row[4] || 'Kasubdit 5').trim(),
-      String(row[5] || 'Dir Bandara').trim(),
-      String(row[6] || '').trim(),
-      extractCellUrl(row[7], rtRow[0], fmRow[0], smartChipResolver, i, 0),
-      extractCellUrl(row[8], rtRow[1], fmRow[1], smartChipResolver, i, 1),
-      extractCellUrl(row[9], rtRow[2], fmRow[2], smartChipResolver, i, 2),
-      extractCellUrl(row[10], rtRow[3], fmRow[3], smartChipResolver, i, 3),
+      row[colMap.no] !== undefined ? row[colMap.no] : '',
+      row[colMap.tanggal] !== undefined ? row[colMap.tanggal] : '',
+      colNomor,
+      colPerihal,
+      rawDari || 'Kasubdit 5',
+      rawKepada,
+      rawKonseptor,
+      extractCellUrl(row[colMap.linkND], rtRow[0], fmRow[0], smartChipResolver, i, 0),
+      extractCellUrl(row[colMap.linkSurat], rtRow[1], fmRow[1], smartChipResolver, i, 1),
+      extractCellUrl(row[colMap.linkDirjen], rtRow[2], fmRow[2], smartChipResolver, i, 2),
+      extractCellUrl(row[colMap.linkHukum], rtRow[3], fmRow[3], smartChipResolver, i, 3),
       actualRowNumber // indeks 11: rowNumber aktual 1-based
     ]);
   }
@@ -6481,10 +7333,11 @@ function parseSuratKeluarFromValues_(ss, sheetName, allValues) {
 
 /**
  * Membaca seluruh baris Surat Keluar untuk satu tahun tertentu dengan SheetsEngine_ + CacheManager_.
+ * Menggunakan namespace versi v2 agar cache lama sebelum dukungan penuh kolom Kepada otomatis ter-reset.
  */
 function readSuratKeluarCached_(ss, year, forceRefresh) {
   const resolvedYear = resolveYearParam(year);
-  const cacheKey = 'surat_keluar:' + resolvedYear;
+  const cacheKey = 'surat_keluar:v2:' + resolvedYear;
   const bypass = Boolean(forceRefresh);
 
   if (!bypass) {
@@ -7429,6 +8282,11 @@ function doGet(e) {
       return handleGetDspDataRequest(token, e ? e.parameter : {});
     }
 
+    if (action === 'getBaAsistensiDsp') {
+      const token = e && e.parameter ? e.parameter.token : '';
+      return handleGetBaAsistensiDspRequest(token, e ? e.parameter : {});
+    }
+
     if (action === 'getAgendaList') {
       const token = e && e.parameter ? e.parameter.token : '';
       return handleGetAgendaListRequest(token, e ? e.parameter : {});
@@ -7594,21 +8452,34 @@ function doGet(e) {
  * Endpoint POST: Menangani mutasi data dan unggahan berkas Base64 dengan proteksi LockService
  */
 function doPost(e) {
-  const lock = LockService.getScriptLock();
+  let lock = null;
   let lockAcquired = false;
   try {
+    lock = LockService.getScriptLock();
     lockAcquired = lock.tryLock(15000);
     if (!lockAcquired) {
       return jsonResponse({
+        success: false,
         status: 'error',
         message: 'Server sedang sibuk memproses antrean penyimpanan lain. Silakan coba beberapa detik lagi.'
       });
     }
     __activeScriptLockDepth++;
 
-    const payload = JSON.parse(e.postData.contents);
-    const action = String(payload.action || '').trim();
-    const token = String(payload.token || '').trim();
+    const rawBody = e && e.postData && typeof e.postData.contents === 'string'
+      ? e.postData.contents.trim()
+      : '';
+    if (!rawBody) {
+      return jsonResponse({
+        success: false,
+        status: 'error',
+        code: 400,
+        message: 'Body permintaan POST kosong atau tidak valid.'
+      });
+    }
+    const payload = JSON.parse(rawBody);
+    const action = String(payload && payload.action ? payload.action : '').trim();
+    const token = String(payload && payload.token ? payload.token : '').trim();
 
     // ==================== AUTH & SESSION ENDPOINTS (ISOLATED AUTH SPREADSHEET) ====================
     if (action === 'login') {
@@ -7753,6 +8624,23 @@ function doPost(e) {
 
     if (action === 'deleteDspRecord') {
       return handleDeleteDspRecord(token, payload);
+    }
+
+    // ==================== MODUL BA ASISTENSI DSP (BIMTEK — SPREADSHEET TERPISAH) ====================
+    if (action === 'getBaAsistensiDsp') {
+      return handleGetBaAsistensiDspRequest(token, payload);
+    }
+
+    if (action === 'createBaAsistensiDsp') {
+      return handleCreateBaAsistensiDsp(token, payload);
+    }
+
+    if (action === 'updateBaAsistensiDsp') {
+      return handleUpdateBaAsistensiDsp(token, payload);
+    }
+
+    if (action === 'deleteBaAsistensiDsp') {
+      return handleDeleteBaAsistensiDsp(token, payload);
     }
 
     // ==================== MODUL AGENDA KEGIATAN (SPREADSHEET TERPISAH) ====================
@@ -8153,6 +9041,7 @@ function doPost(e) {
     let actorUser = null;
     if (
       action === 'addSuratKeluar' ||
+      action === 'createSuratKeluar' ||
       action === 'updateSuratKeluar' ||
       action === 'addBAJasaTerkait' ||
       action === 'updateBAJasaTerkait' ||
@@ -8160,6 +9049,7 @@ function doPost(e) {
     ) {
       const moduleMap = {
         addSuratKeluar: { mod: 'SURAT_KELUAR', act: 'CREATE' },
+        createSuratKeluar: { mod: 'SURAT_KELUAR', act: 'CREATE' },
         updateSuratKeluar: { mod: 'SURAT_KELUAR', act: 'UPDATE' },
         addBAJasaTerkait: { mod: 'BA_JASA', act: 'CREATE' },
         updateBAJasaTerkait: { mod: 'BA_JASA', act: 'UPDATE' },
@@ -8174,18 +9064,20 @@ function doPost(e) {
     const ss = getOperationalSpreadsheet();
 
     // 1. Tambah Surat Keluar Multi-Tahun (A:K = 11 kolom, mulai Baris 5; auto-create tab tahun baru)
-    if (action === 'addSuratKeluar') {
+    if (action === 'addSuratKeluar' || action === 'createSuratKeluar') {
       const year = resolveYearParam(payload.year, payload.tanggal);
       const sheet = getOrCreateYearlySheet(ss, 'surat', year);
+      const colMap = resolveSuratHeaderColumnsFromSheet_(sheet).colMap;
 
       const numbering = getNextNumbering(sheet, START_ROW_TRANSAKSI);
-      const targetRow = findNextWriteRow(sheet, START_ROW_TRANSAKSI, [2, 3]);
+      const targetRow = findNextWriteRow(sheet, START_ROW_TRANSAKSI, [colMap.nomorSurat, colMap.perihal]);
       const tanggalObj = parseSafeDate(payload.tanggal);
       const nomorSurat = formatNomorSurat(numbering.nextDocSeq, tanggalObj);
 
       const perihal = String(payload.perihal || '').trim();
       const dari = String(payload.dari || 'Kasubdit 5').trim();
-      const kepada = String(payload.kepada || 'Dir Bandara').trim();
+      const hasKepadaPayload = Object.prototype.hasOwnProperty.call(payload, 'kepada') && payload.kepada !== undefined && payload.kepada !== null;
+      const kepada = hasKepadaPayload ? String(payload.kepada).trim() : 'Dir Bandara';
       const konseptor = String(payload.konseptor || '').trim();
 
       let linkND = '';
@@ -8206,22 +9098,37 @@ function doPost(e) {
         linkAccHukum = saveBase64File(payload.fileAccHukum, PARENT_FOLDER_SURAT_ID, `AccHukum_${year}_${numbering.nextDocSeq}_${konseptor || 'Subdit5'}.pdf`);
       }
 
-      const rowValues = [
-        numbering.nextRowNo,
-        tanggalObj,
-        nomorSurat,
-        perihal,
-        dari,
-        kepada,
-        konseptor,
-        linkND,
-        linkSuratDirektur,
-        linkSuratDirjen,
-        linkAccHukum
-      ];
+      const writeColCount = Math.max(
+        SURAT_TOTAL_COLS,
+        colMap.no + 1,
+        colMap.tanggal + 1,
+        colMap.nomorSurat + 1,
+        colMap.perihal + 1,
+        colMap.dari + 1,
+        colMap.kepada >= 0 ? colMap.kepada + 1 : 0,
+        colMap.konseptor + 1,
+        colMap.linkND + 1,
+        colMap.linkSurat + 1,
+        colMap.linkDirjen + 1,
+        colMap.linkHukum + 1
+      );
+      ensureSheetHasColumns_(sheet, writeColCount);
+      const rowValues = new Array(writeColCount);
+      for (let c = 0; c < writeColCount; c++) rowValues[c] = '';
+      rowValues[colMap.no] = numbering.nextRowNo;
+      rowValues[colMap.tanggal] = tanggalObj;
+      rowValues[colMap.nomorSurat] = nomorSurat;
+      rowValues[colMap.perihal] = perihal;
+      rowValues[colMap.dari] = dari;
+      if (colMap.kepada >= 0) rowValues[colMap.kepada] = kepada;
+      rowValues[colMap.konseptor] = konseptor;
+      rowValues[colMap.linkND] = linkND;
+      rowValues[colMap.linkSurat] = linkSuratDirektur;
+      rowValues[colMap.linkDirjen] = linkSuratDirjen;
+      rowValues[colMap.linkHukum] = linkAccHukum;
 
-      sheet.getRange(targetRow, 1, 1, SURAT_TOTAL_COLS).setValues([rowValues]);
-      sheet.getRange(targetRow, 2).setNumberFormat('d mmmm yyyy');
+      sheet.getRange(targetRow, 1, 1, writeColCount).setValues([rowValues]);
+      sheet.getRange(targetRow, colMap.tanggal + 1).setNumberFormat('d mmmm yyyy');
       if (linkND || linkSuratDirektur || linkSuratDirjen || linkAccHukum) {
         invalidateDriveFileIndexCache();
       }
@@ -8232,7 +9139,7 @@ function doPost(e) {
         'Surat Keluar',
         'TAMBAH',
         nomorSurat,
-        'Tambah Surat Keluar ' + year + ' — Perihal: ' + (perihal || '-') + '; Konseptor: ' + (konseptor || '-')
+        'Tambah Surat Keluar ' + year + ' — Perihal: ' + (perihal || '-') + '; Kepada: ' + (kepada || '-') + '; Konseptor: ' + (konseptor || '-')
       );
 
       return jsonResponse({
@@ -8240,6 +9147,7 @@ function doPost(e) {
         message: `Surat Keluar ${year} berhasil disimpan.`,
         year: year,
         nomorSurat: nomorSurat,
+        kepada: kepada,
         rowNumber: targetRow,
         linkND: linkND,
         linkSurat: linkSuratDirektur,
@@ -8248,7 +9156,7 @@ function doPost(e) {
       });
     }
 
-    // 2. Pembaruan Surat Keluar Multi-Tahun (Upload Susulan — hanya menyentuh kolom yang dikirim)
+    // 2. Pembaruan Surat Keluar Multi-Tahun (Edit Kepada & Upload Susulan — hanya menyentuh kolom yang dikirim)
     if (action === 'updateSuratKeluar') {
       const year = resolveYearParam(payload.year, payload.tanggal);
       const sheetName = getYearlySheetName('surat', year);
@@ -8262,38 +9170,54 @@ function doPost(e) {
         return jsonResponse({ status: 'error', message: 'Surat tidak ditemukan pada lembar kerja.' });
       }
 
+      const colMap = resolveSuratHeaderColumnsFromSheet_(sheet).colMap;
       const fileSuffix = String(payload.noUrut || targetRow).replace(/[^a-zA-Z0-9_-]/g, '');
       let linkND = '';
       let linkSurat = '';
       let linkDirjen = '';
       let linkHukum = '';
+      let updatedKepada = null;
+
+      const maxNeededCol = Math.max(
+        colMap.kepada >= 0 ? colMap.kepada + 1 : 0,
+        colMap.linkND + 1,
+        colMap.linkSurat + 1,
+        colMap.linkDirjen + 1,
+        colMap.linkHukum + 1
+      );
+      ensureSheetHasColumns_(sheet, maxNeededCol);
+
+      if (colMap.kepada >= 0 && Object.prototype.hasOwnProperty.call(payload, 'kepada') && payload.kepada !== undefined && payload.kepada !== null) {
+        updatedKepada = String(payload.kepada).trim();
+        sheet.getRange(targetRow, colMap.kepada + 1).setValue(updatedKepada);
+      }
 
       const uploadedSlots = [];
       if (payload.fileNotaKasubdit) {
         linkND = saveBase64File(payload.fileNotaKasubdit, PARENT_FOLDER_ND_ID, `ND_${year}_${fileSuffix}_update.pdf`);
         if (linkND) {
-          sheet.getRange(targetRow, 8).setValue(linkND);
+          sheet.getRange(targetRow, colMap.linkND + 1).setValue(linkND);
           uploadedSlots.push('ND Kasubdit');
         }
       }
       if (payload.fileSuratDirektur) {
         linkSurat = saveBase64File(payload.fileSuratDirektur, PARENT_FOLDER_SURAT_ID, `SuratDir_${year}_${fileSuffix}_update.pdf`);
         if (linkSurat) {
-          sheet.getRange(targetRow, 9).setValue(linkSurat);
+          sheet.getRange(targetRow, colMap.linkSurat + 1).setValue(linkSurat);
           uploadedSlots.push('Surat Direktur');
         }
       }
       if (payload.fileSuratDirjen) {
         linkDirjen = saveBase64File(payload.fileSuratDirjen, PARENT_FOLDER_SURAT_ID, `SuratDirjen_${year}_${fileSuffix}_update.pdf`);
         if (linkDirjen) {
-          sheet.getRange(targetRow, 10).setValue(linkDirjen);
+          sheet.getRange(targetRow, colMap.linkDirjen + 1).setValue(linkDirjen);
           uploadedSlots.push('Surat Dirjen');
         }
       }
       if (payload.fileAccHukum) {
         linkHukum = saveBase64File(payload.fileAccHukum, PARENT_FOLDER_SURAT_ID, `AccHukum_${year}_${fileSuffix}_update.pdf`);
         if (linkHukum) {
-          sheet.getRange(targetRow, 11).setValue(linkHukum);
+          sheet.getRange(targetRow, colMap.linkHukum + 1).setValue(linkHukum);
           uploadedSlots.push('Acc Hukum');
         }
       }
@@ -8302,21 +9226,29 @@ function doPost(e) {
       }
       CacheManager_.invalidateModule('surat_keluar');
 
+      const summaryParts = [];
+      if (updatedKepada !== null) {
+        summaryParts.push('Kepada: ' + (updatedKepada || '-'));
+      }
+      if (uploadedSlots.length > 0) {
+        summaryParts.push('Unggah berkas susulan: ' + uploadedSlots.join(', '));
+      }
       appendActivityLog(
         actorUser,
         'Surat Keluar',
         uploadedSlots.length > 0 ? 'UPLOAD' : 'EDIT',
         String(payload.nomorSurat || ('Baris ' + targetRow)).trim(),
-        uploadedSlots.length > 0
-          ? 'Unggah berkas susulan (' + year + '): ' + uploadedSlots.join(', ')
+        summaryParts.length > 0
+          ? 'Perbarui Surat Keluar (' + year + ') — ' + summaryParts.join('; ')
           : 'Memperbarui data Surat Keluar (' + year + ')'
       );
 
       return jsonResponse({
         status: 'success',
-        message: 'Dokumen surat berhasil diperbarui.',
+        message: 'Data Surat Keluar berhasil diperbarui.',
         year: year,
         nomorSurat: payload.nomorSurat,
+        kepada: updatedKepada !== null ? updatedKepada : undefined,
         rowNumber: targetRow,
         linkND: linkND,
         linkSurat: linkSurat,
@@ -8516,13 +9448,31 @@ function doPost(e) {
       });
     }
 
-    return jsonResponse({ status: 'error', message: 'Aksi POST tidak dikenali.' });
+    return jsonResponse({ success: false, status: 'error', message: 'Aksi POST tidak dikenali.' });
   } catch (err) {
-    return jsonResponse({ status: 'error', message: err.toString() });
+    if (typeof console !== 'undefined' && typeof console.error === 'function') {
+      console.error('doPost ERROR:', err && err.stack ? err.stack : String(err));
+    }
+    Logger.log('doPost ERROR: ' + (err && err.stack ? err.stack : String(err)));
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        success: false,
+        status: 'error',
+        message: String(err && err.message ? err.message : err)
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
   } finally {
     if (lockAcquired) {
       __activeScriptLockDepth = Math.max(0, __activeScriptLockDepth - 1);
-      lock.releaseLock();
+      try {
+        if (lock && typeof lock.releaseLock === 'function') {
+          lock.releaseLock();
+        }
+      } catch (relErr) {
+        if (typeof console !== 'undefined' && typeof console.error === 'function') {
+          console.error('doPost releaseLock warning:', relErr && relErr.stack ? relErr.stack : String(relErr));
+        }
+      }
     }
   }
 }
@@ -8531,30 +9481,81 @@ function doPost(e) {
  * Utilitas untuk menyimpan berkas Base64 ke folder Drive dan mengembalikan URL publik
  */
 function saveBase64File(base64Data, parentFolderId, fileName) {
-  try {
-    const splitData = String(base64Data).split(',');
-    const rawData = splitData.length > 1 ? splitData[1] : splitData[0];
-    const decoded = Utilities.base64Decode(rawData);
-    const blob = Utilities.newBlob(decoded, 'application/pdf', fileName);
-
-    let folder;
-    try {
-      folder = DriveApp.getFolderById(parentFolderId);
-    } catch (e) {
-      folder = DriveApp.getRootFolder();
-    }
-
-    const file = folder.createFile(blob);
-    try {
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (shareErr) {
-      Logger.log('Peringatan setSharing (lanjut dengan izin folder default): ' + shareErr.toString());
-    }
-    return file.getUrl();
-  } catch (err) {
-    Logger.log('Gagal menyimpan file: ' + err.toString());
-    return '';
+  const inputStr = String(base64Data || '').trim();
+  if (!inputStr) {
+    throw new Error('Data berkas unggahan kosong.');
   }
+  const safeFileName = String(fileName || ('dokumen_' + Date.now() + '.pdf')).trim();
+  let mimeType = 'application/pdf';
+  let rawData = inputStr;
+  const commaIdx = inputStr.indexOf(',');
+  if (commaIdx !== -1) {
+    const headerPart = inputStr.slice(0, commaIdx);
+    const mimeMatch = headerPart.match(/^data:([^;]+);base64$/i);
+    if (mimeMatch && mimeMatch[1]) {
+      mimeType = String(mimeMatch[1]).trim();
+    }
+    rawData = inputStr.slice(commaIdx + 1);
+  }
+  rawData = rawData.replace(/\s+/g, '');
+  if (!rawData) {
+    throw new Error('Isi Base64 berkas "' + safeFileName + '" kosong atau tidak valid.');
+  }
+
+  let decoded;
+  try {
+    decoded = Utilities.base64Decode(rawData);
+  } catch (decodeErr) {
+    if (typeof console !== 'undefined' && typeof console.error === 'function') {
+      console.error('saveBase64File decode ERROR:', decodeErr && decodeErr.stack ? decodeErr.stack : String(decodeErr));
+    }
+    throw new Error('Gagal mendekode berkas Base64 "' + safeFileName + '": ' + String(decodeErr && decodeErr.message ? decodeErr.message : decodeErr));
+  }
+
+  const blob = Utilities.newBlob(decoded, mimeType, safeFileName);
+  let folder = null;
+  const targetFolderId = String(parentFolderId || '').trim();
+  if (targetFolderId) {
+    try {
+      folder = DriveApp.getFolderById(targetFolderId);
+    } catch (folderErr) {
+      if (typeof console !== 'undefined' && typeof console.error === 'function') {
+        console.error('saveBase64File getFolderById warning (' + targetFolderId + '):', folderErr && folderErr.stack ? folderErr.stack : String(folderErr));
+      }
+      Logger.log('Peringatan akses folder Drive (' + targetFolderId + '), mencoba fallback root folder: ' + String(folderErr));
+      try {
+        folder = DriveApp.getRootFolder();
+      } catch (rootErr) {
+        if (typeof console !== 'undefined' && typeof console.error === 'function') {
+          console.error('saveBase64File DriveApp ERROR:', rootErr && rootErr.stack ? rootErr.stack : String(rootErr));
+        }
+        throw new Error(
+          'Gagal mengakses Google Drive untuk mengunggah "' + safeFileName +
+          '". Jalankan fungsi testDriveUpload() satu kali di Apps Script Editor untuk otorisasi ulang izin Drive. Detail: ' +
+          String(folderErr && folderErr.message ? folderErr.message : folderErr)
+        );
+      }
+    }
+  } else {
+    folder = DriveApp.getRootFolder();
+  }
+
+  let file;
+  try {
+    file = folder.createFile(blob);
+  } catch (createErr) {
+    if (typeof console !== 'undefined' && typeof console.error === 'function') {
+      console.error('saveBase64File createFile ERROR:', createErr && createErr.stack ? createErr.stack : String(createErr));
+    }
+    throw new Error('Gagal menyimpan berkas "' + safeFileName + '" ke Google Drive: ' + String(createErr && createErr.message ? createErr.message : createErr));
+  }
+
+  try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (shareErr) {
+    Logger.log('Peringatan setSharing (lanjut dengan izin folder default): ' + shareErr.toString());
+  }
+  return file.getUrl();
 }
 
 /**
@@ -8725,5 +9726,65 @@ function testSheetsApiEngine() {
     ' | Cache normal=' + report.cacheTest.normalOk + ', chunked=' + report.cacheTest.chunkedOk + ' (' + report.cacheTest.chunkParts + ' parts)' +
     ' | Total=' + report.totalDurationMs + 'ms'
   );
+  return report;
+}
+
+/**
+ * Utility diagnostik (0 parameter): jalankan satu kali dari Apps Script Editor
+ * untuk memicu otorisasi ulang DriveApp dan memverifikasi validitas seluruh folder unggahan aktif.
+ */
+function testDriveUpload() {
+  const targets = [
+    { key: 'PARENT_FOLDER_ND_ID', label: 'Folder Nota Dinas (ND Kasubdit)', folderId: PARENT_FOLDER_ND_ID },
+    { key: 'PARENT_FOLDER_SURAT_ID', label: 'Folder Surat Keluar (Direktur/Dirjen/Hukum)', folderId: PARENT_FOLDER_SURAT_ID },
+    { key: 'PARENT_FOLDER_BA_ID', label: 'Folder BA Verifikasi Lapangan Jasa Terkait', folderId: PARENT_FOLDER_BA_ID }
+  ];
+  const results = [];
+  let allAccessible = true;
+
+  for (let i = 0; i < targets.length; i++) {
+    const item = targets[i];
+    const entry = {
+      key: item.key,
+      label: item.label,
+      folderId: item.folderId,
+      accessible: false,
+      folderName: '',
+      folderUrl: '',
+      error: ''
+    };
+    try {
+      const folder = DriveApp.getFolderById(item.folderId);
+      entry.accessible = true;
+      entry.folderName = typeof folder.getName === 'function' ? String(folder.getName() || '') : '';
+      entry.folderUrl = typeof folder.getUrl === 'function' ? String(folder.getUrl() || '') : '';
+      const okLine = '[testDriveUpload] OK | ' + entry.key + ' (' + entry.folderId + ') -> ' + (entry.folderName || '(tanpa nama)');
+      Logger.log(okLine);
+      if (typeof console !== 'undefined' && typeof console.log === 'function') {
+        console.log(okLine);
+      }
+    } catch (err) {
+      allAccessible = false;
+      entry.error = String(err && err.message ? err.message : err);
+      const errLine = '[testDriveUpload] GAGAL | ' + entry.key + ' (' + entry.folderId + ') -> ' + entry.error;
+      Logger.log(errLine);
+      if (typeof console !== 'undefined' && typeof console.error === 'function') {
+        console.error(errLine);
+      }
+    }
+    results.push(entry);
+  }
+
+  const report = {
+    success: allAccessible,
+    status: allAccessible ? 'success' : 'error',
+    checkedAt: formatIsoNow(),
+    allAccessible: allAccessible,
+    folders: results
+  };
+  Logger.log('[testDriveUpload] Ringkasan: allAccessible=' + allAccessible + ', totalFolders=' + results.length);
+  if (typeof console !== 'undefined' && typeof console.log === 'function') {
+    console.log('[testDriveUpload] Ringkasan:', JSON.stringify(report));
+  }
   return report;
 }
