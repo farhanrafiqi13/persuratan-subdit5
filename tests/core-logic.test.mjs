@@ -67,8 +67,49 @@ function createMockSheet(name, initialRows = [], richLinks = {}, formulas = {}) 
       rows.splice(idx, 0, []);
       return this;
     },
+    getDataRange() {
+      return this.getRange(1, 1, Math.max(1, rows.length), Math.max(1, this.getLastColumn()));
+    },
+    getMergedRanges() {
+      return mergedRanges.map((m) => this.getRange(m.row, m.col, m.numRows, m.numCols));
+    },
     getRange(row, col, numRows = 1, numCols = 1) {
+      const sheetRef = this;
+      const rEnd = row + numRows - 1;
+      const cEnd = col + numCols - 1;
+      const findIntersectingMerges = () => mergedRanges.filter((m) => {
+        const mRowEnd = m.row + m.numRows - 1;
+        const mColEnd = m.col + m.numCols - 1;
+        return !(mRowEnd < row || m.row > rEnd || mColEnd < col || m.col > cEnd);
+      });
       return {
+        getRow() {
+          return row;
+        },
+        getColumn() {
+          return col;
+        },
+        getNumRows() {
+          return numRows;
+        },
+        getNumColumns() {
+          return numCols;
+        },
+        getLastRow() {
+          return rEnd;
+        },
+        getLastColumn() {
+          return cEnd;
+        },
+        getCell(relRow, relCol) {
+          return sheetRef.getRange(row + relRow - 1, col + relCol - 1, 1, 1);
+        },
+        isPartOfMerge() {
+          return findIntersectingMerges().length > 0;
+        },
+        getMergedRanges() {
+          return findIntersectingMerges().map((m) => sheetRef.getRange(m.row, m.col, m.numRows, m.numCols));
+        },
         getValue() {
           const val = rows[row - 1]?.[col - 1];
           return val === undefined ? '' : val;
@@ -80,6 +121,27 @@ function createMockSheet(name, initialRows = [], richLinks = {}, formulas = {}) 
             for (let c = 0; c < numCols; c++) {
               const val = rows[row - 1 + r]?.[col - 1 + c];
               line.push(val === undefined ? '' : val);
+            }
+            out.push(line);
+          }
+          return out;
+        },
+        getDisplayValues() {
+          const out = [];
+          for (let r = 0; r < numRows; r++) {
+            const line = [];
+            for (let c = 0; c < numCols; c++) {
+              const val = rows[row - 1 + r]?.[col - 1 + c];
+              if (val === undefined || val === null) {
+                line.push('');
+              } else if (val instanceof Date && !Number.isNaN(val.getTime())) {
+                const y = val.getUTCFullYear();
+                const m = String(val.getUTCMonth() + 1).padStart(2, '0');
+                const d = String(val.getUTCDate()).padStart(2, '0');
+                line.push(`${y}-${m}-${d}`);
+              } else {
+                line.push(String(val));
+              }
             }
             out.push(line);
           }
@@ -2631,13 +2693,13 @@ test('Layer 1 & 2 Backend: MODULE_REGISTRY, SheetsEngine_ v4 batchGet + 429 retr
   const MODULE_REGISTRY = vm.runInContext('MODULE_REGISTRY', ctx);
   const SheetsEngine_ = vm.runInContext('SheetsEngine_', ctx);
   const CacheManager_ = vm.runInContext('CacheManager_', ctx);
-  const activeKeys = ['surat_keluar', 'agenda', 'dsp', 'ba_asistensi_dsp', 'ba_jaster', 'master_bandara', 'dashboard_summary'];
-  const futureKeys = ['tarif', 'los', 'konsesi', 'pengawasan', 'ss_bubu', 'ba_asistensi_jaster'];
+  const activeKeys = ['surat_keluar', 'agenda', 'dsp', 'ba_asistensi_dsp', 'ba_jaster', 'tarif', 'master_bandara', 'dashboard_summary'];
+  const futureKeys = ['los', 'konsesi', 'pengawasan', 'ss_bubu', 'ba_asistensi_jaster'];
   for (const k of activeKeys) {
     assert.equal(MODULE_REGISTRY[k].enabled, true, `Active module ${k} must be enabled`);
     assert.ok(MODULE_REGISTRY[k].ttlSeconds >= 300);
   }
-  assert.equal(MODULE_REGISTRY.master_bandara.ttlSeconds, 600);
+  assert.equal(MODULE_REGISTRY.master_bandara.ttlSeconds, 21600);
   assert.equal(MODULE_REGISTRY.dsp.fallbackId, '1m6V4FQkq_VB-LVY3yhF-ynnEqhDtyOmZyMT50PJfbmE');
   assert.equal(MODULE_REGISTRY.agenda.fallbackId, '1zVumk-UiR2qvYj7fso48Mz98YEIvsdOO4fhTomKmi2I');
   for (const k of futureKeys) {
@@ -3351,5 +3413,857 @@ test('Upload Hardening, doPost Top-Level Catch, ADMIN/OWNER Upload, Dynamic ND/S
   assert.ok(driveTestFail.folders.every((f) => f.accessible === false && f.error));
 });
 
+test('BA Asistensi DSP: getDspBandaraList_ & getBaAsistensiDsp lock Bandar Udara dropdown strictly to DSP tab Bandar Udara', () => {
+  const dspBandaraSheet = createMockSheet('Bandar Udara', [
+    ['DAFTAR BANDAR UDARA TARGET DSP'],
+    ['Kode IATA', 'Nama Bandara', 'Latitude', 'Longitude', 'Provinsi / Wilayah', 'Pengelola'],
+    ['SUB', 'Juanda', '-7,3798', '112,7868', 'Jawa Timur', 'PT AP Indonesia'],
+    ['CGK', 'Soekarno-Hatta', '-6,1256', '106,6559', 'Banten', 'PT AP Indonesia'],
+    ['', 'Bandara Perintis X', '-3,1100', '138,1200', 'Papua', 'UPBU'],
+    ['CGK', 'Soekarno-Hatta', '-6,1256', '106,6559', 'Banten', 'PT AP Indonesia'],
+  ]);
+  const mainMasterSheet = createMockSheet('Master Bandara', [
+    ['Kode IATA', 'Nama Bandara', 'Latitude', 'Longitude', 'Provinsi', 'Pengelola'],
+    ['ZZZ', 'Bandara Khusus Master Utama Saja', '-1,0', '100,0', 'Aceh', 'Khusus'],
+  ]);
+  const baAsistensi2026 = createMockSheet('2026', [
+    ['PENOMORAN BA BIMTEK DSP'],
+    ['NO', 'NOMOR BIMTEK', 'BANDAR UDARA', 'KODE', 'TANGGAL', 'TIM', 'KET'],
+    [1, '001/BA-DSP/SUBDIT.5/III/2026', 'Juanda', 'SUB', '2026-03-10', 'Tim A', 'Selesai'],
+  ]);
+  const baSsId = 'mock-ba-asistensi-ss-id';
+  const ctx = loadCodeGsSandbox(
+    { 'Master Bandara': mainMasterSheet },
+    {
+      dspSheetsMap: { 'Bandar Udara': dspBandaraSheet },
+      extraSpreadsheetsById: {
+        [baSsId]: {
+          getId: () => baSsId,
+          getName: () => 'BA Bimtek DSP',
+          getSheets: () => [baAsistensi2026],
+          getSheetByName: (n) => (n === '2026' ? baAsistensi2026 : null),
+          insertSheet: () => baAsistensi2026,
+        },
+      },
+      scriptProperties: {
+        SHEET_ID_BA_ASISTENSI_DSP: baSsId,
+      },
+    }
+  );
 
+  const ownerLogin = postJson(ctx, { action: 'login', nip: '200104132023101004', password: ['1', '2', '3', '4', '5', '6'].join('') });
+  assert.equal(ownerLogin.status, 'success');
 
+  const res = JSON.parse(ctx.doGet({
+    parameter: { action: 'getBaAsistensiDsp', token: ownerLogin.token, year: '2026' },
+  }).getContent());
+
+  assert.equal(res.status, 'success');
+  assert.ok(Array.isArray(res.dspBandaraList), 'getBaAsistensiDsp must include dspBandaraList');
+  assert.equal(res.dspBandaraList.length, 3, 'Duplicate airport rows must be deduplicated');
+  assert.deepEqual(
+    res.dspBandaraList.map((b) => b.namaBandara),
+    ['Bandara Perintis X', 'Juanda', 'Soekarno-Hatta'],
+    'dspBandaraList must be sorted A-Z by namaBandara'
+  );
+  assert.equal(res.dspBandaraList[0].kodeIata, '');
+  assert.equal(res.dspBandaraList[1].kodeIata, 'SUB');
+  assert.equal(res.dspBandaraList[2].kodeIata, 'CGK');
+  assert.equal(
+    res.dspBandaraList.some((b) => b.namaBandara.includes('Master Utama Saja')),
+    false,
+    'Must NOT fall back to Sheet Utama Master Bandara'
+  );
+});
+
+test('Tarif Jasa Kebandarudaraan: SheetsEngine_.getSheetMerges, 6 official tabs parsing, RBAC BUBU 24h, safe merge-anchor update & dashboard summary', () => {
+  const tarifSsId = 'mock-tarif-ss-id';
+
+  // Tab 1: PT AP INDONESIA (with Soekarno Hatta multi-terminal parent + vertical merges on A, B, D)
+  const apIndo = createMockSheet('PT AP INDONESIA', [
+    ['TARIF JASA KEBANDARUDARAAN'],
+    ['PT ANGKASA PURA INDONESIA'],
+    ['No.', 'Bandar Udara', 'Jenis Layanan', 'Dasar Penetapan', 'Tarif Eksisting', ''],
+    ['', '', '', '', 'Domestik', 'Internasional'],
+    [1, 'Soekarno Hatta (CGK)', '', '', '', ''],
+    ['', 'Terminal 1', 'PJP2U', 'KEP-01/2024', 'Rp 108.000', '-'],
+    ['', '', 'Garbarata', '', 'Rp 500.000', 'USD 50'],
+    ['', 'Terminal 2', 'PJP2U', '', 'Rp 118.000', 'Rp 230.000'],
+    ['', '', 'Check In Counter', '', 'Rp 15.000', 'USD 2.50'],
+    [2, 'Juanda (SUB)', 'PJP4U', 'KEP-02/2024', 'Rp 8.500 / ton', 'USD 1.25 / ton'],
+  ]);
+  // Merge No. (col 1) across rows 5..9, Bandar Udara Terminal 1 (col 2) across 6..7, Terminal 2 across 8..9, Dasar Penetapan (col 4) across 6..9
+  apIndo.getRange(5, 1, 5, 1).merge();
+  apIndo.getRange(6, 2, 2, 1).merge();
+  apIndo.getRange(8, 2, 2, 1).merge();
+  apIndo.getRange(6, 4, 4, 1).merge();
+
+  // Tab 2: PT AP AVIASI (dotted No. "1.")
+  const apAviasi = createMockSheet('PT AP AVIASI', [
+    ['TARIF PT AP AVIASI'],
+    [''],
+    ['No.', 'Bandar Udara', 'Jenis Layanan', 'Dasar Penetapan', 'Tarif Eksisting', ''],
+    ['', '', '', '', 'Domestik', 'Internasional'],
+    ['1.', 'Kualanamu (KNO)', 'PJP2U', 'SK-KNO/2025', 'Rp 100.000', 'Rp 230.000'],
+    ['', '', 'JKP2U', '', 'Rp 25.000', 'USD 3'],
+  ]);
+  apAviasi.getRange(5, 1, 2, 1).merge();
+  apAviasi.getRange(5, 2, 2, 1).merge();
+  apAviasi.getRange(5, 4, 2, 1).merge();
+
+  // Tab 3: PT BIB BATAM
+  const bibBatam = createMockSheet('PT BIB BATAM', [
+    ['TARIF PT BIB BATAM'],
+    [''],
+    ['No.', 'Bandar Udara', 'Jenis Layanan', 'Dasar Penetapan', 'Tarif Eksisting', ''],
+    ['', '', '', '', 'Domestik', 'Internasional'],
+    [1, 'Hang Nadim (BTH)', 'PJP2U', 'SK-BIB/2024', 'Rp 80.000', 'Rp 200.000'],
+  ]);
+
+  // Tab 4: PT SDhI (leading blank rows, no data rows yet - must return 0 items cleanly)
+  const sdhi = createMockSheet('PT SDhI', [
+    [''],
+    ['TARIF PT SDhI'],
+    ['No.', 'Bandar Udara', 'Jenis Layanan', 'Dasar Penetapan', 'Tarif Eksisting', ''],
+    ['', '', '', '', 'Domestik', 'Internasional'],
+    ['', '', '', '', '', ''],
+    ['', '', '', '', '', ''],
+  ]);
+
+  // Tab 5: BLU (7 columns with Keterangan)
+  const blu = createMockSheet('BLU', [
+    ['TARIF BLU'],
+    [''],
+    ['No.', 'Bandar Udara', 'Jenis Layanan', 'Dasar Penetapan', 'Tarif Eksisting', '', 'Keterangan'],
+    ['', '', '', '', 'Domestik', 'Internasional', ''],
+    [1, 'Radin Inten II (TKG)', 'PJP2U', 'PMK-10/2024', 'Rp 50.000', '-', 'Berlaku sejak Jan 2024'],
+  ]);
+
+  // Tab 6: UPBU (7 columns with Keterangan)
+  const upbu = createMockSheet('UPBU', [
+    ['TARIF UPBU'],
+    [''],
+    ['No.', 'Bandar Udara', 'Jenis Layanan', 'Dasar Penetapan', 'Tarif Eksisting', '', 'Keterangan'],
+    ['', '', '', '', 'Domestik', 'Internasional', ''],
+    [1, 'Kelas I Utama', 'PJP2U', 'PP 15/2016', 'Rp 30.000', 'Rp 100.000', 'PNBP Kemenhub'],
+  ]);
+
+  // Unofficial tab that MUST be ignored
+  const apiPjp4u = createMockSheet('API PJP4U', [
+    ['IGNORED TAB'],
+    [''],
+    ['No.', 'Bandar Udara', 'Jenis Layanan', 'Dasar Penetapan', 'Tarif Eksisting', ''],
+    ['', '', '', '', 'Domestik', 'Internasional'],
+    [1, 'Tab Tidak Resmi', 'PJP4U', 'X', 'Rp 999.999', '-'],
+  ]);
+
+  const tarifSheets = {
+    'PT AP INDONESIA': apIndo,
+    'PT AP AVIASI': apAviasi,
+    'PT BIB BATAM': bibBatam,
+    'PT SDhI': sdhi,
+    BLU: blu,
+    UPBU: upbu,
+    'API PJP4U': apiPjp4u,
+  };
+
+  let sheetsApiGetCalls = 0;
+  const ctx = loadCodeGsSandbox(
+    {},
+    {
+      extraSpreadsheetsById: {
+        [tarifSsId]: {
+          getId: () => tarifSsId,
+          getName: () => 'Tarif Jasa Kebandarudaraan',
+          getSheets: () => Object.values(tarifSheets),
+          getSheetByName: (n) => tarifSheets[n] || null,
+          insertSheet: (n) => {
+            tarifSheets[n] = createMockSheet(n, []);
+            return tarifSheets[n];
+          },
+        },
+      },
+      scriptProperties: {
+        SHEET_ID_TARIF: tarifSsId,
+      },
+      mockSheetsApi: {
+        Spreadsheets: {
+          get: (id) => {
+            sheetsApiGetCalls += 1;
+            if (id !== tarifSsId) return { sheets: [] };
+            return {
+              sheets: Object.values(tarifSheets).map((sh) => ({
+                properties: { title: sh.getName() },
+                merges: sh.mergedRanges.map((m) => ({
+                  startRowIndex: m.row - 1,
+                  endRowIndex: m.row - 1 + m.numRows,
+                  startColumnIndex: m.col - 1,
+                  endColumnIndex: m.col - 1 + m.numCols,
+                })),
+              })),
+            };
+          },
+          Values: {
+            batchGet: (id, params) => {
+              if (id !== tarifSsId) throw new Error('Mock Sheets API only handles Tarif spreadsheet in this test');
+              const ranges = Array.isArray(params.ranges) ? params.ranges : [];
+              return {
+                valueRanges: ranges.map((rng) => {
+                  const m = String(rng).match(/^'([^']+)'/);
+                  const tabName = m ? m[1] : String(rng).split('!')[0];
+                  const sh = tarifSheets[tabName];
+                  return {
+                    range: rng,
+                    values: sh ? sh.rows.map((r) => r.map((v) => (v === undefined || v === null ? '' : String(v)))) : [],
+                  };
+                }),
+              };
+            },
+          },
+        },
+      },
+    }
+  );
+
+  // Verify SheetsEngine_.getSheetMerges (Sheets API v4 path)
+  const SheetsEngine_ = vm.runInContext('SheetsEngine_', ctx);
+  const mergesApi = SheetsEngine_.getSheetMerges(tarifSsId, ['PT AP INDONESIA']);
+  assert.ok(sheetsApiGetCalls >= 1, 'Sheets API v4 getSheetMerges must be called');
+  assert.equal(mergesApi['PT AP INDONESIA'].length, 4);
+
+  // Verify SheetsEngine_.getSheetMerges fallback when Sheets API fails
+  const savedSheets = ctx.Sheets;
+  ctx.Sheets = undefined;
+  const mergesFallback = SheetsEngine_.getSheetMerges(tarifSsId, ['PT AP INDONESIA']);
+  assert.equal(mergesFallback['PT AP INDONESIA'].length, 4, 'SpreadsheetApp fallback must return identical merge rectangles');
+  ctx.Sheets = savedSheets;
+
+  // Login OWNER and USER
+  const ownerLogin = postJson(ctx, { action: 'login', nip: '200104132023101004', password: ['1', '2', '3', '4', '5', '6'].join('') });
+  assert.equal(ownerLogin.status, 'success');
+  const userLogin = postJson(ctx, { action: 'login', nip: '198203262005021003', password: ['1', '2', '3', '4', '5', '6'].join('') });
+  assert.equal(userLogin.status, 'success');
+
+  // 1. OWNER gets all 6 official tabs, ignores API PJP4U, resolves merges + parentBandara + exact FORMATTED_VALUE
+  const ownerTarif = JSON.parse(ctx.doGet({
+    parameter: { action: 'getTarifData', token: ownerLogin.token, category: 'ALL' },
+  }).getContent());
+  assert.equal(ownerTarif.status, 'success');
+  assert.equal(ownerTarif.canEdit, true);
+  assert.equal(ownerTarif.bubuLocked, false);
+  assert.deepEqual(
+    ownerTarif.tabs.map((t) => t.sheetName),
+    ['PT AP INDONESIA', 'PT AP AVIASI', 'PT BIB BATAM', 'PT SDhI', 'BLU', 'UPBU'],
+    'Must expose ONLY the 6 official tabs and ignore API PJP4U'
+  );
+  assert.equal(ownerTarif.items.some((it) => it.sheetName === 'API PJP4U'), false);
+
+  const apIndoItems = ownerTarif.items.filter((it) => it.sheetName === 'PT AP INDONESIA');
+  assert.equal(apIndoItems.length, 5);
+  const t1Pjp2u = apIndoItems.find((it) => it.rowIndex === 6);
+  const t2Checkin = apIndoItems.find((it) => it.rowIndex === 9);
+  assert.equal(t1Pjp2u.parentBandara, 'Soekarno Hatta (CGK)');
+  assert.equal(t1Pjp2u.bandarUdara, 'Terminal 1');
+  assert.equal(t1Pjp2u.dasarPenetapan, 'KEP-01/2024');
+  assert.equal(t1Pjp2u.dasarAnchorRow, 6);
+  assert.equal(t1Pjp2u.dasarMergeSpan, 4);
+  assert.equal(t1Pjp2u.tarifDomestik, 'Rp 108.000');
+  assert.equal(t1Pjp2u.serviceGroup, 'PJP2U');
+  assert.equal(t2Checkin.parentBandara, 'Soekarno Hatta (CGK)');
+  assert.equal(t2Checkin.bandarUdara, 'Terminal 2');
+  assert.equal(t2Checkin.dasarPenetapan, 'KEP-01/2024');
+  assert.equal(t2Checkin.dasarAnchorRow, 6);
+  assert.equal(t2Checkin.tarifInternasional, 'USD 2.50');
+  assert.equal(t2Checkin.serviceGroup, 'Check In Counter');
+
+  const knoItems = ownerTarif.items.filter((it) => it.sheetName === 'PT AP AVIASI');
+  assert.equal(knoItems[0].no, '1', 'Dotted No. "1." must normalize to "1"');
+  assert.equal(knoItems[1].bandarUdara, 'Kualanamu (KNO)');
+  assert.equal(knoItems[1].serviceGroup, 'JKP2U');
+
+  const sdhiTabMeta = ownerTarif.tabs.find((t) => t.sheetName === 'PT SDhI');
+  assert.equal(sdhiTabMeta.totalRows, 0, 'PT SDhI with blank rows must return 0 items cleanly');
+
+  const bluItem = ownerTarif.items.find((it) => it.sheetName === 'BLU');
+  assert.equal(bluItem.keterangan, 'Berlaku sejak Jan 2024');
+  const upbuItem = ownerTarif.items.find((it) => it.sheetName === 'UPBU');
+  assert.equal(upbuItem.keterangan, 'PNBP Kemenhub');
+
+  // 2. USER without BUBU 24h access gets bubuLocked: true (zero BUBU rows) + full BLU & UPBU + canEdit: false
+  const userTarifLocked = JSON.parse(ctx.doGet({
+    parameter: { action: 'getTarifData', token: userLogin.token, category: 'ALL' },
+  }).getContent());
+  assert.equal(userTarifLocked.status, 'success');
+  assert.equal(userTarifLocked.canEdit, false);
+  assert.equal(userTarifLocked.bubuLocked, true);
+  assert.equal(userTarifLocked.items.some((it) => it.category === 'BUBU'), false, 'Locked USER must NOT receive raw BUBU rows');
+  assert.equal(userTarifLocked.items.filter((it) => it.category === 'BLU').length, 1);
+  assert.equal(userTarifLocked.items.filter((it) => it.category === 'UPBU').length, 1);
+
+  // 3. Approve USER BUBU access (24h persistent) -> USER immediately gets full BUBU rows + expiresAt
+  const reqBubu = postJson(ctx, { action: 'requestBubuAccess', token: userLogin.token });
+  assert.equal(reqBubu.status, 'success');
+  const approveBubu = postJson(ctx, {
+    action: 'processBubuAccess',
+    token: ownerLogin.token,
+    requestId: reqBubu.requestId,
+    decision: 'APPROVED',
+  });
+  assert.equal(approveBubu.status, 'success');
+
+  const userTarifUnlocked = JSON.parse(ctx.doGet({
+    parameter: { action: 'getTarifData', token: userLogin.token, category: 'ALL' },
+  }).getContent());
+  assert.equal(userTarifUnlocked.status, 'success');
+  assert.equal(userTarifUnlocked.canEdit, false);
+  assert.equal(userTarifUnlocked.bubuLocked, false);
+  assert.ok(userTarifUnlocked.bubuAccess && userTarifUnlocked.bubuAccess.hasAccess === true);
+  assert.ok(userTarifUnlocked.items.filter((it) => it.category === 'BUBU').length > 0, 'Approved USER must receive BUBU rows');
+
+  // 4. updateTarifItem RBAC: USER rejected with 403 exact message
+  const userEditDenied = postJson(ctx, {
+    action: 'updateTarifItem',
+    token: userLogin.token,
+    sheetName: 'BLU',
+    rowIndex: 5,
+    tarifDomestik: 'Rp 99.000',
+  });
+  assert.equal(userEditDenied.status, 'error');
+  assert.equal(userEditDenied.code, 403);
+  assert.match(userEditDenied.message, /OWNER dan ADMIN/i);
+
+  // 5. updateTarifItem validation: rejects unofficial tab & header rowIndex < 5
+  const badTab = postJson(ctx, {
+    action: 'updateTarifItem',
+    token: ownerLogin.token,
+    sheetName: 'API PJP4U',
+    rowIndex: 5,
+    tarifDomestik: 'Rp 1',
+  });
+  assert.equal(badTab.status, 'error');
+  assert.equal(badTab.code, 400);
+
+  const badRow = postJson(ctx, {
+    action: 'updateTarifItem',
+    token: ownerLogin.token,
+    sheetName: 'PT AP INDONESIA',
+    rowIndex: 3,
+    tarifDomestik: 'Rp 1',
+  });
+  assert.equal(badRow.status, 'error');
+  assert.equal(badRow.code, 400);
+
+  // 6. OWNER updates merged Dasar Penetapan on row 8 -> must write safely to anchor cell (row 6, col 4) without breaking merge
+  const editMerged = postJson(ctx, {
+    action: 'updateTarifItem',
+    token: ownerLogin.token,
+    sheetName: 'PT AP INDONESIA',
+    rowIndex: 8,
+    dasarPenetapan: 'KEP-99/2026',
+    tarifDomestik: 'Rp 125.000',
+    tarifInternasional: 'Rp 250.000',
+  });
+  assert.equal(editMerged.status, 'success');
+  assert.equal(editMerged.updated.dasarAnchorRow, 6, 'Merged Col D update must target anchor row 6');
+  assert.equal(apIndo.rows[5][3], 'KEP-99/2026', 'Top-left anchor cell (row 6, col 4) must be updated');
+  assert.equal(apIndo.rows[7][3], '', 'Slave cell (row 8, col 4) must stay untouched to preserve merge');
+  assert.equal(apIndo.rows[7][4], 'Rp 125.000', 'Col E updated on row 8');
+  assert.equal(apIndo.rows[7][5], 'Rp 250.000', 'Col F updated on row 8');
+  assert.equal(apIndo.mergedRanges.length, 4, 'Existing merged ranges must remain intact');
+
+  // Verify Log Aktivitas recorded old vs new diff
+  const logSheet = ctx.__authSheetsMap['Log Aktivitas'];
+  assert.ok(logSheet, 'Log Aktivitas sheet must exist');
+  const logSerialized = JSON.stringify(logSheet.rows);
+  assert.match(logSerialized, /KEP-01\/2024/);
+  assert.match(logSerialized, /KEP-99\/2026/);
+  assert.match(logSerialized, /Rp 118\.000/);
+  assert.match(logSerialized, /Rp 125\.000/);
+
+  // 7. Re-read getTarifData after cache invalidation confirms live updated value
+  const afterEdit = JSON.parse(ctx.doGet({
+    parameter: { action: 'getTarifData', token: ownerLogin.token, category: 'BUBU' },
+  }).getContent());
+  const updatedRow8 = afterEdit.items.find((it) => it.sheetName === 'PT AP INDONESIA' && it.rowIndex === 8);
+  assert.equal(updatedRow8.dasarPenetapan, 'KEP-99/2026');
+  assert.equal(updatedRow8.tarifDomestik, 'Rp 125.000');
+
+  // 8. Dashboard summary includes live tarif counts (no raw BUBU data)
+  const dashSummary = JSON.parse(ctx.doGet({
+    parameter: { action: 'getDashboardSummary', token: userLogin.token, year: '2026' },
+  }).getContent());
+  assert.equal(dashSummary.status, 'success');
+  assert.ok(dashSummary.tarif && dashSummary.tarif.totalRateItems >= 10);
+  assert.equal(dashSummary.tarif.bluRateCount, 1);
+  assert.equal(dashSummary.tarif.upbuRateCount, 1);
+  assert.equal(dashSummary.tarif.items, undefined, 'Dashboard summary must not embed raw Tarif rows');
+});
+
+test('Frontend integration checks: BA Asistensi combobox locked to dspBandaraList & Tarif module UI/badges/zero-em-dash', () => {
+  const indexHtml = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf-8');
+  const tarifJs = fs.readFileSync(new URL('../assets/js/tarif-module.js', import.meta.url), 'utf-8');
+  const swJs = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf-8');
+
+  // Tarif module script loaded & precached in Service Worker
+  assert.ok(indexHtml.includes('assets/js/tarif-module.js'), 'index.html must load assets/js/tarif-module.js');
+  assert.ok(swJs.includes('./assets/js/tarif-module.js'), 'sw.js must precache ./assets/js/tarif-module.js');
+
+  // Tarif routes no longer under construction; other placeholder modules remain under construction
+  const ucMatch = indexHtml.match(/const UNDER_CONSTRUCTION_ROUTES = \{[\s\S]*?\n\s*\};/);
+  assert.ok(ucMatch, 'UNDER_CONSTRUCTION_ROUTES object must exist in index.html');
+  const ucBlock = ucMatch[0];
+  assert.ok(!ucBlock.includes("'tarif-blu'"), 'tarif-blu must be removed from UNDER_CONSTRUCTION_ROUTES');
+  assert.ok(!ucBlock.includes("'tarif-upbu'"), 'tarif-upbu must be removed from UNDER_CONSTRUCTION_ROUTES');
+  assert.ok(ucBlock.includes("'los-ba':"), 'LOS must remain under construction');
+  assert.ok(ucBlock.includes("'konsesi-ba':"), 'Konsesi must remain under construction');
+  assert.ok(ucBlock.includes("'jaster-pengawasan':"), 'Jasa Terkait Pengawasan must remain under construction');
+  assert.ok(ucBlock.includes("'ssbubu-ba':"), 'SS BUBU must remain under construction');
+
+  // BA Asistensi combobox wired strictly to dspBandaraList
+  assert.ok(indexHtml.includes('id="baAsistensiBandaraDropdown"'), 'BA Asistensi combobox dropdown must exist');
+  assert.ok(indexHtml.includes('ba_asistensi:dsp_bandara_list'), 'BA Asistensi SWR cache key for dspBandaraList must exist');
+  assert.ok(indexHtml.includes('selectBaAsistensiBandaraOption'), 'BA Asistensi option selector handler must exist');
+
+  // Tarif modals & screenshot studio present
+  assert.ok(indexHtml.includes('id="tarifEditModal"'), 'Tarif Edit modal must exist');
+  assert.ok(indexHtml.includes('id="tarifExportModal"'), 'Tarif Export & Screenshot Studio modal must exist');
+  assert.ok(indexHtml.includes('id="tarifFullscreenOverlay"'), 'Tarif Fullscreen Screenshot overlay must exist');
+
+  // Zero em dashes in tarif-module.js
+  assert.equal(tarifJs.includes('\u2014'), false, 'tarif-module.js must not contain em dash characters');
+});
+
+test('Perf Upgrade 1: 6-hour Cache TTL (21600s), safe chunking (<=75000), console.warn resilience, and warmAllCaches + triggers', () => {
+  const ctx = loadCodeGsSandbox(
+    {
+      'Master Bandara': createMockSheet('Master Bandara', [
+        ['Kode IATA', 'Nama Bandara', 'Latitude', 'Longitude', 'Provinsi / Wilayah', 'Pengelola'],
+        ['CGK', 'Soekarno-Hatta', '-6,1255', '106,6558', 'Banten', 'PT Angkasa Pura Indonesia'],
+      ]),
+      'Surat Keluar 2026': createMockSheet('Surat Keluar 2026', [
+        ['No.', 'Tanggal', 'Nomor Surat', 'Perihal', 'Dari', 'Kepada', 'Konseptor', 'ND', 'Surat', 'Ket'],
+        [1, '2026-04-01', 'UM.001/1/2026', 'Surat Uji Cache', 'Subdit 5', 'Direktur', 'Rosa', 'https://drive.google.com/a', 'https://drive.google.com/b', ''],
+      ]),
+      '2026': createMockSheet('2026', [
+        ['No.', 'Tanggal', 'Nomor BA', 'Nama PT', 'Bandar Udara', 'Link BA', 'PIC'],
+        [1, '2026-04-01', 'BA.001/2026', 'PT Uji Jaster', 'CGK', 'https://drive.google.com/ba', 'Rosa'],
+      ]),
+    },
+    {
+      dspSheetsMap: {
+        'Bandar Udara': createMockSheet('Bandar Udara', [
+          ['Kode IATA', 'Nama Bandara', 'Provinsi / Wilayah', 'Pengelola'],
+          ['CGK', 'Soekarno-Hatta', 'Banten', 'PT Angkasa Pura Indonesia'],
+        ]),
+        "Acceptance '26": createMockSheet("Acceptance '26", [
+          ['No', 'Bandar Udara', 'Nomor Lembar', 'Nomor DSP', 'Tanggal', 'WILKER', 'PIC'],
+          [1, 'Soekarno-Hatta (CGK)', 'SBU/0001/2026', 'DSP-01', '12 April 2026', 'OBU I', 'Rosa'],
+        ]),
+      },
+      agendaSheetsMap: {
+        'Agenda 2027': createMockSheet('Agenda 2027', [
+          ['ID', 'Tanggal', 'Jam Mulai', 'Jam Selesai', 'Acara', 'Tempat', 'Peserta', 'Keterangan', 'CreatedBy', 'CreatedAt'],
+          ['AG-1', '2026-12-29', '09:00', '11:00', 'Rapat Uji Warmer', 'Ruang Rapat 1', '198203262005021003', '', 'OWNER', '2026-04-01'],
+        ]),
+      },
+    }
+  );
+
+  // 1. All MODULE_REGISTRY entries have ttlSeconds === 21600 and cacheTtl === 21600
+  const MODULE_REGISTRY = vm.runInContext('MODULE_REGISTRY', ctx);
+  const CacheManager_ = vm.runInContext('CacheManager_', ctx);
+  for (const [key, cfg] of Object.entries(MODULE_REGISTRY)) {
+    assert.equal(cfg.ttlSeconds, 21600, `MODULE_REGISTRY.${key}.ttlSeconds must be 21600`);
+    assert.equal(cfg.cacheTtl, 21600, `MODULE_REGISTRY.${key}.cacheTtl must be 21600`);
+  }
+  assert.equal(CacheManager_.DEFAULT_TTL_SECONDS, 21600);
+  assert.ok(CacheManager_.CHUNK_SIZE_CHARS <= 75000);
+
+  // 2. CacheManager_.set resilience: catches put/putAll error via console.warn and returns false without throwing
+  const warned = [];
+  const origConsole = ctx.console;
+  ctx.console = {
+    log: () => {},
+    warn: (...args) => warned.push(args.join(' ')),
+    error: () => {},
+  };
+  const origGetScriptCache = ctx.CacheService.getScriptCache;
+  ctx.CacheService.getScriptCache = () => ({
+    get: () => null,
+    getAll: () => ({}),
+    put: () => { throw new Error('Simulated CacheService quota error'); },
+    putAll: () => { throw new Error('Simulated CacheService quota error'); },
+    remove: () => {},
+    removeAll: () => {},
+  });
+  const okOnFail = CacheManager_.set('resilience_test_key', { ok: true }, 21600);
+  assert.equal(okOnFail.stored, false, 'CacheManager_.set must return stored:false on write error instead of throwing');
+  assert.ok(warned.length >= 1, 'CacheManager_.set must log warning via console.warn on failure');
+  ctx.CacheService.getScriptCache = origGetScriptCache;
+  ctx.console = origConsole;
+
+  // 3. warmAllCaches working-hours guard: skips outside Mon-Fri 06:00-19:59 WIB when ignoreSchedule=false
+  const sundayRes = ctx.warmAllCaches(false, { _nowDate: new Date('2026-04-12T03:00:00Z') }); // Minggu 10:00 WIB
+  assert.equal(sundayRes.status, 'skipped');
+  assert.equal(sundayRes.reason, 'outside_working_hours');
+
+  const nightRes = ctx.warmAllCaches(false, { _nowDate: new Date('2026-04-13T14:30:00Z') }); // Senin 21:30 WIB
+  assert.equal(nightRes.status, 'skipped');
+  assert.equal(nightRes.reason, 'outside_working_hours');
+
+  // 4. warmAllCaches lock guard: skips cleanly when script lock is busy
+  const origGetScriptLock = ctx.LockService.getScriptLock;
+  ctx.LockService.getScriptLock = () => ({ tryLock: () => false, releaseLock: () => {} });
+  const busyRes = ctx.warmAllCaches(true);
+  assert.equal(busyRes.status, 'skipped');
+  assert.equal(busyRes.reason, 'lock_busy');
+  ctx.LockService.getScriptLock = origGetScriptLock;
+
+  // 5. warmAllCaches(true) runs sequentially across all 8 modules with per-module isolation
+  const warmRes = ctx.warmAllCaches(true);
+  assert.ok(warmRes.status === 'success' || warmRes.status === 'partial');
+  const allAttempted = [...(warmRes.warmedModules || []), ...(warmRes.failedModules || []).map((f) => f.module)];
+  assert.equal(allAttempted.length, 8);
+  assert.deepEqual(allAttempted, [
+    'master_bandara',
+    'surat_keluar',
+    'agenda',
+    'dsp',
+    'ba_jaster',
+    'ba_asistensi_dsp',
+    'tarif',
+    'dashboard_summary',
+  ]);
+  assert.ok(warmRes.warmedModules.length >= 5, 'Core configured modules must warm cleanly');
+
+  // 6. setupCacheWarmerTrigger & removeCacheWarmerTrigger manage warmAllCaches trigger cleanly
+  const triggers = [];
+  ctx.ScriptApp = {
+    getProjectTriggers: () => triggers.slice(),
+    deleteTrigger: (t) => {
+      const idx = triggers.indexOf(t);
+      if (idx !== -1) triggers.splice(idx, 1);
+    },
+    newTrigger: (fnName) => ({
+      timeBased: () => ({
+        everyMinutes: (mins) => ({
+          create: () => {
+            const tr = { getHandlerFunction: () => fnName, everyMinutes: mins };
+            triggers.push(tr);
+            return tr;
+          },
+        }),
+      }),
+    }),
+  };
+  const setupRes = ctx.setupCacheWarmerTrigger();
+  assert.equal(setupRes.status, 'success');
+  assert.equal(setupRes.intervalMinutes, 15);
+  assert.equal(triggers.length, 1);
+  assert.equal(triggers[0].getHandlerFunction(), 'warmAllCaches');
+
+  const removeRes = ctx.removeCacheWarmerTrigger();
+  assert.equal(removeRes.status, 'success');
+  assert.equal(removeRes.removedCount, 1);
+  assert.equal(triggers.length, 0);
+});
+
+test('Perf Upgrade 2: SheetsEngine_.readSingleRange (429 retry + fallback), DB_Auth_Subdit5 via Sheets API without shared cache, per-request memo, and testSheetsApiEngine', () => {
+  const apiCounters = { getSingle: 0, batchGet: 0, authCalls: 0 };
+  let failSingle429Once = true;
+
+  let authSheetRef = null;
+  const ctx = loadCodeGsSandbox(
+    {
+      'Master Bandara': createMockSheet('Master Bandara', [
+        ['Kode IATA', 'Nama Bandara', 'Latitude', 'Longitude', 'Provinsi / Wilayah', 'Pengelola'],
+        ['CGK', 'Soekarno-Hatta', '-6,1255', '106,6558', 'Banten', 'PT Angkasa Pura Indonesia'],
+      ]),
+    },
+    {
+      mockSheetsApi: {
+        Spreadsheets: {
+          get: () => ({ sheets: [{ properties: { title: 'Master Bandara' } }] }),
+          Values: {
+            get: (ssId, rangeA1) => {
+              apiCounters.getSingle += 1;
+              if (failSingle429Once && String(rangeA1).includes('Master Bandara')) {
+                failSingle429Once = false;
+                throw new Error('429 RESOURCE_EXHAUSTED');
+              }
+              if (ssId === 'mock-private-auth-ss-id') {
+                apiCounters.authCalls += 1;
+                const m = String(rangeA1).match(/^'?([^'!]+)'?/);
+                const tabName = m ? m[1] : String(rangeA1);
+                const sh = authSheetRef && authSheetRef[tabName];
+                return { values: sh ? sh.rows.map((r) => r.map((v) => (v == null ? '' : String(v)))) : [] };
+              }
+              return { values: [['CGK', 'Soekarno-Hatta']] };
+            },
+            batchGet: (ssId, opts) => {
+              apiCounters.batchGet += 1;
+              const ranges = Array.isArray(opts && opts.ranges) ? opts.ranges : [];
+              if (ssId === 'mock-private-auth-ss-id') {
+                apiCounters.authCalls += 1;
+                return {
+                  valueRanges: ranges.map((rng) => {
+                    const m = String(rng).match(/^'?([^'!]+)'?/);
+                    const tabName = m ? m[1] : String(rng);
+                    const sh = authSheetRef && authSheetRef[tabName];
+                    return {
+                      range: rng,
+                      values: sh ? sh.rows.map((r) => r.map((v) => (v == null ? '' : String(v)))) : [],
+                    };
+                  }),
+                };
+              }
+              return {
+                valueRanges: ranges.map((rng) => ({
+                  range: rng,
+                  values: [['Kode IATA', 'Nama Bandara'], ['CGK', 'Soekarno-Hatta']],
+                })),
+              };
+            },
+          },
+        },
+      },
+    }
+  );
+  authSheetRef = ctx.__authSheetsMap;
+
+  // 1. readSingleRange retries once on 429 and returns values
+  const SheetsEngine_ = vm.runInContext('SheetsEngine_', ctx);
+  const singleRes = SheetsEngine_.readSingleRangeDetailed('mock-operational-ss-id', "'Master Bandara'!A1:B2");
+  assert.equal(singleRes.engine, 'sheets_api');
+  assert.equal(singleRes.values.length, 1);
+  assert.ok(apiCounters.getSingle >= 2, 'readSingleRange must retry once on 429');
+
+  // 2. login uses Sheets API v4 for DB_Auth_Subdit5 and NEVER caches Master User in CacheManager_
+  const authBeforeLogin = apiCounters.authCalls;
+  const loginRes = postJson(ctx, { action: 'login', nip: '200104132023101004', password: ['1', '2', '3', '4', '5', '6'].join('') });
+  assert.equal(loginRes.status, 'success');
+  assert.ok(apiCounters.authCalls > authBeforeLogin, 'login must read DB_Auth_Subdit5 via Sheets API v4');
+
+  const cacheKeysAfterLogin = Array.from(ctx.__cacheStore.keys()).join(' ');
+  assert.equal(cacheKeysAfterLogin.includes('Master User'), false, 'DB_Auth_Subdit5 Master User must NEVER be stored in CacheService');
+  assert.equal(cacheKeysAfterLogin.includes('Akses Tarif BUBU'), false, 'Akses Tarif BUBU must NEVER be stored in CacheService');
+
+  // 3. getUsers, getActivityLogs, getNotifications all succeed via Sheets API v4 auth path
+  const usersRes = postJson(ctx, { action: 'getUsers', token: loginRes.token });
+  assert.equal(usersRes.status, 'success');
+  assert.ok(Array.isArray(usersRes.users) && usersRes.users.length >= 2);
+
+  const logsRes = postJson(ctx, { action: 'getActivityLogs', token: loginRes.token });
+  assert.equal(logsRes.status, 'success');
+  assert.ok(Array.isArray(logsRes.logs));
+
+  // 4. testSheetsApiEngine tests both operational sheet and DB_Auth_Subdit5 and reports authEngine + durationMs
+  const diag = ctx.testSheetsApiEngine();
+  assert.equal(diag.status, 'success');
+  assert.equal(diag.authEngine, 'sheets_api');
+  assert.equal(typeof diag.totalDurationMs, 'number');
+  assert.equal(typeof diag.auth.durationMs, 'number');
+  assert.ok(diag.auth && diag.auth.engine === 'sheets_api');
+});
+
+test('Perf Upgrade 3 & 4 Backend: Single getBootstrap (slim payload, 1x auth batchGet) & RBAC-enforced globalSearch', () => {
+  const tarifSsId = 'MOCK_TARIF_BOOT_ID';
+  const apIndo = createMockSheet('PT AP INDONESIA', [
+    ['TARIF BUBU'],
+    [''],
+    ['No.', 'Bandar Udara', 'Jenis Layanan', 'Dasar Penetapan', 'Tarif Eksisting', ''],
+    ['', '', '', '', 'Domestik', 'Internasional'],
+    [1, 'Soekarno Hatta (CGK)', 'PJP2U', 'KEP-01/2026', 'Rp 108.000', 'Rp 230.000'],
+  ]);
+  const blu = createMockSheet('BLU', [
+    ['TARIF BLU'],
+    [''],
+    ['No.', 'Bandar Udara', 'Jenis Layanan', 'Dasar Penetapan', 'Tarif Eksisting', '', 'Keterangan'],
+    ['', '', '', '', 'Domestik', 'Internasional', ''],
+    [1, 'Zona I (BTH)', 'PJP2U', 'PMK-10/2025', 'Rp 45.000', 'Rp 120.000', 'BLU Aktif'],
+  ]);
+  const upbu = createMockSheet('UPBU', [
+    ['TARIF UPBU'],
+    [''],
+    ['No.', 'Bandar Udara', 'Jenis Layanan', 'Dasar Penetapan', 'Tarif Eksisting', '', 'Keterangan'],
+    ['', '', '', '', 'Domestik', 'Internasional', ''],
+    [1, 'Kelas I Utama', 'PJP2U', 'PP 15/2016', 'Rp 30.000', 'Rp 100.000', 'UPBU Aktif'],
+  ]);
+  const tarifSheets = { 'PT AP INDONESIA': apIndo, BLU: blu, UPBU: upbu };
+
+  let authBatchCount = 0;
+  let authSheetRef = null;
+  const ctx = loadCodeGsSandbox(
+    {
+      'Surat Keluar 2026': createMockSheet('Surat Keluar 2026', [
+        ['REKAPITULASI SURAT KELUAR 2026'],
+        [''],
+        [''],
+        ['No.', 'Tanggal', 'Nomor Surat', 'Perihal', 'Dari', 'Kepada', 'Konseptor', 'ND', 'Surat', 'Ket'],
+        [1, '2026-04-02', 'UM.001/10/2026', 'Persetujuan Tarif Bandara Juanda', 'Subdit 5', 'PT Angkasa Pura Indonesia', 'Rosa', 'https://drive.google.com/nd1', 'https://drive.google.com/s1', ''],
+        [2, '2026-04-03', 'UM.002/11/2026', 'Pending Verifikasi Kualanamu', 'Subdit 5', 'PT AP Aviasi', 'Rosa', '', '', ''],
+      ]),
+      'BA DOC Jasa Terkait 2026': createMockSheet('BA DOC Jasa Terkait 2026', [
+        ['REKAPITULASI BA VERIFIKASI LAPANGAN 2026'],
+        [''],
+        [''],
+        ['No.', 'Tanggal', 'Nomor BA', 'Nama PT', 'Bandar Udara', 'Link BA', 'PIC'],
+        [1, '2026-04-04', 'BA.010/2026', 'PT Aero Nusantara', 'Soekarno-Hatta (CGK)', 'https://drive.google.com/ba1', 'Rosa'],
+        [2, '2026-04-05', 'BA.011/2026', 'PT Ground Handling Sejahtera', 'Juanda (SUB)', '', 'Rosa'],
+      ]),
+    },
+    {
+      dspSheetsMap: {
+        'Bandar Udara': createMockSheet('Bandar Udara', [
+          ['Kode IATA', 'Nama Bandara', 'Provinsi / Wilayah', 'Pengelola'],
+          ['CGK', 'Soekarno-Hatta', 'Banten', 'PT Angkasa Pura Indonesia'],
+          ['SUB', 'Juanda', 'Jawa Timur', 'PT Angkasa Pura Indonesia'],
+        ]),
+        'Belum Acceptance': createMockSheet('Belum Acceptance', [
+          ['No', 'Nama Bandara', 'Provinsi', 'Pengelola'],
+          [1, 'Juanda', 'Jawa Timur', 'PT Angkasa Pura Indonesia'],
+        ]),
+        "Acceptance '26": createMockSheet("Acceptance '26", [
+          ['No', 'Bandar Udara', 'Nomor Lembar', 'Nomor DSP', 'Tanggal', 'WILKER', 'PIC'],
+          [1, 'Soekarno-Hatta (CGK)', 'SBU/0001/2026', 'DSP-CGK-01', '10 April 2026', 'OBU I', 'Rosa'],
+        ]),
+      },
+      agendaSheetsMap: {
+        'Agenda 2027': createMockSheet('Agenda 2027', [
+          ['ID', 'Tanggal', 'Jam Mulai', 'Jam Selesai', 'Acara', 'Tempat', 'Peserta', 'Keterangan', 'CreatedBy', 'CreatedAt'],
+          ['AG-99', '2026-12-29', '10:00', '12:00', 'Rapat Evaluasi Soekarno Hatta', 'Ruang Rapat Utama', '198203262005021003', '', 'OWNER', '2026-04-01'],
+        ]),
+      },
+      extraSpreadsheetsById: {
+        [tarifSsId]: {
+          getId: () => tarifSsId,
+          getName: () => 'Tarif Jasa Kebandarudaraan',
+          getSheets: () => Object.values(tarifSheets),
+          getSheetByName: (n) => tarifSheets[n] || null,
+        },
+      },
+      scriptProperties: { SHEET_ID_TARIF: tarifSsId },
+      mockSheetsApi: {
+        Spreadsheets: {
+          get: (ssId) => {
+            if (ssId === tarifSsId) {
+              return { sheets: Object.values(tarifSheets).map((sh) => ({ properties: { title: sh.getName() }, merges: [] })) };
+            }
+            throw new Error('Fallback to SpreadsheetApp for non-tarif metadata');
+          },
+          Values: {
+            get: (ssId, rangeA1) => {
+              if (ssId === 'mock-private-auth-ss-id') {
+                const m = String(rangeA1).match(/^'?([^'!]+)'?/);
+                const sh = authSheetRef && authSheetRef[m ? m[1] : rangeA1];
+                return { values: sh ? sh.rows.map((r) => r.map((v) => (v == null ? '' : String(v)))) : [] };
+              }
+              throw new Error('Fallback to SpreadsheetApp for non-auth single range');
+            },
+            batchGet: (ssId, opts) => {
+              const ranges = Array.isArray(opts && opts.ranges) ? opts.ranges : [];
+              if (ssId === 'mock-private-auth-ss-id') {
+                authBatchCount += 1;
+                return {
+                  valueRanges: ranges.map((rng) => {
+                    const m = String(rng).match(/^'?([^'!]+)'?/);
+                    const sh = authSheetRef && authSheetRef[m ? m[1] : rng];
+                    return { range: rng, values: sh ? sh.rows.map((r) => r.map((v) => (v == null ? '' : String(v)))) : [] };
+                  }),
+                };
+              }
+              if (ssId === tarifSsId) {
+                return {
+                  valueRanges: ranges.map((rng) => {
+                    const m = String(rng).match(/^'?([^'!]+)'?/);
+                    const sh = tarifSheets[m ? m[1] : rng];
+                    return { range: rng, values: sh ? sh.rows.map((r) => r.map((v) => (v == null ? '' : String(v)))) : [] };
+                  }),
+                };
+              }
+              throw new Error('Fallback to SpreadsheetApp for non-mocked operational spreadsheet');
+            },
+          },
+        },
+      },
+    }
+  );
+  authSheetRef = ctx.__authSheetsMap;
+
+  const ownerLogin = postJson(ctx, { action: 'login', nip: '200104132023101004', password: ['1', '2', '3', '4', '5', '6'].join('') });
+  const userLogin = postJson(ctx, { action: 'login', nip: '198203262005021003', password: ['1', '2', '3', '4', '5', '6'].join('') });
+  assert.equal(ownerLogin.status, 'success');
+  assert.equal(userLogin.status, 'success');
+
+  // 1. Single getBootstrap for USER uses 1x batchGet to DB_Auth_Subdit5 (per-request memo prevents re-reads)
+  authBatchCount = 0;
+  const bootUser = postJson(ctx, { action: 'getBootstrap', token: userLogin.token });
+  assert.equal(bootUser.status, 'success');
+  assert.equal(authBatchCount, 1, 'getBootstrap must read DB_Auth_Subdit5 in a single batchGet per request');
+  assert.equal(bootUser.authState.user.role, 'USER');
+  assert.equal(bootUser.authState.bubuAccess.hasAccess, false);
+  assert.equal(bootUser.dashboardSummary.suratStats.totalSurat, 2);
+  assert.equal(bootUser.dashboardSummary.suratStats.lengkapSurat, 1);
+  assert.equal(bootUser.dashboardSummary.baStats.totalBA, 2);
+  assert.equal(bootUser.dashboardSummary.pendingSummary.totalPending, 2);
+  assert.equal(bootUser.dashboardSummary.dsp.totalBandaraDsp, 2);
+  assert.equal(bootUser.dashboardSummary.dsp.coveredBandaraDsp, 1);
+  // Payload MUST be slim: NO raw Tarif items, DSP records, or full Surat/BA rows
+  assert.equal(bootUser.dashboardSummary.tarif.items, undefined, 'getBootstrap must not embed raw Tarif rows');
+  assert.equal(bootUser.dashboardSummary.dsp.records, undefined, 'getBootstrap must not embed raw DSP records');
+  assert.equal(bootUser.dashboardSummary.suratKeluarCurrentYear, undefined, 'getBootstrap must not embed full Surat rows');
+  assert.equal(bootUser.dashboardSummary.baAllYears, undefined, 'getBootstrap must not embed full BA rows');
+  assert.ok(bootUser.notifications && Array.isArray(bootUser.notifications.items));
+  assert.equal(bootUser.navMeta.some((m) => m.id === 'log-aktivitas'), false, 'USER navMeta must exclude log-aktivitas');
+  assert.equal(bootUser.meta.authEngine, 'sheets_api');
+
+  // 2. globalSearch for locked USER searching "Soekarno": finds BA/DSP/Agenda, but MUST NOT leak BUBU Tarif
+  const userSearchLocked = postJson(ctx, { action: 'globalSearch', token: userLogin.token, query: 'Soekarno', limit: 5 });
+  assert.equal(userSearchLocked.status, 'success');
+  const tarifGroupLocked = userSearchLocked.groups.find((g) => g.key === 'tarif');
+  assert.equal(tarifGroupLocked, undefined, 'Locked USER must NOT receive BUBU tarif matches in globalSearch');
+
+  // Locked USER searching "Zona I": CAN see BLU tarif
+  const userSearchBlu = postJson(ctx, { action: 'globalSearch', token: userLogin.token, query: 'Zona I', limit: 5 });
+  const bluGroup = userSearchBlu.groups.find((g) => g.key === 'tarif');
+  assert.ok(bluGroup && bluGroup.items.length === 1 && bluGroup.items[0].targetView === 'tarif-blu');
+
+  // Locked USER searching "Log Aktivitas": MUST NOT see Log Aktivitas menu
+  const userSearchLog = postJson(ctx, { action: 'globalSearch', token: userLogin.token, query: 'Log Aktivitas', limit: 5 });
+  const menuGroupUser = userSearchLog.groups.find((g) => g.key === 'menu');
+  assert.equal(menuGroupUser, undefined, 'USER must NOT see Log Aktivitas menu in globalSearch');
+
+  // 3. OWNER searching "Soekarno" & "Log Aktivitas": sees BUBU tarif AND Log Aktivitas menu
+  const ownerSearchCgk = postJson(ctx, { action: 'globalSearch', token: ownerLogin.token, query: 'Soekarno', limit: 5 });
+  const ownerTarifGroup = ownerSearchCgk.groups.find((g) => g.key === 'tarif');
+  assert.ok(ownerTarifGroup && ownerTarifGroup.items.some((it) => it.targetView === 'tarif-bubu'), 'OWNER must see BUBU tarif in globalSearch');
+
+  const ownerSearchLog = postJson(ctx, { action: 'globalSearch', token: ownerLogin.token, query: 'Log Aktivitas', limit: 5 });
+  const ownerMenuGroup = ownerSearchLog.groups.find((g) => g.key === 'menu');
+  assert.ok(ownerMenuGroup && ownerMenuGroup.items.some((it) => it.targetView === 'log-aktivitas'), 'OWNER must see Log Aktivitas menu in globalSearch');
+
+  // 4. Approve 24h BUBU access for USER -> globalSearch immediately exposes BUBU tarif
+  const reqBubu = postJson(ctx, { action: 'requestBubuAccess', token: userLogin.token });
+  const appBubu = postJson(ctx, { action: 'processBubuAccess', token: ownerLogin.token, requestId: reqBubu.requestId, decision: 'APPROVED' });
+  assert.equal(appBubu.status, 'success');
+
+  const userSearchUnlocked = postJson(ctx, { action: 'globalSearch', token: userLogin.token, query: 'Soekarno', limit: 5 });
+  const userTarifUnlocked = userSearchUnlocked.groups.find((g) => g.key === 'tarif');
+  assert.ok(userTarifUnlocked && userTarifUnlocked.items.some((it) => it.targetView === 'tarif-bubu'), 'Approved USER (24h) must see BUBU tarif in globalSearch');
+});
+
+test('Perf Upgrade Frontend checks: single getBootstrap, no mass prefetch, delayed notif polling, 350ms debounced globalSearch & sw v34', () => {
+  const indexHtml = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf-8');
+  const swJs = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf-8');
+
+  assert.ok(indexHtml.includes("action: 'getBootstrap'"), 'index.html must call single getBootstrap endpoint');
+  assert.ok(indexHtml.includes('function applyBootstrapPayload('), 'index.html must define applyBootstrapPayload');
+  assert.ok(indexHtml.includes('function loadBootstrap('), 'index.html must define loadBootstrap');
+  assert.equal(indexHtml.includes('function runBackgroundPrefetch'), false, 'Mass background prefetch must be removed');
+  assert.equal(indexHtml.includes('function scheduleBackgroundPrefetch'), false, 'Mass background prefetch scheduler must be removed');
+  assert.ok(indexHtml.includes('startNotificationPolling({ skipImmediateFetch: true })'), 'Notification polling must skip immediate fetch after getBootstrap');
+  assert.ok(indexHtml.includes("action: 'globalSearch'"), 'Global search must call server globalSearch endpoint');
+  assert.ok(indexHtml.includes('Mencari di arsip server...'), 'Global search must show subtle server search indicator');
+  assert.ok(indexHtml.includes('}, 350);'), 'Global search server query must be debounced at 350 ms');
+  assert.ok(swJs.includes("const CACHE_NAME = 'persuratan-subdit5-v34'"), 'sw.js cache version must be bumped to v34');
+});

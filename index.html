@@ -366,19 +366,16 @@
             </button>
             <div id="submenuTarif" class="hidden sidebar-label pl-3 ml-4 border-l border-slate-800 space-y-0.5">
               <button type="button" id="navBtnTarifBubu" onclick="navigateSidebar('tarif-bubu')"
-                      class="sidebar-nav-btn w-full min-h-[44px] px-2.5 py-1.5 rounded-xl font-sans text-[13px] font-normal flex flex-col items-start justify-center gap-0.5 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-left">
+                      class="sidebar-nav-btn w-full min-h-[44px] px-2.5 py-1.5 rounded-xl font-sans text-[13px] font-normal flex items-center justify-between gap-2 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-left">
                 <span class="leading-tight">BUBU</span>
-                <span class="font-sans text-[9.5px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30 leading-none">Under Construction</span>
               </button>
               <button type="button" id="navBtnTarifBlu" onclick="navigateSidebar('tarif-blu')"
-                      class="sidebar-nav-btn w-full min-h-[44px] px-2.5 py-1.5 rounded-xl font-sans text-[13px] font-normal flex flex-col items-start justify-center gap-0.5 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-left">
+                      class="sidebar-nav-btn w-full min-h-[44px] px-2.5 py-1.5 rounded-xl font-sans text-[13px] font-normal flex items-center justify-between gap-2 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-left">
                 <span class="leading-tight">BLU</span>
-                <span class="font-sans text-[9.5px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30 leading-none">Under Construction</span>
               </button>
               <button type="button" id="navBtnTarifUpbu" onclick="navigateSidebar('tarif-upbu')"
-                      class="sidebar-nav-btn w-full min-h-[44px] px-2.5 py-1.5 rounded-xl font-sans text-[13px] font-normal flex flex-col items-start justify-center gap-0.5 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-left">
+                      class="sidebar-nav-btn w-full min-h-[44px] px-2.5 py-1.5 rounded-xl font-sans text-[13px] font-normal flex items-center justify-between gap-2 text-slate-300 hover:bg-slate-800/60 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-left">
                 <span class="leading-tight">UPBU</span>
-                <span class="font-sans text-[9.5px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30 leading-none">Under Construction</span>
               </button>
             </div>
           </div>
@@ -798,25 +795,25 @@
                   </div>
                 </button>
 
-                <!-- 3. Tarif Jasa Kebandarudaraan (Under Construction) -->
+                <!-- 3. Tarif Jasa Kebandarudaraan (Aktif) -->
                 <button type="button" onclick="navigateSidebar('tarif-bubu')"
                         class="group touch-target min-h-[44px] w-full min-w-0 overflow-hidden text-left bg-white rounded-2xl border border-slate-200/90 hover:border-blue-500 hover:shadow-sm p-5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 flex flex-col justify-between h-full">
                   <div class="w-full min-w-0 pb-4">
                     <div class="flex items-center justify-between gap-2 mb-3 w-full">
-                      <span class="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200/80 text-slate-700 flex items-center justify-center shrink-0">
+                      <span class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200/80 text-indigo-800 flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-receipt text-base"></i>
                       </span>
                       <span class="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center bg-slate-50 text-slate-600 group-hover:bg-slate-100 group-hover:text-blue-700 group-hover:translate-x-0.5 transition-all" aria-hidden="true">
                         <i class="fa-solid fa-arrow-right text-xs"></i>
                       </span>
                     </div>
-                    <span class="inline-flex items-center w-fit max-w-full px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/90 font-sans uppercase text-[11px] font-semibold tracking-wide text-amber-900 mb-2">UNDER CONSTRUCTION</span>
+                    <span class="inline-flex items-center w-fit max-w-full px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/90 font-sans text-[11px] font-semibold text-emerald-800 mb-2">Aktif</span>
                     <div class="font-sans text-sm sm:text-[15px] font-bold text-slate-900 group-hover:text-blue-800 transition leading-snug min-w-0 break-words">Tarif Jasa Kebandarudaraan</div>
                     <div class="font-sans text-xs text-slate-600 leading-relaxed mt-1 min-w-0 break-words">BUBU, BLU &amp; UPBU</div>
                   </div>
-                  <div class="mt-auto pt-4 border-t border-slate-100 flex items-baseline justify-between gap-2 w-full min-w-0 min-h-[45px]">
-                    <span class="font-sans font-data-tabular tabular-nums text-sm font-semibold text-slate-800 whitespace-nowrap">0 Dokumen</span>
-                    <span class="font-sans text-xs font-medium text-slate-600 group-hover:text-blue-700 transition whitespace-nowrap">Buka Modul</span>
+                  <div class="mt-auto pt-4 border-t border-slate-100 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 w-full min-w-0 min-h-[45px]">
+                    <span id="dashCountTarif" class="font-sans font-data-tabular tabular-nums text-xl xl:text-2xl font-bold text-slate-900 tracking-tight whitespace-nowrap">0 Item</span>
+                    <span id="dashSubTarif" class="font-sans font-data-tabular tabular-nums text-xs font-semibold text-indigo-700 whitespace-nowrap">BUBU · BLU · UPBU</span>
                   </div>
                 </button>
 
@@ -2987,8 +2984,8 @@
                   class="touch-target min-h-[44px] w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700">
             <span class="font-sans text-xs font-semibold text-slate-800">Tarif Jasa Kebandarudaraan</span>
             <span class="flex items-center gap-2 shrink-0">
-              <span class="font-sans uppercase tracking-wide text-[10px] font-medium text-amber-800 whitespace-nowrap">Under Construction</span>
-              <span class="font-sans font-data-tabular tabular-nums text-xs font-bold text-slate-700">0</span>
+              <span class="font-sans uppercase tracking-wide text-[10px] font-semibold text-emerald-800 whitespace-nowrap">Aktif</span>
+              <span id="rightRailTarifCount" class="font-sans font-data-tabular tabular-nums text-xs font-bold text-slate-900">0</span>
             </span>
           </button>
           <button type="button" onclick="navigateSidebar('ssbubu-ba')"
@@ -3937,12 +3934,25 @@
         <input type="hidden" id="baAsistensiFormRowNumber" value="">
 
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-          <div class="sm:col-span-8">
+          <div class="sm:col-span-8 relative" id="baAsistensiBandaraComboboxWrap">
             <label for="baAsistensiInputBandara" class="block text-xs font-semibold text-slate-700 mb-1.5">Bandar Udara <span class="text-rose-700">*</span></label>
-            <input type="text" id="baAsistensiInputBandara" list="baAsistensiBandaraDatalist" autocomplete="off" required
-                   oninput="handleBaAsistensiBandaraInput(this.value)"
-                   placeholder="Ketik atau pilih nama Bandar Udara..."
-                   class="touch-target min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-sans text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900">
+            <div class="relative">
+              <input type="text" id="baAsistensiInputBandara" autocomplete="off" required
+                     role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="baAsistensiBandaraDropdown"
+                     onfocus="openBaAsistensiBandaraDropdown(this.value)"
+                     oninput="handleBaAsistensiBandaraInput(this.value)"
+                     onkeydown="handleBaAsistensiBandaraKeydown(event)"
+                     placeholder="Cari Nama Bandara atau Kode IATA (Tab Bandar Udara DSP)..."
+                     class="touch-target min-h-[44px] w-full pl-3.5 pr-9 py-2.5 rounded-xl border border-slate-300 bg-white font-sans text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900">
+              <button type="button" tabindex="-1" aria-label="Buka daftar Bandar Udara DSP"
+                      onclick="toggleBaAsistensiBandaraDropdown()"
+                      class="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition">
+                <i class="fa-solid fa-chevron-down text-[11px]"></i>
+              </button>
+            </div>
+            <div id="baAsistensiBandaraDropdown" role="listbox"
+                 class="hidden absolute left-0 right-0 mt-1 z-40 bg-white rounded-xl border border-slate-300 shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
+            </div>
           </div>
           <div class="sm:col-span-4">
             <label for="baAsistensiInputIata" class="block text-xs font-semibold text-slate-700 mb-1.5">Kode IATA (Opsional)</label>
@@ -4033,6 +4043,247 @@
         </div>
       </form>
     </div>
+  </div>
+
+  <!-- ==================== Modal Dialog: Edit Tarif Jasa Kebandarudaraan (OWNER & ADMIN) ==================== -->
+  <div id="tarifEditModal" class="no-print fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[86] hidden flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="tarifEditModalTitle">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto font-sans">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-100">
+        <div class="min-w-0">
+          <h3 id="tarifEditModalTitle" class="font-sans font-bold text-slate-900 text-base tracking-tight">Edit Tarif Jasa Kebandarudaraan</h3>
+          <p class="font-sans text-xs text-slate-600 mt-0.5">Perubahan ditulis langsung ke Google Sheets dan tercatat pada Log Aktivitas</p>
+        </div>
+        <button type="button" onclick="window.TarifModule.closeEditModal()" aria-label="Tutup Modal Edit Tarif"
+                class="touch-target min-w-[44px] min-h-[44px] rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 p-3.5 rounded-xl border border-slate-200 bg-slate-50/90 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div>
+          <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Kategori</span>
+          <span id="tarifEditContextCategory" class="font-semibold text-slate-900">-</span>
+        </div>
+        <div>
+          <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Entitas / Tab</span>
+          <span id="tarifEditContextEntity" class="font-semibold text-slate-900 break-words">-</span>
+        </div>
+        <div>
+          <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Bandar Udara / Zona / Kelas</span>
+          <span id="tarifEditContextBandara" class="font-semibold text-slate-900 break-words">-</span>
+        </div>
+        <div>
+          <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Lokasi Baris Sheet</span>
+          <span id="tarifEditContextRow" class="font-sans font-data-tabular tabular-nums font-semibold text-slate-900">-</span>
+        </div>
+      </div>
+
+      <form onsubmit="window.TarifModule.submitEditForm(event)" class="mt-4 space-y-4">
+        <div>
+          <label for="tarifEditInputJasa" class="block text-xs font-semibold text-slate-700 mb-1.5">Uraian Jasa Kebandarudaraan (Kolom C)</label>
+          <input type="text" id="tarifEditInputJasa" required
+                 class="touch-target min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-sans text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="tarifEditInputDomestik" class="block text-xs font-semibold text-slate-700 mb-1.5">Tarif Domestik (Kolom E)</label>
+            <input type="text" id="tarifEditInputDomestik"
+                   placeholder="Contoh: IDR 100.000 atau -"
+                   class="touch-target min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-sans font-data-tabular tabular-nums text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+          </div>
+          <div>
+            <label for="tarifEditInputInternasional" class="block text-xs font-semibold text-slate-700 mb-1.5">Tarif Internasional (Kolom F)</label>
+            <input type="text" id="tarifEditInputInternasional"
+                   placeholder="Contoh: USD 4,90 /ton atau -"
+                   class="touch-target min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-sans font-data-tabular tabular-nums text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+          </div>
+        </div>
+
+        <div id="tarifEditKeteranganWrap" class="hidden">
+          <label for="tarifEditInputKeterangan" class="block text-xs font-semibold text-slate-700 mb-1.5">Keterangan (Kolom G - Khusus BLU / UPBU)</label>
+          <input type="text" id="tarifEditInputKeterangan"
+                 placeholder="Contoh: Batas tarif tertinggi atau -"
+                 class="touch-target min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-sans text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+
+        <div>
+          <label for="tarifEditInputDasar" class="block text-xs font-semibold text-slate-700 mb-1.5">Dasar Penetapan / Penyesuaian Tarif (Kolom D)</label>
+          <textarea id="tarifEditInputDasar" rows="3"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-sans text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 resize-y"></textarea>
+          <p id="tarifEditMergeNotice" class="hidden mt-1.5 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-900"></p>
+        </div>
+
+        <div class="pt-3.5 border-t border-slate-100 flex items-center justify-end gap-2.5">
+          <button type="button" onclick="window.TarifModule.closeEditModal()"
+                  class="touch-target min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
+            Batal
+          </button>
+          <button type="submit" id="btnSubmitTarifEdit"
+                  class="touch-target min-h-[44px] px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition">
+            <span>Simpan Perubahan</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== Modal Dialog: Export & Bahan Paparan Tarif (Selektif + Siap Screenshot) ==================== -->
+  <div id="tarifExportModal" class="no-print fixed inset-0 bg-slate-950/65 backdrop-blur-sm z-[88] hidden flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="tarifExportModalTitle">
+    <div class="bg-white rounded-2xl max-w-7xl w-full h-[94vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden font-sans">
+      <!-- Header -->
+      <div class="px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-white shrink-0">
+        <div class="min-w-0">
+          <h3 id="tarifExportModalTitle" class="font-sans font-bold text-slate-900 text-base sm:text-lg tracking-tight">Export &amp; Bahan Paparan Tarif</h3>
+          <p class="font-sans text-xs text-slate-600 mt-0.5">Pilih data secara granular lintas BUBU, BLU, dan UPBU untuk pratinjau siap screenshot, PNG, PDF resmi, Excel/PPT, atau CSV.</p>
+        </div>
+        <button type="button" onclick="window.TarifModule.closeExportModal()" aria-label="Tutup Export Bahan Paparan Tarif"
+                class="touch-target min-w-[44px] min-h-[44px] rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Body Split: Left Filter Controls | Right Slide-Ready Preview -->
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+        <!-- Left Selection Panel -->
+        <aside class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/70 p-4 overflow-y-auto space-y-4">
+          <div>
+            <label for="tarifExportTitleInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Judul Paparan (Opsional)</label>
+            <input type="text" id="tarifExportTitleInput" value="TARIF PELAYANAN JASA KEBANDARUDARAAN"
+                   oninput="window.TarifModule.setExportTitle(this.value)"
+                   class="touch-target min-h-[44px] w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-sans text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold text-slate-700 mb-1.5">1. Pilih Kategori</div>
+            <div id="tarifExportCategoriesWrap" class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-1.5"></div>
+          </div>
+
+          <div id="tarifExportBubuEntitiesSection">
+            <div class="text-xs font-semibold text-slate-700 mb-1.5">2. Pilih Entitas BUBU</div>
+            <div id="tarifExportBubuEntitiesWrap" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-700">3. Bandar Udara / Zona / Kelas</span>
+              <span id="tarifExportUnitCountBadge" class="font-sans font-data-tabular tabular-nums text-[11px] font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">0/0</span>
+            </div>
+            <input type="search" id="tarifExportUnitSearchInput"
+                   oninput="window.TarifModule.setExportUnitSearch(this.value)"
+                   placeholder="Cari bandara, terminal, zona, atau kelas..."
+                   class="touch-target min-h-[44px] w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-sans text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900">
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="window.TarifModule.selectAllExportUnits(true)"
+                      class="touch-target min-h-[44px] flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-800 transition">
+                Pilih Semua
+              </button>
+              <button type="button" onclick="window.TarifModule.selectAllExportUnits(false)"
+                      class="touch-target min-h-[44px] flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+                Batal Pilihan
+              </button>
+            </div>
+            <div id="tarifExportUnitsChecklist" class="bg-white rounded-xl border border-slate-200 max-h-52 overflow-y-auto p-1"></div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold text-slate-700 mb-1.5">4. Pilih Jenis Jasa</div>
+            <div id="tarifExportServicesWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="space-y-2.5 pt-2 border-t border-slate-200">
+            <div class="text-xs font-semibold text-slate-700">5. Opsi Tampilan Paparan</div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-tarif-scope-btn="BOTH" onclick="window.TarifModule.setExportTariffScope('BOTH')">Domestik &amp; Int.</button>
+              <button type="button" data-tarif-scope-btn="DOMESTIK" onclick="window.TarifModule.setExportTariffScope('DOMESTIK')">Domestik Saja</button>
+              <button type="button" data-tarif-scope-btn="INTERNASIONAL" onclick="window.TarifModule.setExportTariffScope('INTERNASIONAL')">Int. Saja</button>
+            </div>
+            <div class="space-y-1.5">
+              <label class="touch-target min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 cursor-pointer">
+                <input type="checkbox" id="tarifExportToggleDasar" checked onchange="window.TarifModule.setExportOptionToggle('showDasar', this.checked)"
+                       class="w-4 h-4 rounded border-slate-300 text-blue-700 focus:ring-blue-700">
+                <span>Tampilkan Kolom Dasar Penetapan</span>
+              </label>
+              <label class="touch-target min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 cursor-pointer">
+                <input type="checkbox" id="tarifExportToggleKeterangan" checked onchange="window.TarifModule.setExportOptionToggle('showKeterangan', this.checked)"
+                       class="w-4 h-4 rounded border-slate-300 text-blue-700 focus:ring-blue-700">
+                <span>Tampilkan Kolom Keterangan (BLU / UPBU)</span>
+              </label>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Slide-Ready Preview -->
+        <section class="lg:col-span-8 flex flex-col min-h-0 bg-slate-100/80">
+          <div class="px-4 py-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-900">Pratinjau Siap Screenshot</span>
+              <span id="tarifExportPreviewCountBadge" class="font-sans font-data-tabular tabular-nums text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">0 baris siap paparan</span>
+            </div>
+            <button type="button" onclick="window.TarifModule.openFullscreenPreview()"
+                    class="touch-target min-h-[44px] px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-900 hover:text-white hover:border-slate-900 text-slate-800 text-xs font-semibold inline-flex items-center gap-2 transition">
+              <i class="fa-solid fa-expand text-xs"></i>
+              <span>Mode Layar Penuh (Siap Screenshot)</span>
+            </button>
+          </div>
+          <div class="flex-1 overflow-y-auto p-3 sm:p-5">
+            <div id="tarifExportPreviewCanvas" class="rounded-xl shadow-sm border border-slate-200 overflow-hidden bg-white"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Footer 4 Instant Output Actions -->
+      <div class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <button type="button" onclick="window.TarifModule.closeExportModal()"
+                class="touch-target min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition">
+          Tutup
+        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="window.TarifModule.downloadCsv()"
+                  class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition">
+            <i class="fa-solid fa-file-csv text-xs text-emerald-700"></i>
+            <span>Unduh CSV</span>
+          </button>
+          <button type="button" onclick="window.TarifModule.copyTableToClipboard()"
+                  class="touch-target min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition">
+            <i class="fa-solid fa-copy text-xs text-slate-700"></i>
+            <span>Salin Tabel (Excel / PPT)</span>
+          </button>
+          <button type="button" onclick="window.TarifModule.exportOfficialPdf()"
+                  class="touch-target min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition">
+            <i class="fa-solid fa-file-pdf text-xs"></i>
+            <span>Export PDF / Cetak Resmi</span>
+          </button>
+          <button type="button" onclick="window.TarifModule.downloadPng()"
+                  class="touch-target min-h-[44px] px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition">
+            <i class="fa-solid fa-image text-xs"></i>
+            <span>Unduh Gambar (PNG)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Overlay Layar Penuh: Kanvas Bersih Siap Screenshot ==================== -->
+  <div id="tarifFullscreenOverlay" class="no-print fixed inset-0 bg-white z-[96] hidden overflow-y-auto font-sans" role="dialog" aria-modal="true" aria-label="Mode Layar Penuh Bahan Paparan Tarif">
+    <div class="sticky top-0 z-10 px-4 sm:px-6 py-2.5 bg-slate-900/95 text-white flex flex-wrap items-center justify-between gap-2 shadow-sm">
+      <div class="text-xs font-medium text-slate-200">
+        Mode Layar Penuh Siap Screenshot - tekan <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[11px] font-semibold">Win+Shift+S</kbd> atau unduh PNG resolusi tinggi
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="window.TarifModule.downloadPng()"
+                class="touch-target min-h-[44px] px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-image text-xs"></i>
+          <span>Unduh PNG</span>
+        </button>
+        <button type="button" onclick="window.TarifModule.closeFullscreenPreview()"
+                class="touch-target min-h-[44px] px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-xmark text-xs"></i>
+          <span>Tutup (Esc)</span>
+        </button>
+      </div>
+    </div>
+    <div id="tarifFullscreenCanvasBody" class="max-w-[1440px] mx-auto bg-white"></div>
   </div>
 
   <!-- ==================== Modal Konfirmasi Hapus BA Asistensi DSP ==================== -->
@@ -4450,6 +4701,9 @@
       suratCurrentYear: [],
       baAllYears: [],
       baAvailableYears: [],
+      suratStats: null,
+      baStats: null,
+      pendingSummary: null,
       agendaToday: [],
       agendaUpcoming: [],
       agendaAll: [],
@@ -4469,6 +4723,20 @@
         missingAirports: [],
         records: [],
         error: ''
+      },
+      tarif: {
+        configured: false,
+        totalTabs: 6,
+        bubuEntityCount: 4,
+        bubuAirportCount: 0,
+        bubuUnitCount: 0,
+        bluZoneCount: 0,
+        upbuClassCount: 0,
+        bubuRateCount: 0,
+        bluRateCount: 0,
+        upbuRateCount: 0,
+        totalRateItems: 0,
+        totalRows: 0
       }
     };
 
@@ -4476,7 +4744,12 @@
     let globalSearchState = {
       isOpen: false,
       activeIndex: -1,
-      flatResults: []
+      flatResults: [],
+      debounceTimer: null,
+      loadingServer: false,
+      serverQuery: '',
+      serverGroups: [],
+      requestSeq: 0
     };
 
     const BUBU_APPROVER_NIPS = [
@@ -4518,7 +4791,6 @@
     };
     let notifPollIntervalId = null;
     let lastNotifCheckAtMs = 0;
-    let backgroundPrefetchTimerId = null;
     let isManualSyncInProgress = false;
 
     let activeDspSubRoute = 'dsp-penerimaan';
@@ -4562,6 +4834,9 @@
       pageSize: 10,
       currentPage: 1,
       selectedPicNames: [],
+      dspBandaraList: [],
+      comboboxOpen: false,
+      comboboxHighlightIdx: -1,
       nomorManuallyEdited: false,
       unconfigured: false,
       errorMessage: '',
@@ -4713,18 +4988,6 @@
         title: 'Konsesi — Data Historical',
         icon: 'fa-clock-rotate-left',
         desc: 'Rekam jejak dan data historis perjanjian konsesi pengusahaan bandar udara.'
-      },
-      'tarif-blu': {
-        breadcrumb: 'Menu Utama / Tarif Jasa Kebandarudaraan / BLU',
-        title: 'Tarif Jasa Kebandarudaraan — BLU',
-        icon: 'fa-receipt',
-        desc: 'Pengelolaan dan evaluasi tarif pelayanan jasa kebandarudaraan pada UPBU berstatus BLU.'
-      },
-      'tarif-upbu': {
-        breadcrumb: 'Menu Utama / Tarif Jasa Kebandarudaraan / UPBU',
-        title: 'Tarif Jasa Kebandarudaraan — UPBU',
-        icon: 'fa-receipt',
-        desc: 'Pengelolaan dan evaluasi tarif pelayanan jasa kebandarudaraan pada UPBU Non-BLU.'
       },
       'los-ba': {
         breadcrumb: 'Menu Utama / Level of Service / Berita Acara LOS',
@@ -5067,7 +5330,9 @@
       globalSearchState.isOpen = true;
       panel.classList.remove('hidden');
       if (input) input.setAttribute('aria-expanded', 'true');
-      renderGlobalSearchResults(input ? input.value : '');
+      const val = input ? input.value : '';
+      renderGlobalSearchResults(val);
+      scheduleServerGlobalSearch(val);
     }
 
     function closeGlobalSearchPanel() {
@@ -5075,6 +5340,10 @@
       const panel = document.getElementById('globalSearchResultsPanel');
       globalSearchState.isOpen = false;
       globalSearchState.activeIndex = -1;
+      if (globalSearchState.debounceTimer) {
+        clearTimeout(globalSearchState.debounceTimer);
+        globalSearchState.debounceTimer = null;
+      }
       if (panel) panel.classList.add('hidden');
       if (input) input.setAttribute('aria-expanded', 'false');
     }
@@ -5082,6 +5351,14 @@
     function clearGlobalCommandSearch() {
       const input = document.getElementById('globalCommandSearchInput');
       const btnClear = document.getElementById('btnClearGlobalSearch');
+      if (globalSearchState.debounceTimer) {
+        clearTimeout(globalSearchState.debounceTimer);
+        globalSearchState.debounceTimer = null;
+      }
+      globalSearchState.requestSeq++;
+      globalSearchState.loadingServer = false;
+      globalSearchState.serverQuery = '';
+      globalSearchState.serverGroups = [];
       if (input) {
         input.value = '';
         input.focus();
@@ -5094,6 +5371,151 @@
       const btnClear = document.getElementById('btnClearGlobalSearch');
       if (btnClear) btnClear.classList.toggle('hidden', !String(val || '').trim());
       openGlobalSearchPanel();
+    }
+
+    function mapServerGlobalSearchGroup(serverGroup) {
+      if (!serverGroup || !Array.isArray(serverGroup.items)) return null;
+      const gKey = String(serverGroup.key || '');
+      const typeMap = {
+        menu: 'menu',
+        surat_keluar: 'surat',
+        agenda: 'agenda',
+        dsp: 'dsp',
+        ba_asistensi_dsp: 'ba-asistensi-dsp',
+        ba_jaster: 'ba',
+        berkas_pending: 'pending',
+        tarif: 'tarif'
+      };
+      const iconMap = {
+        menu: 'fa-compass',
+        surat_keluar: 'fa-envelope-open-text',
+        agenda: 'fa-calendar-days',
+        dsp: 'fa-file-shield',
+        ba_asistensi_dsp: 'fa-file-signature',
+        ba_jaster: 'fa-file-circle-check',
+        berkas_pending: 'fa-clock',
+        tarif: 'fa-tags'
+      };
+      const mappedType = typeMap[gKey] || 'menu';
+      const mappedIcon = iconMap[gKey] || 'fa-magnifying-glass';
+      const items = serverGroup.items.slice(0, 5).map(it => ({
+        type: mappedType,
+        route: String(it.targetView || 'dashboard'),
+        query: String(it.queryText || ''),
+        title: String(it.title || '-'),
+        subtitle: String(it.subtitle || it.meta || ''),
+        meta: String(it.badge || ''),
+        icon: mappedIcon,
+        fromServer: true
+      }));
+      if (!items.length) return null;
+      return {
+        groupTitle: String(serverGroup.label || 'Hasil Server'),
+        items
+      };
+    }
+
+    function scheduleServerGlobalSearch(rawQuery) {
+      const q = String(rawQuery || '').trim();
+      if (globalSearchState.debounceTimer) {
+        clearTimeout(globalSearchState.debounceTimer);
+        globalSearchState.debounceTimer = null;
+      }
+      if (q.length < 2 || !authToken || !currentUser) {
+        globalSearchState.requestSeq++;
+        globalSearchState.loadingServer = false;
+        globalSearchState.serverQuery = '';
+        globalSearchState.serverGroups = [];
+        return;
+      }
+      if (globalSearchState.serverQuery === q && !globalSearchState.loadingServer) {
+        return;
+      }
+      globalSearchState.loadingServer = true;
+      renderGlobalSearchResults(q);
+      const reqSeq = ++globalSearchState.requestSeq;
+      globalSearchState.debounceTimer = setTimeout(() => {
+        globalSearchState.debounceTimer = null;
+        fetchGlobalSearchServer(q, reqSeq);
+      }, 350);
+    }
+
+    async function fetchGlobalSearchServer(query, reqSeq) {
+      if (!authToken || !currentUser) return;
+      try {
+        const res = await fetchWithTimeout(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'globalSearch',
+            token: authToken,
+            query: query,
+            limit: 5
+          })
+        }, 12000);
+
+        if (reqSeq !== globalSearchState.requestSeq) return;
+        const currentInputVal = String(document.getElementById('globalCommandSearchInput')?.value || '').trim();
+        if (currentInputVal !== query) return;
+
+        if (res && res.code === 401) {
+          forceSessionExpiredLogout(res.message);
+          return;
+        }
+        if (res && res.status === 'success' && Array.isArray(res.groups)) {
+          globalSearchState.serverQuery = query;
+          globalSearchState.serverGroups = res.groups
+            .map(mapServerGlobalSearchGroup)
+            .filter(Boolean);
+        } else {
+          globalSearchState.serverQuery = query;
+          globalSearchState.serverGroups = [];
+        }
+      } catch (err) {
+        if (reqSeq !== globalSearchState.requestSeq) return;
+        globalSearchState.serverGroups = [];
+      } finally {
+        if (reqSeq === globalSearchState.requestSeq) {
+          globalSearchState.loadingServer = false;
+          if (globalSearchState.isOpen) {
+            renderGlobalSearchResults(query);
+          }
+        }
+      }
+    }
+
+    function mergeLocalAndServerSearchGroups(localGroups, serverGroups) {
+      if (!Array.isArray(serverGroups) || serverGroups.length === 0) {
+        return localGroups;
+      }
+      const merged = [];
+      const seenItemKeys = new Set();
+      const byTitle = new Map();
+
+      const pushGroup = (grp) => {
+        if (!grp || !Array.isArray(grp.items) || !grp.items.length) return;
+        const cleanTitle = String(grp.groupTitle || 'Hasil');
+        const dedupedItems = [];
+        grp.items.forEach(it => {
+          const key = `${it.type || ''}::${it.route || ''}::${String(it.title || '').toLowerCase()}::${String(it.query || '').toLowerCase()}`;
+          if (seenItemKeys.has(key)) return;
+          seenItemKeys.add(key);
+          dedupedItems.push(it);
+        });
+        if (!dedupedItems.length) return;
+        if (byTitle.has(cleanTitle)) {
+          const existing = byTitle.get(cleanTitle);
+          existing.items = existing.items.concat(dedupedItems).slice(0, 6);
+        } else {
+          const copy = { groupTitle: cleanTitle, items: dedupedItems.slice(0, 6) };
+          byTitle.set(cleanTitle, copy);
+          merged.push(copy);
+        }
+      };
+
+      localGroups.forEach(pushGroup);
+      serverGroups.forEach(pushGroup);
+      return merged;
     }
 
     function buildGlobalSearchGroups(rawQuery) {
@@ -5240,6 +5662,14 @@
         groups.push({ groupTitle: 'Berita Acara Asistensi DSP', items: matchedBaAsistensi });
       }
 
+      // 4c. Tarif Jasa Kebandarudaraan (aman: tidak membocorkan BUBU jika USER belum punya akses 24 jam)
+      if (window.TarifModule && typeof window.TarifModule.searchForGlobalCommand === 'function') {
+        const matchedTarif = window.TarifModule.searchForGlobalCommand(q, 5);
+        if (matchedTarif.length) {
+          groups.push({ groupTitle: 'Tarif Jasa Kebandarudaraan', items: matchedTarif });
+        }
+      }
+
       // 5. Jasa Terkait - BA Verifikasi Lapangan
       const baSource = (dashboardState.baAllYears && dashboardState.baAllYears.length)
         ? dashboardState.baAllYears
@@ -5298,18 +5728,33 @@
     function renderGlobalSearchResults(rawQuery) {
       const panel = document.getElementById('globalSearchResultsPanel');
       if (!panel) return;
-      const groups = buildGlobalSearchGroups(rawQuery);
+      const trimmed = String(rawQuery || '').trim();
+      const localGroups = buildGlobalSearchGroups(trimmed);
+      const serverGroups = (trimmed.length >= 2 && globalSearchState.serverQuery === trimmed)
+        ? globalSearchState.serverGroups
+        : [];
+      const groups = mergeLocalAndServerSearchGroups(localGroups, serverGroups);
+      const isSearchingServer = trimmed.length >= 2 && globalSearchState.loadingServer;
       const flat = [];
       let html = '';
 
-      if (!groups.length) {
-        html = `
+      if (isSearchingServer) {
+        html += `
+          <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-100 flex items-center gap-2 text-[11px] font-medium text-slate-600">
+            <i class="fa-solid fa-spinner fa-spin text-blue-700 text-[11px]"></i>
+            <span>Mencari di arsip server...</span>
+          </div>
+        `;
+      }
+
+      if (!groups.length && !isSearchingServer) {
+        html += `
           <div class="px-4 py-6 text-center space-y-1">
-            <div class="font-sans text-xs font-semibold text-slate-800">Tidak ada menu atau data yang cocok dengan "${escapeHtml(String(rawQuery || '').trim())}"</div>
+            <div class="font-sans text-xs font-semibold text-slate-800">Tidak ada menu atau data yang cocok dengan "${escapeHtml(trimmed)}"</div>
             <div class="font-sans text-[11px] text-slate-500">Coba kata kunci nama bandara, nomor surat, nomor BA, nama PT, acara agenda, atau nama menu.</div>
           </div>
         `;
-      } else {
+      } else if (groups.length) {
         groups.forEach(group => {
           html += `<div class="py-1.5">`;
           html += `<div class="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">${escapeHtml(group.groupTitle)}</div>`;
@@ -5334,8 +5779,8 @@
           });
           html += `</div>`;
         });
-        if (!String(rawQuery || '').trim()) {
-          html += `<div class="px-3.5 py-2 bg-slate-50/80 text-[11px] text-slate-500">Ketik kata kunci untuk mencari data lintas Surat Keluar, Agenda, DSP, BA Jasa Terkait, dan Berkas Pending.</div>`;
+        if (!trimmed) {
+          html += `<div class="px-3.5 py-2 bg-slate-50/80 text-[11px] text-slate-500">Ketik minimal 2 karakter untuk mencari lintas arsip server (Surat Keluar, Agenda, DSP, BA, Tarif, dan Berkas Pending).</div>`;
         }
       }
 
@@ -5440,6 +5885,17 @@
         if (baSearchEl) baSearchEl.value = item.query || '';
         navigateSidebar('dsp-asistensi');
         if (typeof renderBaAsistensiDsp === 'function') renderBaAsistensiDsp();
+        return;
+      }
+
+      if (item.type === 'tarif') {
+        if (window.TarifModule) {
+          window.TarifModule.state.searchQuery = item.query || '';
+        }
+        navigateSidebar(item.route || 'tarif-bubu');
+        if (window.TarifModule) {
+          window.TarifModule.setSearchQuery(item.query || '');
+        }
         return;
       }
 
@@ -7154,50 +7610,47 @@
     }
 
     function printTarifReport(overrideYear = null) {
-      const yearLabel = (!overrideYear || overrideYear === 'ALL') ? 'Semua Tahun' : `Tahun Anggaran ${overrideYear}`;
+      if (window.TarifModule && typeof window.TarifModule.openExportModal === 'function') {
+        window.TarifModule.openExportModal(false);
+        return;
+      }
+      const tSum = dashboardState.tarif || {};
       const role = getCurrentUserRole();
       const bubuUnlocked = role === 'OWNER' || role === 'ADMIN' || Boolean(bubuAccessState.hasAccess);
-      const bubuStatusText = bubuUnlocked
-        ? 'Aktif (Akses Terbuka - Integrasi Tab Data Tarif BUBU)'
-        : 'Akses Terbatas (Memerlukan Persetujuan Akses 24 Jam)';
-      const bubuNoteText = bubuUnlocked
-        ? 'Menunggu integrasi basis data Tarif BUBU'
-        : 'Data rincian Tarif BUBU dilindungi sesuai otorisasi akun';
-
       openOfficialPrintPreview({
         title: 'LAPORAN REKAPITULASI TARIF JASA KEBANDARUDARAAN',
-        subtitle: `${yearLabel} - Cakupan: BUBU, BLU & UPBU - Direktorat Jenderal Perhubungan Udara - Subdit 5 DBU`,
-        metaLeft: `Total Kategori: <strong class="font-sans font-data-tabular tabular-nums">3</strong> (BUBU, BLU, UPBU)`,
+        subtitle: `Cakupan: BUBU, BLU & UPBU - Direktorat Jenderal Perhubungan Udara - Subdit 5 DBU`,
+        metaLeft: `Total Item Tarif: <strong class="font-sans font-data-tabular tabular-nums">${Number(tSum.totalRateItems || 0).toLocaleString('id-ID')}</strong>`,
         tableHeadHtml: `
           <tr class="bg-slate-100 font-sans text-[11px] uppercase font-semibold text-black">
             <th class="border border-black px-2 py-2 w-10 text-center">No.</th>
             <th class="border border-black px-2.5 py-2 text-left">Kategori Tarif</th>
-            <th class="border border-black px-2.5 py-2 text-center w-24">Jumlah Data</th>
-            <th class="border border-black px-2.5 py-2 text-left">Status Akses &amp; Integrasi</th>
-            <th class="border border-black px-2.5 py-2 text-left">Keterangan</th>
+            <th class="border border-black px-2.5 py-2 text-center w-28">Jumlah Unit</th>
+            <th class="border border-black px-2.5 py-2 text-center w-28">Item Tarif</th>
+            <th class="border border-black px-2.5 py-2 text-left">Status Akses</th>
           </tr>
         `,
         tableBodyHtml: `
           <tr>
             <td class="border border-black px-2 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">1</td>
-            <td class="border border-black px-2.5 py-2 font-sans text-[11px] font-semibold">Tarif BUBU</td>
-            <td class="border border-black px-2.5 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">${bubuUnlocked ? '0' : '-'}</td>
-            <td class="border border-black px-2.5 py-2 font-sans text-[11px]">${escapeHtml(bubuStatusText)}</td>
-            <td class="border border-black px-2.5 py-2 font-sans text-[11px]">${escapeHtml(bubuNoteText)}</td>
+            <td class="border border-black px-2.5 py-2 font-sans text-[11px] font-semibold">Tarif BUBU (4 Entitas)</td>
+            <td class="border border-black px-2.5 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">${bubuUnlocked ? Number(tSum.bubuUnitCount || 0).toLocaleString('id-ID') : '-'}</td>
+            <td class="border border-black px-2.5 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">${bubuUnlocked ? Number(tSum.bubuRateCount || 0).toLocaleString('id-ID') : '-'}</td>
+            <td class="border border-black px-2.5 py-2 font-sans text-[11px]">${bubuUnlocked ? 'Aktif (Terbuka)' : 'Terbatas (Perlu Izin Akses 24 Jam)'}</td>
           </tr>
           <tr>
             <td class="border border-black px-2 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">2</td>
             <td class="border border-black px-2.5 py-2 font-sans text-[11px] font-semibold">Tarif BLU</td>
-            <td class="border border-black px-2.5 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">0</td>
-            <td class="border border-black px-2.5 py-2 font-sans text-[11px]">Dalam Tahap Pengembangan</td>
-            <td class="border border-black px-2.5 py-2 font-sans text-[11px]">Menunggu integrasi basis data Tarif BLU</td>
+            <td class="border border-black px-2.5 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">${Number(tSum.bluZoneCount || 0).toLocaleString('id-ID')} Zona</td>
+            <td class="border border-black px-2.5 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">${Number(tSum.bluRateCount || 0).toLocaleString('id-ID')}</td>
+            <td class="border border-black px-2.5 py-2 font-sans text-[11px]">Aktif (Terbuka)</td>
           </tr>
           <tr>
             <td class="border border-black px-2 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">3</td>
             <td class="border border-black px-2.5 py-2 font-sans text-[11px] font-semibold">Tarif UPBU</td>
-            <td class="border border-black px-2.5 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">0</td>
-            <td class="border border-black px-2.5 py-2 font-sans text-[11px]">Dalam Tahap Pengembangan</td>
-            <td class="border border-black px-2.5 py-2 font-sans text-[11px]">Menunggu integrasi basis data Tarif UPBU</td>
+            <td class="border border-black px-2.5 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">${Number(tSum.upbuClassCount || 0).toLocaleString('id-ID')} Kelas</td>
+            <td class="border border-black px-2.5 py-2 text-center font-sans font-data-tabular tabular-nums text-[11px]">${Number(tSum.upbuRateCount || 0).toLocaleString('id-ID')}</td>
+            <td class="border border-black px-2.5 py-2 font-sans text-[11px]">Aktif (Terbuka)</td>
           </tr>
         `
       });
@@ -7371,17 +7824,29 @@
       }
     }
 
-    function executeDashboardPdfExport() {
+    async function executeDashboardPdfExport() {
       const yearVal = document.getElementById('exportPdfYearSelect')?.value || 'ALL';
       const chosenType = dashboardExportPdfType || 'jaster';
       closeDashboardExportPdfModal();
       if (chosenType === 'los') {
         printLosReport(yearVal);
       } else if (chosenType === 'dsp') {
+        const hasDspRows = (dashboardState.dsp?.records && dashboardState.dsp.records.length > 0) ||
+          (dspState.records && dspState.records.length > 0);
+        if (!hasDspRows) {
+          showToast('Memuat data DSP untuk ekspor PDF...');
+          await fetchDspData(true, { skipIfFresh: true });
+        }
         printDspReport(yearVal);
       } else if (chosenType === 'tarif') {
         printTarifReport(yearVal);
       } else {
+        const hasBaRows = (dashboardState.baAllYears && dashboardState.baAllYears.length > 0) ||
+          (dataBA && dataBA.length > 0);
+        if (!hasBaRows) {
+          showToast('Memuat data BA Verifikasi Lapangan untuk ekspor PDF...');
+          await loadData({ skipIfFresh: true });
+        }
         printAirportReport(yearVal);
       }
     }
@@ -7650,6 +8115,68 @@
 
     /* === Single Source of Truth: Berkas Pending & Halaman Berkas Pending === */
     function getUnifiedPendingSummary() {
+      if (
+        dataSurat.length === 0 &&
+        dataBA.length === 0 &&
+        dashboardState.pendingSummary &&
+        typeof dashboardState.pendingSummary === 'object'
+      ) {
+        const ps = dashboardState.pendingSummary;
+        const rawItems = Array.isArray(ps.items) ? ps.items : [];
+        let suratPendingDir = 0, suratKosongND = 0, suratBelumAdaBerkas = 0, baBelumAdaBerkas = 0;
+        const mappedItems = rawItems.map(it => {
+          const isBa = it.type === 'ba';
+          if (isBa) {
+            baBelumAdaBerkas++;
+            return {
+              category: 'ba-jaster',
+              type: 'ba',
+              moduleBadge: 'Jasa Terkait - Verifikasi Lapangan',
+              noUrut: String(it.noUrut ?? ''),
+              rowNum: parseInt(it.noUrut, 10) || Number(it.rowNumber || 0),
+              ts: parseRowTimestamp(it.tanggal),
+              date: it.tanggal || '',
+              nomor: String(it.nomor || '-'),
+              title: String(it.pt || '-'),
+              subtitle: String(it.bandara || ''),
+              statusKey: 'draft',
+              missingLabel: String(it.missingLabel || 'Belum Ada Berkas (PDF BA Verifikasi Lapangan)')
+            };
+          }
+          const st = String(it.status || 'draft');
+          if (st === 'pending') suratPendingDir++;
+          else if (st === 'pending-nd') suratKosongND++;
+          else suratBelumAdaBerkas++;
+          return {
+            category: 'surat-keluar',
+            type: 'surat',
+            moduleBadge: 'Surat Keluar',
+            noUrut: String(it.noUrut ?? ''),
+            rowNum: parseInt(it.noUrut, 10) || Number(it.rowNumber || 0),
+            ts: parseRowTimestamp(it.tanggal),
+            date: it.tanggal || '',
+            nomor: String(it.nomor || '-'),
+            title: String(it.perihal || '-'),
+            subtitle: String(it.konseptor || it.kepada || ''),
+            statusKey: st,
+            missingLabel: String(it.missingLabel || 'Pending berkas')
+          };
+        });
+        const suratPendingTotal = Number(ps.totalPendingSurat ?? (suratPendingDir + suratKosongND + suratBelumAdaBerkas));
+        const baPendingTotal = Number(ps.totalPendingBa ?? baBelumAdaBerkas);
+        const totalPending = Number(ps.totalPending ?? (suratPendingTotal + baPendingTotal));
+        return {
+          totalPending,
+          suratPendingTotal,
+          suratPendingDir,
+          suratKosongND,
+          suratBelumAdaBerkas,
+          baBelumAdaBerkas: baPendingTotal,
+          categoryCounts: { all: totalPending, 'surat-keluar': suratPendingTotal, 'ba-jaster': baPendingTotal, konsesi: 0, los: 0, dsp: 0, ssbubu: 0 },
+          items: mappedItems
+        };
+      }
+
       if (window.PortalLogic?.computePendingSummary) {
         return window.PortalLogic.computePendingSummary(dataSurat, dataBA, getValidDocUrl);
       }
@@ -8202,48 +8729,75 @@
 
     function computeActiveModuleStats(forceDashboardScope = false) {
       const useDashboardScope = forceDashboardScope || activeView === 'dashboard';
-      const suratRows = (useDashboardScope && dashboardState.loaded)
-        ? (dashboardState.suratCurrentYear || [])
-        : dataSurat;
-      const baRowsRaw = (useDashboardScope && dashboardState.loaded)
-        ? (dashboardState.baAllYears || [])
-        : dataBA;
+      const hasPrecomputedSurat = useDashboardScope && dashboardState.loaded &&
+        (!dashboardState.suratCurrentYear || dashboardState.suratCurrentYear.length === 0) &&
+        dashboardState.suratStats && typeof dashboardState.suratStats === 'object';
+      const hasPrecomputedBa = useDashboardScope && dashboardState.loaded &&
+        (!dashboardState.baAllYears || dashboardState.baAllYears.length === 0) &&
+        dashboardState.baStats && typeof dashboardState.baStats === 'object';
 
-      const totalSurat = suratRows.length;
-      let lengkapSurat = 0, pendingSurat = 0, draftSurat = 0;
-      suratRows.forEach(r => {
-        const s = getSuratStatus(r);
-        if (s === 'lengkap') lengkapSurat++;
-        else if (s === 'pending' || s === 'pending-nd') pendingSurat++;
-        else draftSurat++;
-      });
+      let totalSurat = 0, lengkapSurat = 0, pendingSurat = 0, draftSurat = 0, pctSurat = 0;
+      if (hasPrecomputedSurat) {
+        totalSurat = Number(dashboardState.suratStats.totalSurat || 0);
+        lengkapSurat = Number(dashboardState.suratStats.lengkapSurat || 0);
+        pendingSurat = Number(dashboardState.suratStats.pendingSurat || 0);
+        draftSurat = Number(dashboardState.suratStats.draftSurat || 0);
+        pctSurat = Number(dashboardState.suratStats.pctSurat ?? (totalSurat > 0 ? Math.round((lengkapSurat / totalSurat) * 100) : 0));
+      } else {
+        const suratRows = (useDashboardScope && dashboardState.loaded && dashboardState.suratCurrentYear.length > 0)
+          ? dashboardState.suratCurrentYear
+          : dataSurat;
+        totalSurat = suratRows.length;
+        suratRows.forEach(r => {
+          const s = getSuratStatus(r);
+          if (s === 'lengkap') lengkapSurat++;
+          else if (s === 'pending' || s === 'pending-nd') pendingSurat++;
+          else draftSurat++;
+        });
+        pctSurat = totalSurat > 0 ? Math.round((lengkapSurat / totalSurat) * 100) : 0;
+      }
 
-      const validBA = baRowsRaw.filter(r => r && (r[2] || r[3] || r[4]));
-      const totalBA = validBA.length;
-      let lengkapBA = 0, belumBA = 0;
-      const ptSet = new Set();
-      const bandaraSet = new Set();
-      validBA.forEach(r => {
-        if (getBAStatus(r) === 'lengkap') lengkapBA++;
-        else belumBA++;
-        const pt = String(r[3] || '').trim();
-        const bdr = String(r[4] || '').trim();
-        if (pt) ptSet.add(pt.toLowerCase());
-        if (bdr) bandaraSet.add(bdr.toLowerCase());
-      });
+      let totalBA = 0, lengkapBA = 0, belumBA = 0, pctBA = 0, uniquePT = 0, uniqueBandara = 0;
+      if (hasPrecomputedBa) {
+        totalBA = Number(dashboardState.baStats.totalBA || 0);
+        lengkapBA = Number(dashboardState.baStats.lengkapBA || 0);
+        belumBA = Number(dashboardState.baStats.belumBA || 0);
+        pctBA = Number(dashboardState.baStats.pctBA ?? (totalBA > 0 ? Math.round((lengkapBA / totalBA) * 100) : 0));
+        uniquePT = Number(dashboardState.baStats.uniquePT || 0);
+        uniqueBandara = Number(dashboardState.baStats.uniqueBandara || 0);
+      } else {
+        const baRowsRaw = (useDashboardScope && dashboardState.loaded && dashboardState.baAllYears.length > 0)
+          ? dashboardState.baAllYears
+          : dataBA;
+        const validBA = baRowsRaw.filter(r => r && (r[2] || r[3] || r[4]));
+        totalBA = validBA.length;
+        const ptSet = new Set();
+        const bandaraSet = new Set();
+        validBA.forEach(r => {
+          if (getBAStatus(r) === 'lengkap') lengkapBA++;
+          else belumBA++;
+          const pt = String(r[3] || '').trim();
+          const bdr = String(r[4] || '').trim();
+          if (pt) ptSet.add(pt.toLowerCase());
+          if (bdr) bandaraSet.add(bdr.toLowerCase());
+        });
+        pctBA = totalBA > 0 ? Math.round((lengkapBA / totalBA) * 100) : 0;
+        uniquePT = ptSet.size;
+        uniqueBandara = bandaraSet.size;
+      }
 
       return {
         totalSurat,
         lengkapSurat,
         pendingSurat,
         draftSurat,
-        pctSurat: totalSurat > 0 ? Math.round((lengkapSurat / totalSurat) * 100) : 0,
+        pctSurat,
         totalBA,
         lengkapBA,
         belumBA,
-        pctBA: totalBA > 0 ? Math.round((lengkapBA / totalBA) * 100) : 0,
-        uniquePT: ptSet.size,
-        uniqueBandara: bandaraSet.size
+        pctBA,
+        uniquePT,
+        uniqueBandara
       };
     }
 
@@ -8280,6 +8834,22 @@
 
       const rrDspCount = document.getElementById('rightRailDspCount');
       if (rrDspCount) rrDspCount.textContent = dspDocs.toLocaleString('id-ID');
+
+      const tSum = dashboardState.tarif || {};
+      const tarifRateItems = Number(tSum.totalRateItems || 0);
+      const tarifBubuUnits = Number(tSum.bubuUnitCount || 0);
+      const tarifBluZones = Number(tSum.bluZoneCount || 0);
+      const tarifUpbuClasses = Number(tSum.upbuClassCount || 0);
+      const elCountTarif = document.getElementById('dashCountTarif');
+      const elSubTarif = document.getElementById('dashSubTarif');
+      if (elCountTarif) {
+        elCountTarif.textContent = `${tarifRateItems.toLocaleString('id-ID')} Item`;
+      }
+      if (elSubTarif) {
+        elSubTarif.textContent = `${tarifBubuUnits} BUBU · ${tarifBluZones} BLU · ${tarifUpbuClasses} UPBU`;
+      }
+      const rrTarifCount = document.getElementById('rightRailTarifCount');
+      if (rrTarifCount) rrTarifCount.textContent = tarifRateItems.toLocaleString('id-ID');
     }
 
     function syncYearUI() {
@@ -8368,9 +8938,15 @@
     }
 
     function navigateSidebar(target, navOptions = null) {
-      const normalizedTarget = target === 'report'
-        ? 'laporan-jaster'
-        : (target === 'agenda' ? 'agenda-kegiatan' : target);
+      const routeAliases = {
+        report: 'laporan-jaster',
+        agenda: 'agenda-kegiatan',
+        'dsp-lembar-penerimaan': 'dsp-penerimaan',
+        'peta-sebaran': 'peta-bandara',
+        'berkas-pending': 'pending',
+        'lap-dsp': 'laporan-dsp'
+      };
+      const normalizedTarget = routeAliases[target] || target;
       toggleQuickCreateMenu(false);
       toggleMobileSidebar(false);
       exitMapViewMode();
@@ -8401,6 +8977,9 @@
         document.getElementById('containerPetaBandara')?.classList.remove('hidden');
         updateTopBarForView('peta-bandara');
         window.AirportMapController?.refreshAirportMap(true);
+        // On-demand lazy load saat Peta Sebaran dibuka
+        loadData({ skipIfFresh: true });
+        loadMasterBandara({ skipIfFresh: true });
         return;
       }
 
@@ -8427,6 +9006,8 @@
         renderPendingQueue();
         renderRecentDocuments();
         requestAnimationFrame(() => syncAllTopTableScrolls());
+        // On-demand lazy load saat Surat Keluar dibuka
+        loadData({ skipIfFresh: true });
         return;
       }
 
@@ -8441,6 +9022,8 @@
         renderPendingQueue();
         renderRecentDocuments();
         requestAnimationFrame(() => syncAllTopTableScrolls());
+        // On-demand lazy load saat BA Jasa Terkait dibuka
+        loadData({ skipIfFresh: true });
         return;
       }
 
@@ -8453,6 +9036,8 @@
         populateLapJasterYearFilter();
         switchLaporanJasterTab(laporanJasterTab || 'rekap');
         updateRightRailKPI();
+        // On-demand lazy load saat Laporan Jaster dibuka
+        loadData({ skipIfFresh: true });
         return;
       }
 
@@ -8473,6 +9058,8 @@
         updateTopBarForView('laporan-dsp');
         renderDspReport();
         updateRightRailKPI();
+        // On-demand lazy load saat Laporan DSP dibuka
+        fetchDspData(true, { skipIfFresh: true });
         return;
       }
 
@@ -8483,15 +9070,17 @@
         updateTopBarForView('pending');
         renderPendingPage();
         updateRightRailKPI();
+        // On-demand lazy load saat halaman Berkas Pending dibuka
+        loadData({ skipIfFresh: true });
         return;
       }
 
-      if (normalizedTarget === 'tarif-bubu') {
-        updateSidebarActiveNav('tarif-bubu');
+      if (normalizedTarget === 'tarif-bubu' || normalizedTarget === 'tarif-blu' || normalizedTarget === 'tarif-upbu') {
+        updateSidebarActiveNav(normalizedTarget);
         applyWorkspaceLayout('wide-page');
         document.getElementById('containerTarifBubu')?.classList.remove('hidden');
-        updateTopBarForView('tarif-bubu');
-        openTarifBubuView();
+        updateTopBarForView(normalizedTarget);
+        openTarifBubuView(normalizedTarget);
         return;
       }
 
@@ -8736,44 +9325,63 @@
       }
 
       const items = [];
-      if (mode === 'surat' || mode === 'combined') {
-        dataSurat.forEach(r => {
-          const st = getSuratStatus(r);
-          if (st !== 'lengkap') {
-            items.push({
-              type: 'surat',
-              categoryLabel: 'Surat Keluar',
-              noUrut: r[0],
-              rowNum: parseInt(r[0], 10) || 0,
-              ts: parseRowTimestamp(r[1]),
-              date: r[1],
-              title: r[3] || '-',
-              nomor: r[2] || '-',
-              statusLabel: st === 'pending'
-                ? 'Pending Surat Direktur'
-                : (st === 'pending-nd' ? 'Pending ND Kasubdit' : 'Belum Ada Berkas')
-            });
-          }
+      if (dataSurat.length === 0 && dataBA.length === 0 && dashboardState.pendingSummary && Array.isArray(dashboardState.pendingSummary.items)) {
+        dashboardState.pendingSummary.items.forEach(it => {
+          const isBa = it.type === 'ba';
+          if (mode === 'surat' && isBa) return;
+          if (mode === 'ba' && !isBa) return;
+          items.push({
+            type: isBa ? 'ba' : 'surat',
+            categoryLabel: isBa ? 'BA Verifikasi' : 'Surat Keluar',
+            noUrut: it.noUrut || '',
+            rowNum: parseInt(it.noUrut, 10) || Number(it.rowNumber || 0),
+            ts: parseRowTimestamp(it.tanggal),
+            date: it.tanggal || '',
+            title: isBa ? (it.pt || '-') : (it.perihal || '-'),
+            nomor: it.nomor || '-',
+            statusLabel: it.missingLabel || (isBa ? 'Dokumen BA Belum Diunggah' : 'Pending Berkas')
+          });
         });
-      }
+      } else {
+        if (mode === 'surat' || mode === 'combined') {
+          dataSurat.forEach(r => {
+            const st = getSuratStatus(r);
+            if (st !== 'lengkap') {
+              items.push({
+                type: 'surat',
+                categoryLabel: 'Surat Keluar',
+                noUrut: r[0],
+                rowNum: parseInt(r[0], 10) || 0,
+                ts: parseRowTimestamp(r[1]),
+                date: r[1],
+                title: r[3] || '-',
+                nomor: r[2] || '-',
+                statusLabel: st === 'pending'
+                  ? 'Pending Surat Direktur'
+                  : (st === 'pending-nd' ? 'Pending ND Kasubdit' : 'Belum Ada Berkas')
+              });
+            }
+          });
+        }
 
-      if (mode === 'ba' || mode === 'combined') {
-        dataBA.forEach(r => {
-          if (!(r[2] || r[3] || r[4])) return;
-          if (getBAStatus(r) !== 'lengkap') {
-            items.push({
-              type: 'ba',
-              categoryLabel: 'BA Verifikasi',
-              noUrut: r[0],
-              rowNum: parseInt(r[0], 10) || 0,
-              ts: parseRowTimestamp(r[1]),
-              date: r[1],
-              title: r[3] || '-',
-              nomor: r[2] || '-',
-              statusLabel: 'Dokumen BA Belum Diunggah'
-            });
-          }
-        });
+        if (mode === 'ba' || mode === 'combined') {
+          dataBA.forEach(r => {
+            if (!(r[2] || r[3] || r[4])) return;
+            if (getBAStatus(r) !== 'lengkap') {
+              items.push({
+                type: 'ba',
+                categoryLabel: 'BA Verifikasi',
+                noUrut: r[0],
+                rowNum: parseInt(r[0], 10) || 0,
+                ts: parseRowTimestamp(r[1]),
+                date: r[1],
+                title: r[3] || '-',
+                nomor: r[2] || '-',
+                statusLabel: 'Dokumen BA Belum Diunggah'
+              });
+            }
+          });
+        }
       }
 
       items.sort((a, b) => (b.ts - a.ts) || (b.rowNum - a.rowNum));
@@ -8987,6 +9595,9 @@
           dspState.missingAirports = dspMissingList;
         }
       }
+      if (res.tarif && typeof res.tarif === 'object') {
+        dashboardState.tarif = Object.assign({}, dashboardState.tarif || {}, res.tarif);
+      }
 
       renderDashboardAgenda();
       renderDashboardTables();
@@ -9001,19 +9612,150 @@
       return true;
     }
 
-    async function loadDashboardSummary(opts = {}) {
+    function applyBootstrapPayload(res, opts = {}) {
+      if (!res || typeof res !== 'object') return false;
+      const fromCacheOnly = Boolean(opts && opts.fromCacheOnly);
+
+      if (!fromCacheOnly && res.authState && typeof res.authState === 'object') {
+        if (res.authState.user && typeof res.authState.user === 'object') {
+          currentUser = Object.assign({}, currentUser || {}, res.authState.user);
+        }
+        if (res.authState.bubuAccess && typeof res.authState.bubuAccess === 'object') {
+          const b = res.authState.bubuAccess;
+          bubuAccessState = {
+            loaded: true,
+            loading: false,
+            hasAccess: Boolean(b.hasAccess || b.allowed),
+            accessStatus: String(b.accessStatus || 'NONE').toUpperCase(),
+            requestId: String(b.requestId || ''),
+            requestedAt: String(b.requestedAt || ''),
+            expiresAt: String(b.expiresAt || ''),
+            remainingSeconds: Number(b.remainingSeconds || 0),
+            processedLabel: String(b.processedLabel || ''),
+            errorMessage: ''
+          };
+        }
+      }
+
+      if (!fromCacheOnly && res.notifications && typeof res.notifications === 'object') {
+        const notifObj = res.notifications;
+        notificationsState.loaded = true;
+        notificationsState.unreadCount = Number(notifObj.unreadCount || 0);
+        notificationsState.isBubuApprover = Boolean(notifObj.isBubuApprover);
+        notificationsState.notifications = Array.isArray(notifObj.items)
+          ? notifObj.items
+          : (Array.isArray(notifObj.notifications) ? notifObj.notifications : []);
+        lastNotifCheckAtMs = Date.now();
+        updateNotificationBadgeUI();
+        renderNotificationsModalContent();
+      }
+
+      const summary = (res.dashboardSummary && typeof res.dashboardSummary === 'object')
+        ? res.dashboardSummary
+        : res;
+
+      dashboardState.loaded = true;
+      dashboardState.currentYear = String(summary.currentYear || getWibTodayParts().year || '2026');
+      dashboardState.todayWib = String(summary.todayDateWib || getWibTodayParts().isoDate);
+
+      if (summary.suratStats && typeof summary.suratStats === 'object') {
+        dashboardState.suratStats = Object.assign({}, summary.suratStats);
+      }
+      if (summary.baStats && typeof summary.baStats === 'object') {
+        dashboardState.baStats = Object.assign({}, summary.baStats);
+        if (Array.isArray(summary.baStats.availableYears)) {
+          dashboardState.baAvailableYears = summary.baStats.availableYears;
+        }
+      }
+      if (summary.pendingSummary && typeof summary.pendingSummary === 'object') {
+        dashboardState.pendingSummary = Object.assign({}, summary.pendingSummary);
+      }
+
+      if (Array.isArray(summary.suratKeluarCurrentYear) && summary.suratKeluarCurrentYear.length > 0) {
+        dashboardState.suratCurrentYear = summary.suratKeluarCurrentYear.filter(r => r[0] !== 'No.' && r[0] !== 'No');
+      }
+      if (Array.isArray(summary.baAllYears) && summary.baAllYears.length > 0) {
+        dashboardState.baAllYears = summary.baAllYears.filter(r => r[0] !== 'No.' && r[0] !== 'No');
+      }
+      if (Array.isArray(summary.baAvailableYears) && summary.baAvailableYears.length > 0) {
+        dashboardState.baAvailableYears = summary.baAvailableYears;
+      }
+
+      const agPreview = (res.agendaPreview && typeof res.agendaPreview === 'object')
+        ? res.agendaPreview
+        : (summary.agenda && typeof summary.agenda === 'object' ? summary.agenda : null);
+      if (agPreview) {
+        dashboardState.agendaToday = Array.isArray(agPreview.todayItems) ? agPreview.todayItems : [];
+        dashboardState.agendaUpcoming = Array.isArray(agPreview.upcomingItems) ? agPreview.upcomingItems : [];
+        if (Array.isArray(agPreview.allItems)) {
+          dashboardState.agendaAll = agPreview.allItems;
+        }
+        dashboardState.agendaTabs = Array.isArray(agPreview.availableTabs) ? agPreview.availableTabs : [];
+      }
+
+      if ((summary.dsp && typeof summary.dsp === 'object') || (summary.dspKpi && typeof summary.dspKpi === 'object')) {
+        const rawDsp = (summary.dsp && typeof summary.dsp === 'object') ? summary.dsp : {};
+        const rawKpi = (summary.dspKpi && typeof summary.dspKpi === 'object')
+          ? summary.dspKpi
+          : ((rawDsp.dspKpi && typeof rawDsp.dspKpi === 'object') ? rawDsp.dspKpi : rawDsp);
+        const totalBandaraDsp = Number(rawKpi.totalBandaraDsp ?? rawDsp.totalBandaraDsp ?? 0);
+        const missingBandaraDsp = Number(rawKpi.missingBandaraDsp ?? rawDsp.missingBandaraDsp ?? 0);
+        const coveredBandaraDsp = Number(
+          rawKpi.coveredBandaraDsp ?? rawDsp.coveredBandaraDsp ?? (totalBandaraDsp > 0 ? Math.max(0, totalBandaraDsp - missingBandaraDsp) : 0)
+        );
+        const coveragePercent = Number(
+          rawKpi.coveragePercent ?? rawDsp.coveragePercent ?? (totalBandaraDsp > 0 ? Math.round((coveredBandaraDsp / totalBandaraDsp) * 100) : 0)
+        );
+        dashboardState.dsp = Object.assign({}, dashboardState.dsp || {}, {
+          totalAcceptance: Number(rawDsp.totalAcceptance || 0),
+          totalAddendum: Number(rawDsp.totalAddendum || 0),
+          totalDocuments: Number(rawDsp.totalDocuments || 0),
+          sbuCount: Number(rawDsp.sbuCount || 0),
+          rbuCount: Number(rawDsp.rbuCount || 0),
+          totalBandaraDsp,
+          coveredBandaraDsp,
+          missingBandaraDsp,
+          coveragePercent,
+          availableYears: Array.isArray(rawDsp.availableYears) ? rawDsp.availableYears : (dashboardState.dsp?.availableYears || []),
+          error: String(rawKpi.error || rawDsp.error || '')
+        });
+        dspState.kpi = {
+          ...(dspState.kpi || {}),
+          totalBandaraDsp,
+          coveredBandaraDsp,
+          missingBandaraDsp,
+          coveragePercent,
+          error: String(rawKpi.error || rawDsp.error || '')
+        };
+      }
+
+      if (summary.tarif && typeof summary.tarif === 'object') {
+        dashboardState.tarif = Object.assign({}, dashboardState.tarif || {}, summary.tarif);
+      }
+
+      renderDashboardAgenda();
+      renderDashboardTables();
+      updateRightRailKPI();
+      renderPendingQueue();
+      if (activeView === 'pending') renderPendingPage();
+      if (activeView === 'laporan-dsp') renderDspReport();
+      return true;
+    }
+
+    async function loadBootstrap(opts = {}) {
+      if (!authToken) return false;
       const forceRefresh = Boolean(opts && opts.forceRefresh);
       const swr = window.SwrCache;
       const cacheEntry = (!forceRefresh && swr && currentUser)
         ? swr.get(currentUser, 'dashboard_summary')
         : null;
 
-      // SWR Hydrate instan (< 100 ms) tanpa loader blocking
+      // SWR Hydrate instan (< 100 ms) dari ringkasan Dashboard tersimpan bila tersedia
       if (cacheEntry && cacheEntry.data && !dashboardState.loaded) {
-        applyDashboardSummaryPayload(cacheEntry.data);
+        applyBootstrapPayload(cacheEntry.data, { fromCacheOnly: true });
       }
 
-      const dedupKey = `dashboard_summary:${forceRefresh ? 'force' : 'swr'}`;
+      const dedupKey = `bootstrap:${forceRefresh ? 'force' : 'swr'}`;
       const fetcher = async () => {
         dashboardState.loading = !dashboardState.loaded;
         try {
@@ -9021,27 +9763,40 @@
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({
-              action: 'getDashboardSummary',
+              action: 'getBootstrap',
               token: authToken || '',
               forceRefresh: forceRefresh
             })
           });
 
+          if (res && res.code === 401) {
+            forceSessionExpiredLogout(res.message);
+            return false;
+          }
+
           if (res && res.status === 'success') {
+            applyBootstrapPayload(res, { fromCacheOnly: false });
+            // Hanya simpan ringkasan Dashboard & Agenda Preview di SWR (JANGAN simpan authState/bubuAccess/notifications)
             if (swr && currentUser) {
-              swr.set(currentUser, 'dashboard_summary', res, { cacheInfo: res.cacheInfo || null });
+              swr.set(currentUser, 'dashboard_summary', {
+                dashboardSummary: res.dashboardSummary || null,
+                agendaPreview: res.agendaPreview || null
+              }, { cacheInfo: res.meta || null });
             }
-            applyDashboardSummaryPayload(res);
             return true;
           }
         } catch (err) {
-          // Fallback halus: tetap tampilkan data dari cache SWR atau loadData()
+          // Fallback halus: tetap tampilkan data dari cache SWR bila jaringan terganggu
         } finally {
           dashboardState.loading = false;
         }
         return false;
       };
       return swr ? swr.dedupFetch(dedupKey, fetcher) : fetcher();
+    }
+
+    async function loadDashboardSummary(opts = {}) {
+      return loadBootstrap(opts);
     }
 
     function applyOperationalYearPayload(requestYear, suratRows, baRows, baAvailableYears) {
@@ -9174,17 +9929,19 @@
       isManualSyncInProgress = true;
       setManualSyncVisualState(true);
       try {
-        const tasks = [loadDashboardSummary({ forceRefresh: true })];
+        const tasks = [loadBootstrap({ forceRefresh: true })];
         if (activeView === 'dsp-asistensi') {
           tasks.push(fetchBaAsistensiDspData({ forceRefresh: true }));
-        } else if (DSP_ROUTE_KEYS.includes(activeView) || activeView === 'lap-dsp') {
+        } else if (activeView === 'tarif-bubu' || activeView === 'tarif-blu' || activeView === 'tarif-upbu') {
+          if (window.TarifModule) tasks.push(window.TarifModule.fetchTarifData({ forceRefresh: true }));
+        } else if (DSP_ROUTE_KEYS.includes(activeView) || activeView === 'laporan-dsp') {
           tasks.push(fetchDspData(true, { forceRefresh: true }));
         } else if (activeView === 'agenda-kegiatan') {
           tasks.push(fetchAgendaList(agendaState.activeTab || 'Agenda 2027', true, { forceRefresh: true }));
-        } else if (activeView === 'peta-sebaran') {
+        } else if (activeView === 'peta-bandara') {
           tasks.push(loadData({ forceRefresh: true }));
           tasks.push(loadMasterBandara({ forceRefresh: true }));
-        } else {
+        } else if (activeView === 'surat-keluar' || activeView === 'ba-jaster' || activeView === 'laporan-jaster' || activeView === 'pending') {
           tasks.push(loadData({ forceRefresh: true }));
         }
         await Promise.allSettled(tasks);
@@ -9195,29 +9952,6 @@
         isManualSyncInProgress = false;
         setManualSyncVisualState(false);
       }
-    }
-
-    async function runBackgroundPrefetch() {
-      if (!authToken || !currentUser) return;
-      const tasks = [
-        loadData({ silent: true, skipIfFresh: true }),
-        loadMasterBandara({ silent: true, skipIfFresh: true }),
-        fetchDspData(true, { silent: true, skipIfFresh: true }),
-        fetchBaAsistensiDspData({ silent: true, skipIfFresh: true }),
-        fetchAgendaList(agendaState.activeTab || 'Agenda 2027', true, { silent: true, skipIfFresh: true })
-      ];
-      await Promise.allSettled(tasks);
-    }
-
-    function scheduleBackgroundPrefetch(delayMs = 300) {
-      if (backgroundPrefetchTimerId) {
-        clearTimeout(backgroundPrefetchTimerId);
-        backgroundPrefetchTimerId = null;
-      }
-      backgroundPrefetchTimerId = setTimeout(() => {
-        backgroundPrefetchTimerId = null;
-        runBackgroundPrefetch();
-      }, delayMs);
     }
 
     function openModal() {
@@ -10952,10 +11686,14 @@
               errorMessage: ''
             };
             if (
-              activeView === 'tarif-bubu' &&
+              (activeView === 'tarif-bubu' || activeView === 'tarif-blu' || activeView === 'tarif-upbu') &&
               (prevStatus !== bubuAccessState.accessStatus || prevExpiresAt !== bubuAccessState.expiresAt)
             ) {
-              renderTarifBubuView();
+              if (window.TarifModule && typeof window.TarifModule.fetchTarifData === 'function') {
+                window.TarifModule.fetchTarifData({ forceRefresh: true });
+              } else {
+                renderTarifBubuView();
+              }
             }
           }
 
@@ -11031,10 +11769,15 @@
       }
     }
 
-    function startNotificationPolling() {
+    function startNotificationPolling(opts = {}) {
       stopNotificationPolling();
       const pollIntervalMs = (window.SwrCache && window.SwrCache.NOTIF_POLL_INTERVAL_MS) || 90000;
-      fetchNotifications(true, false);
+      const skipImmediateFetch = Boolean(opts && opts.skipImmediateFetch);
+      if (skipImmediateFetch) {
+        lastNotifCheckAtMs = Date.now();
+      } else {
+        fetchNotifications(true, false);
+      }
       notifPollIntervalId = setInterval(() => {
         if (!document.hidden && document.visibilityState === 'visible' && authToken && currentUser) {
           fetchNotifications(false, false);
@@ -11354,164 +12097,56 @@
       }
     }
 
+    window.GAS_API_URL = GAS_API_URL;
+
+    function getCurrentUserContext() {
+      return currentUser;
+    }
+
+    function getAuthTokenForModules() {
+      return authToken;
+    }
+
+    function getBubuAccessStateSnapshot() {
+      return bubuAccessState;
+    }
+
+    function getActiveViewRoute() {
+      return activeView;
+    }
+
+    function syncTarifSidebarRoute(route) {
+      activeView = route;
+      updateSidebarActiveNav(route);
+      updateTopBarForView(route);
+    }
+
+    function syncBubuAccessStateFromTarif(bubuInfo) {
+      if (!bubuInfo || typeof bubuInfo !== 'object') return;
+      bubuAccessState = {
+        loaded: true,
+        loading: false,
+        hasAccess: Boolean(bubuInfo.hasAccess),
+        accessStatus: String(bubuInfo.accessStatus || 'NONE').toUpperCase(),
+        requestId: String(bubuInfo.requestId || ''),
+        requestedAt: String(bubuInfo.requestedAt || ''),
+        expiresAt: String(bubuInfo.expiresAt || ''),
+        remainingSeconds: Number(bubuInfo.remainingSeconds || 0),
+        processedLabel: String(bubuInfo.processedLabel || ''),
+        errorMessage: ''
+      };
+    }
+
+    function syncDashboardTarifSummary(summary) {
+      if (!summary || typeof summary !== 'object') return;
+      dashboardState.tarif = Object.assign({}, dashboardState.tarif || {}, summary);
+      renderDashboardTables();
+    }
+
     function renderTarifBubuView() {
-      const root = document.getElementById('tarifBubuContentRoot');
-      if (!root) return;
-
-      const isBypassRole = canCurrentUserWrite() || isCurrentUserBubuApprover();
-      if (isBypassRole || bubuAccessState.hasAccess) {
-        const accessNote = isBypassRole
-          ? 'Akses terverifikasi penuh untuk peran Admin, Owner, atau Approver.'
-          : 'Akses disetujui Admin Approver dan berlaku selama 24 jam sejak waktu permintaan.';
-        const remainingSec = Math.max(0, computeBubuRemainingSeconds());
-        const expiryBannerHtml = (!isBypassRole && bubuAccessState.expiresAt)
-          ? `
-            <div role="status" class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-emerald-950">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <span class="w-8 h-8 rounded-lg bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0">
-                  <i class="fa-solid fa-clock text-xs"></i>
-                </span>
-                <p class="font-sans text-xs sm:text-sm text-emerald-950 leading-snug">
-                  Akses aktif hingga <span class="font-sans font-data-tabular tabular-nums font-semibold">${escapeHtml(formatBubuExpiryBannerWib(bubuAccessState.expiresAt))}</span>
-                </p>
-              </div>
-              <span id="bubuExpiryCountdownText" class="font-sans font-data-tabular tabular-nums text-xs font-semibold text-emerald-900 bg-white border border-emerald-200 rounded-lg px-2.5 py-1 self-start sm:self-auto shrink-0">
-                ${escapeHtml(formatBubuRemainingText(remainingSec))}
-              </span>
-            </div>
-          `
-          : '';
-        root.innerHTML = `
-          <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="space-y-1 min-w-0">
-              <nav aria-label="Breadcrumb Tarif BUBU" class="text-xs font-medium text-slate-500">
-                <span>Menu Utama / Tarif Jasa Kebandarudaraan / BUBU</span>
-              </nav>
-              <h1 class="font-sans font-bold text-slate-900 text-lg sm:text-xl tracking-tight">Tarif Jasa Kebandarudaraan - BUBU</h1>
-              <p class="font-sans text-xs sm:text-sm text-slate-600">
-                Pengelolaan dan evaluasi tarif pelayanan jasa kebandarudaraan pada Badan Usaha Bandar Udara (BUBU).
-              </p>
-            </div>
-            <button type="button" onclick="navigateSidebar('dashboard')"
-                    class="touch-target min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition shrink-0">
-              <i class="fa-solid fa-arrow-left text-xs"></i>
-              <span>Kembali ke Dashboard</span>
-            </button>
-          </section>
-          ${expiryBannerHtml}
-          <section class="mt-5 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-8 max-w-3xl mx-auto space-y-4 text-center">
-            <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center">
-              <i class="fa-solid fa-receipt text-lg"></i>
-            </div>
-            <h2 class="font-sans font-bold text-slate-900 text-base sm:text-lg">Modul Dalam Tahap Penyiapan Skema</h2>
-            <p class="font-sans text-xs sm:text-sm text-slate-600 leading-relaxed max-w-xl mx-auto">
-              ${escapeHtml(accessNote)} Struktur tabel evaluasi tarif BUBU sedang disiapkan pada spreadsheet operasional.
-            </p>
-          </section>
-        `;
-        if (!isBypassRole && bubuAccessState.expiresAt) {
-          startBubuExpiryWatcher();
-        } else {
-          stopBubuExpiryWatcher();
-        }
-        return;
+      if (window.TarifModule && typeof window.TarifModule.renderTarifModuleView === 'function') {
+        window.TarifModule.renderTarifModuleView();
       }
-
-      stopBubuExpiryWatcher();
-
-      if (bubuAccessState.loading) {
-        root.innerHTML = `
-          <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-8 max-w-xl mx-auto text-center space-y-3">
-            <i class="fa-solid fa-spinner fa-spin text-slate-600 text-xl"></i>
-            <p class="font-sans text-sm font-medium text-slate-700">Memeriksa status akses Tarif BUBU untuk akun Anda...</p>
-          </section>
-        `;
-        return;
-      }
-
-      const st = bubuAccessState.accessStatus;
-      if (st === 'PENDING') {
-        root.innerHTML = `
-          <section class="bg-white rounded-2xl border border-amber-300 shadow-xs p-6 sm:p-8 max-w-xl mx-auto text-center space-y-4">
-            <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 flex items-center justify-center">
-              <i class="fa-solid fa-hourglass-half text-xl"></i>
-            </div>
-            <div class="inline-flex items-center gap-1.5 bg-amber-700 text-white text-xs font-semibold px-3 py-1 rounded-lg">
-              <span>Menunggu Persetujuan Admin</span>
-            </div>
-            <h1 class="font-sans font-bold text-slate-900 text-lg sm:text-xl tracking-tight">Permintaan Akses Tarif BUBU Sedang Diproses</h1>
-            <p class="font-sans text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Permintaan Anda telah diteruskan kepada Admin Approver Subdit 5. Setelah disetujui, akses berlaku selama 24 jam sejak waktu permintaan dan tetap aktif meskipun Anda keluar (Logout).
-            </p>
-            ${bubuAccessState.requestId ? `<div class="font-sans font-data-tabular tabular-nums text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 inline-block">ID Permintaan: ${escapeHtml(bubuAccessState.requestId)}</div>` : ''}
-            <div class="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-              <button type="button" id="btnCheckBubuStatus" onclick="refreshBubuAccessStatus(true)"
-                      class="touch-target min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-900">
-                <i class="fa-solid fa-rotate-right text-xs"></i>
-                <span>Cek Status</span>
-              </button>
-              <button type="button" onclick="navigateSidebar('dashboard')"
-                      class="touch-target min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
-                Kembali ke Dashboard
-              </button>
-            </div>
-          </section>
-        `;
-        return;
-      }
-
-      const expiredNoteHtml = st === 'EXPIRED'
-        ? `
-          <div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 text-left">
-            Masa berlaku akses 24 jam telah berakhir. Silakan ajukan permintaan akses kembali.
-          </div>
-        `
-        : '';
-
-      const rejectedNoteHtml = st === 'REJECTED'
-        ? `
-          <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 text-left">
-            Permintaan akses sebelumnya ditolak oleh Admin. Anda dapat menekan tombol di bawah ini untuk mengajukan permintaan akses kembali.
-          </div>
-        `
-        : '';
-
-      const errNoteHtml = bubuAccessState.errorMessage
-        ? `
-          <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 text-left">
-            ${escapeHtml(bubuAccessState.errorMessage)}
-          </div>
-        `
-        : '';
-
-      root.innerHTML = `
-        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 sm:p-8 max-w-xl mx-auto text-center space-y-4">
-          <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 border border-slate-200 text-slate-800 flex items-center justify-center">
-            <i class="fa-solid fa-lock text-xl"></i>
-          </div>
-          <div class="inline-flex items-center gap-1.5 bg-slate-900 text-white text-xs font-semibold px-3 py-1 rounded-lg">
-            <span>Akses Terbatas - Perlu Persetujuan Admin</span>
-          </div>
-          <h1 class="font-sans font-bold text-slate-900 text-lg sm:text-xl tracking-tight">Tarif Jasa Kebandarudaraan - BUBU</h1>
-          <p class="font-sans text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Akses ke tab Badan Usaha Bandar Udara (BUBU) memerlukan persetujuan Admin. Setelah disetujui, akses berlaku selama 24 jam sejak waktu permintaan dan tetap aktif meskipun Anda keluar (Logout).
-          </p>
-          ${expiredNoteHtml}
-          ${rejectedNoteHtml}
-          ${errNoteHtml}
-          <div class="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-            <button type="button" id="btnRequestBubuAccess" onclick="submitRequestBubuAccess()"
-                    class="touch-target min-h-[44px] px-6 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-700 active:scale-95">
-              <i class="fa-solid fa-key text-xs"></i>
-              <span>Minta Akses</span>
-            </button>
-            <button type="button" onclick="navigateSidebar('dashboard')"
-                    class="touch-target min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
-              Kembali ke Dashboard
-            </button>
-          </div>
-        </section>
-      `;
     }
 
     async function refreshBubuAccessStatus(showFeedback = false) {
@@ -11529,7 +12164,11 @@
           processedLabel: '',
           errorMessage: ''
         };
-        renderTarifBubuView();
+        if (window.TarifModule) {
+          window.TarifModule.fetchTarifData({ skipIfFresh: false });
+        } else {
+          renderTarifBubuView();
+        }
         return;
       }
 
@@ -11565,7 +12204,11 @@
             processedLabel: String(res.processedLabel || ''),
             errorMessage: ''
           };
-          renderTarifBubuView();
+          if (bubuAccessState.hasAccess && window.TarifModule) {
+            await window.TarifModule.fetchTarifData({ forceRefresh: true });
+          } else {
+            renderTarifBubuView();
+          }
           if (showFeedback) {
             if (bubuAccessState.hasAccess) showToast('Akses Tarif BUBU Anda telah disetujui.');
             else if (bubuAccessState.accessStatus === 'PENDING') showToast('Permintaan masih menunggu persetujuan Admin.');
@@ -11620,7 +12263,11 @@
             processedLabel: '',
             errorMessage: ''
           };
-          renderTarifBubuView();
+          if (bubuAccessState.hasAccess && window.TarifModule) {
+            await window.TarifModule.fetchTarifData({ forceRefresh: true });
+          } else {
+            renderTarifBubuView();
+          }
           showToast(res.message || 'Permintaan akses Tarif BUBU berhasil dikirim.');
         } else {
           bubuAccessState.errorMessage = (res && res.message) || 'Gagal mengirim permintaan akses.';
@@ -11634,8 +12281,12 @@
       }
     }
 
-    function openTarifBubuView() {
-      refreshBubuAccessStatus(false);
+    function openTarifBubuView(route = 'tarif-bubu') {
+      if (window.TarifModule && typeof window.TarifModule.openTarifView === 'function') {
+        window.TarifModule.openTarifView(route);
+      } else {
+        refreshBubuAccessStatus(false);
+      }
     }
 
     /* ==================== DOKUMEN STANDAR PELAYANAN (DSP — MULTI-TAB LIVE SPREADSHEET) ==================== */
@@ -12589,7 +13240,7 @@
       }
 
       syncDspTabButtonsUI(category);
-      fetchDspData(dspState.loadedCategory !== category);
+      fetchDspData(dspState.loadedCategory !== category, { skipIfFresh: true });
     }
 
     function findDspRecordByEncodedKey(encodedKey) {
@@ -13085,62 +13736,194 @@
       return m ? m[1].toUpperCase() : '';
     }
 
-    function resolveIataForBandaraName(inputName) {
-      const raw = String(inputName || '').trim();
-      if (!raw) return '';
-      const explicitMatch = raw.match(/\(([A-Z]{3})\)/i) || raw.match(/^([A-Z]{3})\s*-\s*/i);
-      if (explicitMatch) return explicitMatch[1].toUpperCase();
+    function normalizeDspBandaraEntry_(item) {
+      if (!item || typeof item !== 'object') return null;
+      const namaBandara = String(item.namaBandara || item.nama || item.bandarUdara || item.name || '').trim();
+      if (!namaBandara) return null;
+      const rawIata = String(item.kodeIata || item.kode || item.iata || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const kodeIata = (rawIata && rawIata !== '-') ? rawIata.slice(0, 4) : '';
+      const provinsi = String(item.provinsi || item.wilayah || '').trim();
+      const pengelola = String(item.pengelola || '').trim();
+      return { kodeIata, namaBandara, provinsi, pengelola };
+    }
 
-      const normInput = normalizeBaAsistensiAirportKey(raw);
-      const pools = [
-        ...(Array.isArray(BANDARA_OPTIONS) ? BANDARA_OPTIONS : []),
-        ...(Array.isArray(dspState && dspState.masterAirports) ? dspState.masterAirports : [])
-      ];
-      for (let i = 0; i < pools.length; i++) {
-        const b = pools[i];
-        if (!b) continue;
-        const kode = String(b.kode || b.iata || '').trim().toUpperCase();
-        const nama = String(b.nama || b.name || b.bandarUdara || '').trim();
-        if (!kode || kode.length < 2 || kode.length > 4) continue;
-        if (nama.toLowerCase() === raw.toLowerCase()) return kode;
-        const normB = normalizeBaAsistensiAirportKey(nama);
-        if (normB && normInput && (normB === normInput || normB.includes(normInput) || normInput.includes(normB))) {
-          return kode;
+    function getBaAsistensiDspBandaraPool() {
+      // 100% dikunci ke tab "Bandar Udara" Spreadsheet DSP (tanpa fallback ke Master Bandara Sheet Utama)
+      const candidates = [];
+      if (Array.isArray(baAsistensiDspState.dspBandaraList) && baAsistensiDspState.dspBandaraList.length > 0) {
+        candidates.push(...baAsistensiDspState.dspBandaraList);
+      } else {
+        const swr = window.SwrCache;
+        const cachedList = (swr && currentUser) ? swr.get(currentUser, 'ba_asistensi:dsp_bandara_list') : null;
+        if (cachedList && Array.isArray(cachedList.data) && cachedList.data.length > 0) {
+          candidates.push(...cachedList.data);
         }
       }
-      return '';
+      if (candidates.length === 0 && Array.isArray(dspState && dspState.dspBandarUdaraList) && dspState.dspBandarUdaraList.length > 0) {
+        candidates.push(...dspState.dspBandarUdaraList);
+      }
+      if (candidates.length === 0 && Array.isArray(dashboardState && dashboardState.dsp && dashboardState.dsp.dspBandarUdaraList) && dashboardState.dsp.dspBandarUdaraList.length > 0) {
+        candidates.push(...dashboardState.dsp.dspBandarUdaraList);
+      }
+
+      const seen = new Map();
+      for (let i = 0; i < candidates.length; i++) {
+        const entry = normalizeDspBandaraEntry_(candidates[i]);
+        if (!entry) continue;
+        const key = entry.namaBandara.toLowerCase();
+        if (!seen.has(key)) {
+          seen.set(key, entry);
+        } else if (!seen.get(key).kodeIata && entry.kodeIata) {
+          seen.set(key, entry);
+        }
+      }
+      return Array.from(seen.values()).sort((a, b) => a.namaBandara.localeCompare(b.namaBandara, 'id', { sensitivity: 'base' }));
+    }
+
+    function findMatchingDspBandaraEntry(inputName) {
+      const raw = String(inputName || '').trim();
+      if (!raw) return null;
+      const pool = getBaAsistensiDspBandaraPool();
+      const rawLower = raw.toLowerCase();
+      const normInput = normalizeBaAsistensiAirportKey(raw);
+
+      for (let i = 0; i < pool.length; i++) {
+        if (pool[i].namaBandara.toLowerCase() === rawLower) return pool[i];
+      }
+      for (let i = 0; i < pool.length; i++) {
+        if (pool[i].kodeIata && pool[i].kodeIata.toLowerCase() === rawLower) return pool[i];
+      }
+      if (normInput) {
+        for (let i = 0; i < pool.length; i++) {
+          if (normalizeBaAsistensiAirportKey(pool[i].namaBandara) === normInput) return pool[i];
+        }
+      }
+      return null;
+    }
+
+    function resolveIataForBandaraName(inputName) {
+      const matched = findMatchingDspBandaraEntry(inputName);
+      if (matched) return matched.kodeIata || '';
+      const raw = String(inputName || '').trim();
+      const explicitMatch = raw.match(/\(([A-Z]{3})\)/i) || raw.match(/^([A-Z]{3})\s*-\s*/i);
+      return explicitMatch ? explicitMatch[1].toUpperCase() : '';
+    }
+
+    function renderBaAsistensiBandaraDropdown(queryText = '') {
+      const dd = document.getElementById('baAsistensiBandaraDropdown');
+      const inputEl = document.getElementById('baAsistensiInputBandara');
+      if (!dd) return;
+      const pool = getBaAsistensiDspBandaraPool();
+      const q = String(queryText || '').trim().toLowerCase();
+      const filtered = q
+        ? pool.filter(b =>
+            b.namaBandara.toLowerCase().includes(q) ||
+            (b.kodeIata && b.kodeIata.toLowerCase().includes(q)) ||
+            (b.provinsi && b.provinsi.toLowerCase().includes(q))
+          )
+        : pool;
+
+      const visible = filtered.slice(0, 60);
+      baAsistensiDspState.comboboxVisibleItems = visible;
+
+      if (pool.length === 0) {
+        dd.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500">Memuat daftar Bandar Udara dari Spreadsheet DSP...</div>`;
+      } else if (visible.length === 0) {
+        dd.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500">Tidak ditemukan di tab Bandar Udara DSP. Anda tetap dapat mengetik nama manual.</div>`;
+      } else {
+        dd.innerHTML = visible.map((b, idx) => {
+          const activeCls = idx === baAsistensiDspState.comboboxHighlightIdx ? 'bg-blue-50 text-blue-950' : 'bg-white text-slate-900 hover:bg-slate-50';
+          return `
+            <button type="button" role="option" data-ba-bandara-idx="${idx}"
+                    onmousedown="event.preventDefault(); selectBaAsistensiBandaraOption(${idx});"
+                    class="touch-target min-h-[44px] w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 transition ${activeCls}">
+              <div class="min-w-0">
+                <div class="font-sans text-xs sm:text-sm font-semibold leading-snug break-words">${escapeHtml(b.namaBandara)}</div>
+                ${b.provinsi ? `<div class="font-sans text-[11px] text-slate-500 truncate">${escapeHtml(b.provinsi)}</div>` : ''}
+              </div>
+              <span class="font-sans font-data-tabular tabular-nums text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${b.kodeIata ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500'}">
+                ${escapeHtml(b.kodeIata || 'Tanpa IATA')}
+              </span>
+            </button>
+          `;
+        }).join('');
+      }
+      if (inputEl) inputEl.setAttribute('aria-expanded', String(baAsistensiDspState.comboboxOpen));
+    }
+
+    function openBaAsistensiBandaraDropdown(queryText = '') {
+      const dd = document.getElementById('baAsistensiBandaraDropdown');
+      if (!dd) return;
+      baAsistensiDspState.comboboxOpen = true;
+      baAsistensiDspState.comboboxHighlightIdx = -1;
+      renderBaAsistensiBandaraDropdown(queryText);
+      dd.classList.remove('hidden');
+    }
+
+    function closeBaAsistensiBandaraDropdown() {
+      const dd = document.getElementById('baAsistensiBandaraDropdown');
+      const inputEl = document.getElementById('baAsistensiInputBandara');
+      baAsistensiDspState.comboboxOpen = false;
+      baAsistensiDspState.comboboxHighlightIdx = -1;
+      if (dd) dd.classList.add('hidden');
+      if (inputEl) inputEl.setAttribute('aria-expanded', 'false');
+    }
+
+    function toggleBaAsistensiBandaraDropdown() {
+      const inputEl = document.getElementById('baAsistensiInputBandara');
+      if (baAsistensiDspState.comboboxOpen) {
+        closeBaAsistensiBandaraDropdown();
+      } else {
+        openBaAsistensiBandaraDropdown(inputEl ? inputEl.value : '');
+        if (inputEl) inputEl.focus();
+      }
+    }
+
+    function selectBaAsistensiBandaraOption(idx) {
+      const visible = Array.isArray(baAsistensiDspState.comboboxVisibleItems) ? baAsistensiDspState.comboboxVisibleItems : [];
+      const chosen = visible[idx];
+      if (!chosen) return;
+      const bandaraEl = document.getElementById('baAsistensiInputBandara');
+      const iataEl = document.getElementById('baAsistensiInputIata');
+      if (bandaraEl) bandaraEl.value = chosen.namaBandara;
+      // Isi otomatis Kode IATA 3 huruf kapital; kosongkan bila bandara terpilih tidak memiliki IATA
+      if (iataEl) iataEl.value = chosen.kodeIata ? chosen.kodeIata.toUpperCase().slice(0, 3) : '';
+      closeBaAsistensiBandaraDropdown();
+      updateBaAsistensiNumberPreview();
+    }
+
+    function handleBaAsistensiBandaraKeydown(event) {
+      const visible = Array.isArray(baAsistensiDspState.comboboxVisibleItems) ? baAsistensiDspState.comboboxVisibleItems : [];
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        if (!baAsistensiDspState.comboboxOpen) {
+          openBaAsistensiBandaraDropdown(event.target.value);
+          return;
+        }
+        if (visible.length > 0) {
+          baAsistensiDspState.comboboxHighlightIdx = (baAsistensiDspState.comboboxHighlightIdx + 1) % visible.length;
+          renderBaAsistensiBandaraDropdown(event.target.value);
+        }
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (visible.length > 0) {
+          baAsistensiDspState.comboboxHighlightIdx = (baAsistensiDspState.comboboxHighlightIdx - 1 + visible.length) % visible.length;
+          renderBaAsistensiBandaraDropdown(event.target.value);
+        }
+      } else if (event.key === 'Enter' && baAsistensiDspState.comboboxOpen && baAsistensiDspState.comboboxHighlightIdx >= 0) {
+        event.preventDefault();
+        selectBaAsistensiBandaraOption(baAsistensiDspState.comboboxHighlightIdx);
+      } else if (event.key === 'Escape') {
+        closeBaAsistensiBandaraDropdown();
+      }
     }
 
     function populateBaAsistensiBandaraDatalist() {
-      const dl = document.getElementById('baAsistensiBandaraDatalist');
-      if (!dl) return;
-      const seen = new Map();
-      const pushName = (raw) => {
-        const val = String(raw || '').trim();
-        if (!val) return;
-        const key = val.toLowerCase();
-        if (!seen.has(key)) seen.set(key, val);
-      };
-
-      const dspAirports = [
-        ...(Array.isArray(dspState && dspState.dspBandarUdaraList) ? dspState.dspBandarUdaraList : []),
-        ...(Array.isArray(dashboardState && dashboardState.dsp && dashboardState.dsp.dspBandarUdaraList) ? dashboardState.dsp.dspBandarUdaraList : [])
-      ];
-      dspAirports.forEach(item => {
-        if (typeof item === 'string') pushName(item);
-        else if (item) pushName(item.nama || item.bandarUdara || item.name || '');
-      });
-
-      (Array.isArray(BANDARA_OPTIONS) ? BANDARA_OPTIONS : []).forEach(b => {
-        if (b && b.nama) pushName(b.nama);
-      });
-
-      (Array.isArray(baAsistensiDspState.records) ? baAsistensiDspState.records : []).forEach(rec => {
-        if (rec && rec.bandarUdara) pushName(rec.bandarUdara);
-      });
-
-      const sorted = Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'id'));
-      dl.innerHTML = sorted.map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
+      // Tetap pertahankan nama fungsi untuk kompatibilitas panggilan internal; perbarui combobox jika sedang terbuka
+      if (baAsistensiDspState.comboboxOpen) {
+        const inputEl = document.getElementById('baAsistensiInputBandara');
+        renderBaAsistensiBandaraDropdown(inputEl ? inputEl.value : '');
+      }
     }
 
     function formatBaAsistensiDateRange(startIso, endIso, useRange) {
@@ -13248,10 +14031,16 @@
     }
 
     function handleBaAsistensiBandaraInput(val) {
-      const resolvedIata = resolveIataForBandaraName(val);
+      openBaAsistensiBandaraDropdown(val);
+      const matched = findMatchingDspBandaraEntry(val);
       const iataEl = document.getElementById('baAsistensiInputIata');
-      if (iataEl && resolvedIata) {
-        iataEl.value = resolvedIata;
+      if (iataEl) {
+        if (matched) {
+          // Otomatis isi IATA (3 huruf kapital) atau bersihkan bila bandara baru tidak punya IATA
+          iataEl.value = matched.kodeIata ? matched.kodeIata.toUpperCase().slice(0, 3) : '';
+        } else if (!String(val || '').trim()) {
+          iataEl.value = '';
+        }
       }
       updateBaAsistensiNumberPreview();
     }
@@ -13409,6 +14198,12 @@
       baAsistensiDspState.nextSequenceByYear = (res.nextSequenceByYear && typeof res.nextSequenceByYear === 'object')
         ? res.nextSequenceByYear
         : {};
+      if (Array.isArray(res.dspBandaraList) && res.dspBandaraList.length > 0) {
+        baAsistensiDspState.dspBandaraList = res.dspBandaraList;
+        if (window.SwrCache && currentUser) {
+          window.SwrCache.set(currentUser, 'ba_asistensi:dsp_bandara_list', res.dspBandaraList);
+        }
+      }
 
       populateBaAsistensiYearFilter();
       populateBaAsistensiBandaraDatalist();
@@ -13490,7 +14285,7 @@
       }
       populateBaAsistensiBandaraDatalist();
       renderBaAsistensiDsp();
-      fetchBaAsistensiDspData({ skipIfFresh: false });
+      fetchBaAsistensiDspData({ skipIfFresh: true });
     }
 
     function getFilteredBaAsistensiRecords() {
@@ -13796,6 +14591,7 @@
     }
 
     function closeBaAsistensiFormModal() {
+      closeBaAsistensiBandaraDropdown();
       document.getElementById('baAsistensiDspFormModal')?.classList.add('hidden');
     }
 
@@ -14587,7 +15383,7 @@
         });
       }
       agendaState.pendingHighlightJump = Boolean(incomingHighlight);
-      fetchAgendaList(targetTab, true);
+      fetchAgendaList(targetTab, false, { skipIfFresh: true });
     }
 
     async function ensureActiveUsersForAgendaLoaded() {
@@ -14920,7 +15716,7 @@
       }
     }
 
-    function enterAuthenticatedApp() {
+    function enterAuthenticatedApp(opts = {}) {
       clearLoginError();
       setAuthViewState('authenticated');
 
@@ -14941,16 +15737,18 @@
       renderDspReport();
       renderPendingPage();
       navigateSidebar('dashboard');
-      // Prioritas 1: Muat tampilan aktif segera (Dashboard Summary + Agenda Hari Ini) dengan SWR instan
-      const p1 = loadDashboardSummary();
-      startNotificationPolling();
-      // Prioritas 2: Setelah Prioritas 1 selesai (atau ~300 ms), prefetch paralel modul lain di latar belakang
-      scheduleBackgroundPrefetch(300);
-      Promise.resolve(p1).finally(() => {
-        if (backgroundPrefetchTimerId) {
-          scheduleBackgroundPrefetch(50);
-        }
-      });
+
+      // Bootstrap tunggal: muat 1x payload ramping getBootstrap, lalu mulai interval notifikasi 90 detik tanpa panggilan t=0 ganda
+      if (opts && opts.bootstrapPayload) {
+        applyBootstrapPayload(opts.bootstrapPayload, { fromCacheOnly: false });
+        startNotificationPolling({ skipImmediateFetch: true });
+      } else {
+        Promise.resolve(loadBootstrap()).finally(() => {
+          if (authToken && currentUser) {
+            startNotificationPolling({ skipImmediateFetch: true });
+          }
+        });
+      }
     }
 
     async function handleLoginSubmit(e) {
@@ -15023,19 +15821,31 @@
 
       setAuthViewState('verifying');
       try {
+        // 1x panggilan getBootstrap sekaligus memverifikasi sesi & mengambil ringkasan Dashboard + Agenda + Notifikasi
         const res = await fetchWithTimeout(GAS_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
-            action: 'verifySession',
-            token: storedToken
+            action: 'getBootstrap',
+            token: storedToken,
+            forceRefresh: false
           })
         });
 
-        if (res && res.status === 'success' && res.user) {
+        const bootUser = res && res.authState && res.authState.user
+          ? res.authState.user
+          : (res && res.user ? res.user : null);
+
+        if (res && res.status === 'success' && bootUser) {
           authToken = storedToken;
-          currentUser = res.user;
-          enterAuthenticatedApp();
+          currentUser = bootUser;
+          if (window.SwrCache && currentUser && res.dashboardSummary) {
+            window.SwrCache.set(currentUser, 'dashboard_summary', {
+              dashboardSummary: res.dashboardSummary || null,
+              agendaPreview: res.agendaPreview || null
+            }, { cacheInfo: res.meta || null });
+          }
+          enterAuthenticatedApp({ bootstrapPayload: res });
         } else {
           clearStoredSessionToken();
           authToken = '';
@@ -15057,10 +15867,18 @@
     function resetClientSessionToLogin(errorBannerMessage = '') {
       stopNotificationPolling();
       stopBubuExpiryWatcher();
-      if (backgroundPrefetchTimerId) {
-        clearTimeout(backgroundPrefetchTimerId);
-        backgroundPrefetchTimerId = null;
+      if (globalSearchState.debounceTimer) {
+        clearTimeout(globalSearchState.debounceTimer);
+        globalSearchState.debounceTimer = null;
       }
+      globalSearchState.requestSeq++;
+      globalSearchState.loadingServer = false;
+      globalSearchState.serverQuery = '';
+      globalSearchState.serverGroups = [];
+      dashboardState.loaded = false;
+      dashboardState.suratStats = null;
+      dashboardState.baStats = null;
+      dashboardState.pendingSummary = null;
       window.SwrCache?.clearAll();
       window.SwrCache?.clearInFlight();
       lastNotifCheckAtMs = 0;
@@ -15163,11 +15981,17 @@
         pageSize: 10,
         currentPage: 1,
         selectedPicNames: [],
+        dspBandaraList: [],
+        comboboxOpen: false,
+        comboboxHighlightIdx: -1,
         nomorManuallyEdited: false,
         unconfigured: false,
         errorMessage: '',
         pendingDeleteRecord: null
       };
+      if (window.TarifModule && typeof window.TarifModule.resetOnLogout === 'function') {
+        window.TarifModule.resetOnLogout();
+      }
       const baAsistensiSearchReset = document.getElementById('baAsistensiSearchInput');
       if (baAsistensiSearchReset) baAsistensiSearchReset.value = '';
       const baAsistensiSizeReset = document.getElementById('baAsistensiPageSizeSelect');
@@ -15834,6 +16658,33 @@
       }
     }
 
+    document.addEventListener('click', (evt) => {
+      const wrap = document.getElementById('baAsistensiBandaraComboboxWrap');
+      if (wrap && baAsistensiDspState.comboboxOpen && !wrap.contains(evt.target)) {
+        closeBaAsistensiBandaraDropdown();
+      }
+    });
+
+    document.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Escape') {
+        const fs = document.getElementById('tarifFullscreenOverlay');
+        if (fs && !fs.classList.contains('hidden')) {
+          window.TarifModule?.closeFullscreenPreview();
+          return;
+        }
+        const tExport = document.getElementById('tarifExportModal');
+        if (tExport && !tExport.classList.contains('hidden')) {
+          window.TarifModule?.closeExportModal();
+          return;
+        }
+        const tEdit = document.getElementById('tarifEditModal');
+        if (tEdit && !tEdit.classList.contains('hidden')) {
+          window.TarifModule?.closeEditModal();
+          return;
+        }
+      }
+    });
+
     window.onload = () => {
       verifyStoredSessionOnBoot();
     };
@@ -15841,5 +16692,6 @@
   <script type="module" src="./assets/js/swr-cache.js"></script>
   <script type="module" src="./assets/js/portal-logic.js"></script>
   <script type="module" src="./assets/js/airport-map.js"></script>
+  <script src="./assets/js/tarif-module.js"></script>
 </body>
 </html>

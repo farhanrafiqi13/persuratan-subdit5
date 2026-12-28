@@ -1,4 +1,4 @@
-const CACHE_NAME = 'persuratan-subdit5-v32';
+const CACHE_NAME = 'persuratan-subdit5-v34';
 const STATIC_ASSETS = [
   './index.html',
   './manifest.json',
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   './assets/js/airport-map.js',
   './assets/js/portal-logic.js',
   './assets/js/swr-cache.js',
+  './assets/js/tarif-module.js',
   'https://cdn.tailwindcss.com',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
