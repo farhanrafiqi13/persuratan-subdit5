@@ -47,11 +47,32 @@ jobs:
       - name: Build Aplikasi
         run: npm run build
 
+      - name: Deteksi Folder Hasil Build
+        id: detect_dir
+        run: |
+          PUBLISH_DIR=""
+          for candidate in dist docs build out public; do
+            if [ -f "$candidate/index.html" ]; then
+              PUBLISH_DIR="./$candidate"
+              break
+            fi
+          done
+
+          if [ -z "$PUBLISH_DIR" ]; then
+            echo "::error::Folder hasil build (dist/docs/build/out/public berisi index.html) tidak ditemukan."
+            echo "Isi root repo saat ini:"
+            ls -la
+            exit 1
+          fi
+
+          echo "Folder hasil build terdeteksi: $PUBLISH_DIR"
+          echo "dir=$PUBLISH_DIR" >> "$GITHUB_OUTPUT"
+
       - name: Deploy ke GitHub Pages Kantor
         uses: peaceiris/actions-gh-pages@v4
         with:
           personal_token: ${{ secrets.OFFICE_DEPLOY_TOKEN }}
           external_repository: ${{ secrets.OFFICE_REPO }}
           publish_branch: gh-pages
-          publish_dir: ./dist
+          publish_dir: ${{ steps.detect_dir.outputs.dir }}
           force_orphan: true
