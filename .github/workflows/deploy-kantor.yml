@@ -1,0 +1,57 @@
+name: Deploy ke GitHub Pages Kantor
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-kantor
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy-office:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validasi Secrets
+        env:
+          HAS_TOKEN: ${{ secrets.OFFICE_DEPLOY_TOKEN != '' }}
+          HAS_REPO: ${{ secrets.OFFICE_REPO != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::error::Secret OFFICE_DEPLOY_TOKEN belum diatur di Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if [ "$HAS_REPO" != "true" ]; then
+            echo "::error::Secret OFFICE_REPO belum diatur dengan format username-kantor/persuratan-subdit5."
+            exit 1
+          fi
+
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build Aplikasi
+        run: npm run build
+
+      - name: Deploy ke GitHub Pages Kantor
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          personal_token: ${{ secrets.OFFICE_DEPLOY_TOKEN }}
+          external_repository: ${{ secrets.OFFICE_REPO }}
+          publish_branch: gh-pages
+          publish_dir: ./dist
+          force_orphan: true
