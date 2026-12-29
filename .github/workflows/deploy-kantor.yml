@@ -40,32 +40,43 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then
             npm ci
-          else
+          elif [ -f package.json ]; then
             npm install
           fi
 
       - name: Build Aplikasi
-        run: npm run build
+        run: |
+          if [ -f package.json ]; then
+            npm run build
+          fi
 
-      - name: Deteksi Folder Hasil Build
+      - name: Siapkan Folder Deploy
         id: detect_dir
         run: |
           PUBLISH_DIR=""
-          for candidate in dist docs build out public; do
+          for candidate in dist docs build out public www _site; do
             if [ -f "$candidate/index.html" ]; then
               PUBLISH_DIR="./$candidate"
               break
             fi
           done
 
+          if [ -z "$PUBLISH_DIR" ] && [ -f "index.html" ]; then
+            echo "Aplikasi statis terdeteksi di root repo. Menyiapkan folder deploy bersih..."
+            mkdir -p _gh_pages_deploy
+            rsync -a               --exclude='.git'               --exclude='.github'               --exclude='.antislop-pixel'               --exclude='node_modules'               --exclude='_gh_pages_deploy'               --exclude='*.gs'               --exclude='package.json'               --exclude='package-lock.json'               --exclude='bun.lock'               --exclude='bun.lockb'               --exclude='yarn.lock'               --exclude='pnpm-lock.yaml'               --exclude='README.md'               --exclude='.gitignore'               --exclude='.env*'               ./ _gh_pages_deploy/
+            PUBLISH_DIR="./_gh_pages_deploy"
+          fi
+
           if [ -z "$PUBLISH_DIR" ]; then
-            echo "::error::Folder hasil build (dist/docs/build/out/public berisi index.html) tidak ditemukan."
-            echo "Isi root repo saat ini:"
-            ls -la
+            echo "::error::File index.html tidak ditemukan di folder build maupun root repo."
+            echo "Pencarian index.html di seluruh repo:"
+            find . -maxdepth 3 -name "index.html" -not -path "./node_modules/*"
             exit 1
           fi
 
-          echo "Folder hasil build terdeteksi: $PUBLISH_DIR"
+          echo "Folder deploy terdeteksi: $PUBLISH_DIR"
+          ls -la "$PUBLISH_DIR"
           echo "dir=$PUBLISH_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Deploy ke GitHub Pages Kantor
