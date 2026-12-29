@@ -11920,81 +11920,86 @@ function doPost(e) {
 /**
  * Utilitas untuk menyimpan berkas Base64 ke folder Drive dan mengembalikan URL publik
  */
-function saveBase64File(base64Data, parentFolderId, fileName) {
-  const inputStr = String(base64Data || '').trim();
-  if (!inputStr) {
-    throw new Error('Data berkas unggahan kosong.');
-  }
-  const safeFileName = String(fileName || ('dokumen_' + Date.now() + '.pdf')).trim();
-  let mimeType = 'application/pdf';
-  let rawData = inputStr;
-  const commaIdx = inputStr.indexOf(',');
-  if (commaIdx !== -1) {
-    const headerPart = inputStr.slice(0, commaIdx);
-    const mimeMatch = headerPart.match(/^data:([^;]+);base64$/i);
-    if (mimeMatch && mimeMatch[1]) {
-      mimeType = String(mimeMatch[1]).trim();
-    }
-    rawData = inputStr.slice(commaIdx + 1);
-  }
-  rawData = rawData.replace(/\s+/g, '');
-  if (!rawData) {
-    throw new Error('Isi Base64 berkas "' + safeFileName + '" kosong atau tidak valid.');
-  }
+function saveBase64File(base64Input, folderId, fileName) {
+  if (!base64Input) return '';
 
-  let decoded;
-  try {
-    decoded = Utilities.base64Decode(rawData);
-  } catch (decodeErr) {
-    if (typeof console !== 'undefined' && typeof console.error === 'function') {
-      console.error('saveBase64File decode ERROR:', decodeErr && decodeErr.stack ? decodeErr.stack : String(decodeErr));
-    }
-    throw new Error('Gagal mendekode berkas Base64 "' + safeFileName + '": ' + String(decodeErr && decodeErr.message ? decodeErr.message : decodeErr));
-  }
+  const props = PropertiesService.getScriptProperties();
+  const relayUrl = String(props.getProperty('RELAY_UPLOAD_URL') || '').trim();
+  const relaySecret = String(props.getProperty('UPLOAD_SECRET') || '').trim();
 
-  const blob = Utilities.newBlob(decoded, mimeType, safeFileName);
-  let folder = null;
-  const targetFolderId = String(parentFolderId || '').trim();
-  if (targetFolderId) {
-    try {
-      folder = DriveApp.getFolderById(targetFolderId);
-    } catch (folderErr) {
-      if (typeof console !== 'undefined' && typeof console.error === 'function') {
-        console.error('saveBase64File getFolderById warning (' + targetFolderId + '):', folderErr && folderErr.stack ? folderErr.stack : String(folderErr));
-      }
-      Logger.log('Peringatan akses folder Drive (' + targetFolderId + '), mencoba fallback root folder: ' + String(folderErr));
-      try {
-        folder = DriveApp.getRootFolder();
-      } catch (rootErr) {
-        if (typeof console !== 'undefined' && typeof console.error === 'function') {
-          console.error('saveBase64File DriveApp ERROR:', rootErr && rootErr.stack ? rootErr.stack : String(rootErr));
-        }
-        throw new Error(
-          'Gagal mengakses Google Drive untuk mengunggah "' + safeFileName +
-          '". Jalankan fungsi testDriveUpload() satu kali di Apps Script Editor untuk otorisasi ulang izin Drive. Detail: ' +
-          String(folderErr && folderErr.message ? folderErr.message : folderErr)
-        );
-      }
+  let rawBase64 = '';
+  let mimeType = '';
+  let finalName = String(fileName || ('Dokumen_' + Date.now() + '.pdf')).trim();
+
+  if (typeof base64Input === 'object' && base64Input !== null) {
+    rawBase64 = String(base64Input.data || base64Input.base64 || base64Input.content || '').trim();
+    mimeType = String(base64Input.mimeType || base64Input.type || '').trim();
+    if (base64Input.name || base64Input.fileName) {
+      finalName = String(base64Input.name || base64Input.fileName).trim();
     }
   } else {
-    folder = DriveApp.getRootFolder();
+    rawBase64 = String(base64Input).trim();
   }
 
-  let file;
-  try {
-    file = folder.createFile(blob);
-  } catch (createErr) {
-    if (typeof console !== 'undefined' && typeof console.error === 'function') {
-      console.error('saveBase64File createFile ERROR:', createErr && createErr.stack ? createErr.stack : String(createErr));
+  if (!rawBase64) return '';
+
+  const dataUriMatch = rawBase64.match(/^data:([^;]+);base64,(.*)$/);
+  if (dataUriMatch) {
+    if (!mimeType) mimeType = dataUriMatch[1].trim();
+    rawBase64 = dataUriMatch[2].trim();
+  }
+  if (!mimeType && /\.pdf$/i.test(finalName)) {
+    mimeType = 'application/pdf';
+  }
+
+  // Jalur Relay Akun Gmail Kantor
+  if (relayUrl) {
+    if (!relaySecret) {
+      throw new Error('UPLOAD_SECRET belum diatur di Script Properties proyek utama.');
     }
-    throw new Error('Gagal menyimpan berkas "' + safeFileName + '" ke Google Drive: ' + String(createErr && createErr.message ? createErr.message : createErr));
+
+    const response = UrlFetchApp.fetch(relayUrl, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        secret: relaySecret,
+        folderId: String(folderId || '').trim(),
+        fileName: finalName,
+        mimeType: mimeType || 'application/pdf',
+        base64Data: rawBase64
+      }),
+      muteHttpExceptions: true,
+      followRedirects: true
+    });
+
+    const httpCode = response.getResponseCode();
+    const bodyText = response.getContentText();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(bodyText);
+    } catch (parseErr) {
+      throw new Error(
+        'Respons relay kantor tidak valid (HTTP ' + httpCode + '). Pastikan deployment relay disetel Anyone.'
+      );
+    }
+
+    if (httpCode >= 400 || !parsed || parsed.status !== 'success' || !parsed.url) {
+      throw new Error(
+        (parsed && parsed.message) ? parsed.message : ('Relay upload gagal (HTTP ' + httpCode + ').')
+      );
+    }
+
+    return String(parsed.url).trim();
   }
 
+  // Fallback lokal hanya jika RELAY_UPLOAD_URL dikosongkan
+  const bytes = Utilities.base64Decode(rawBase64);
+  const blob = Utilities.newBlob(bytes, mimeType || 'application/pdf', finalName);
+  const folder = DriveApp.getFolderById(folderId);
+  const file = folder.createFile(blob);
   try {
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  } catch (shareErr) {
-    Logger.log('Peringatan setSharing (lanjut dengan izin folder default): ' + shareErr.toString());
-  }
+  } catch (e) {}
   return file.getUrl();
 }
 
