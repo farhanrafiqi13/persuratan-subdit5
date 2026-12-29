@@ -1,4 +1,4 @@
-const CACHE_NAME = 'persuratan-subdit5-v34';
+const CACHE_NAME = 'persuratan-subdit5-v35';
 const STATIC_ASSETS = [
   './index.html',
   './manifest.json',

@@ -10,6 +10,16 @@
   <link rel="icon" type="image/jpeg" href="./assets/icon-192.jpg">
   <link rel="shortcut icon" type="image/jpeg" href="./assets/icon-192.jpg">
   <link rel="apple-touch-icon" sizes="192x192" href="./assets/icon-192.jpg">
+  <script>
+    window.__deferredPwaPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__deferredPwaPrompt = e;
+    });
+    window.addEventListener('appinstalled', function () {
+      window.__deferredPwaPrompt = null;
+    });
+  </script>
 
   <!-- Google Fonts: Poppins -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -8369,22 +8379,22 @@
     }
 
     let isSidebarCollapsed = false;
-    let deferredInstallPrompt = null;
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-    });
 
     async function triggerPWAInstall() {
       toggleMobileSidebar(false);
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const { outcome } = await deferredInstallPrompt.userChoice;
-        if (outcome === 'accepted') {
-          showToast("Aplikasi sedang diinstal ke perangkat Anda.");
+      const promptEvent = window.__deferredPwaPrompt;
+      if (promptEvent && typeof promptEvent.prompt === 'function') {
+        try {
+          await promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            showToast("Aplikasi sedang diinstal ke perangkat Anda.");
+          }
+        } catch (err) {
+          showToast("Gunakan menu browser (Add to Home Screen / Install App) untuk memasang PWA.", "success");
+        } finally {
+          window.__deferredPwaPrompt = null;
         }
-        deferredInstallPrompt = null;
       } else {
         showToast("Gunakan menu browser (Add to Home Screen / Install App) untuk memasang PWA.", "success");
       }

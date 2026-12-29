@@ -10,15 +10,15 @@
   "icons": [
     {
       "src": "./assets/icon-192.jpg",
-      "sizes": "192x192",
+      "sizes": "512x512",
       "type": "image/jpeg",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "./assets/icon-192.jpg",
       "sizes": "512x512",
       "type": "image/jpeg",
-      "purpose": "any"
+      "purpose": "maskable"
     }
   ]
 }

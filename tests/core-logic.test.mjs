@@ -4265,5 +4265,21 @@ test('Perf Upgrade Frontend checks: single getBootstrap, no mass prefetch, delay
   assert.ok(indexHtml.includes("action: 'globalSearch'"), 'Global search must call server globalSearch endpoint');
   assert.ok(indexHtml.includes('Mencari di arsip server...'), 'Global search must show subtle server search indicator');
   assert.ok(indexHtml.includes('}, 350);'), 'Global search server query must be debounced at 350 ms');
-  assert.ok(swJs.includes("const CACHE_NAME = 'persuratan-subdit5-v34'"), 'sw.js cache version must be bumped to v34');
+  assert.ok(swJs.includes("const CACHE_NAME = 'persuratan-subdit5-v35'"), 'sw.js cache version must be bumped to v35');
+
+  // Early PWA install prompt capture in <head> & manifest.json 512x512 separate any/maskable entries
+  const headMatch = indexHtml.match(/<head>[\s\S]*?<\/head>/i);
+  assert.ok(headMatch, '<head> block must exist');
+  const headHtml = headMatch[0];
+  const promptListenerPos = headHtml.indexOf("window.addEventListener('beforeinstallprompt'");
+  const firstExternalScriptPos = headHtml.indexOf('<script src=');
+  assert.ok(promptListenerPos > -1 && promptListenerPos < firstExternalScriptPos, 'beforeinstallprompt listener must be registered in <head> before external scripts');
+  assert.ok(headHtml.includes('window.__deferredPwaPrompt'), '<head> must store deferred prompt on window.__deferredPwaPrompt');
+  assert.ok(indexHtml.includes('const promptEvent = window.__deferredPwaPrompt;'), 'triggerPWAInstall must use window.__deferredPwaPrompt');
+
+  const manifest = JSON.parse(fs.readFileSync(new URL('../manifest.json', import.meta.url), 'utf-8'));
+  assert.deepEqual(manifest.icons, [
+    { src: './assets/icon-192.jpg', sizes: '512x512', type: 'image/jpeg', purpose: 'any' },
+    { src: './assets/icon-192.jpg', sizes: '512x512', type: 'image/jpeg', purpose: 'maskable' },
+  ]);
 });
